@@ -1,0 +1,1103 @@
+diff --git a/.claude/hooks/lib/hook-io.mjs b/.claude/hooks/lib/hook-io.mjs
+index 91231b84356102cc81162caf3718240010b75639..de9a97f4d41f8ddaf9bef41d89a21342bcf40b4b 100644
+--- a/.claude/hooks/lib/hook-io.mjs
++++ b/.claude/hooks/lib/hook-io.mjs
+@@ -2,17 +2,29 @@
+ // guaranteed on Windows, Node is a repo prerequisite).
+ //
+ //   node hook-io.mjs field <name>     read hook JSON on stdin, print one field:
+-//       file_path   tool_input.file_path (or notebook_path / path), repo-relative with "/" separators
+-//       command     tool_input.command (Bash hooks)
+-//       stop_active "true" / "false" (Stop hooks: stop_hook_active)
+-//       session_id  session id or "unknown"
++//       file_path    tool_input.file_path (or notebook_path / path), repo-relative with "/" separators,
++//                    "." and ".." segments resolved
++//       file_path_lc the same, lower-cased: what the guards compare against their protected lists,
++//                    because Windows and macOS file systems are case-insensitive
++//       command      tool_input.command (Bash and PowerShell hooks)
++//       command_code the command with heredoc bodies removed, so a guard matches what the shell runs
++//                    and not text that merely mentions a protected file
++//       stop_active  "true" / "false" (Stop hooks: stop_hook_active)
++//       session_id   session id or "unknown"
+ //   node hook-io.mjs deny   <reason>  print a PreToolUse deny decision as JSON
+ //   node hook-io.mjs block            read the reason from stdin, print a Stop block decision as JSON
+ //   node hook-io.mjs context          read text from stdin, print it as SessionStart additionalContext JSON
++//   node hook-io.mjs status           print the session_start line of docs/agent/status.json
+ //
+ // Invalid or empty input prints an empty value and exits 0 (a hook must never crash on `{}`).
+ import path from "node:path";
+ import { readFileSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++
++// The repository root is where this file lives (.claude/hooks/lib -> ../../..), not
++// CLAUDE_PROJECT_DIR: a session launched inside apps/server must still see ".claude/settings.json"
++// as the root's protected file, not as "../../.claude/settings.json".
++const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+ 
+ const [, , command, arg] = process.argv;
+ 
+@@ -42,23 +54,46 @@ function toPosix(p) {
+ }
+ 
+ function repoRelative(filePath) {
+-  const root = toPosix(process.env.CLAUDE_PROJECT_DIR || process.cwd()).replace(/\/+$/, "");
+-  const target = toPosix(filePath);
++  const root = toPosix(REPO_ROOT).replace(/\/+$/, "");
++  const project = toPosix(process.env.CLAUDE_PROJECT_DIR || process.cwd()).replace(/\/+$/, "");
++  let target = toPosix(filePath);
+   const winLike = /^[A-Za-z]:\//.test(root);
+   const norm = (s) => (winLike ? s.toLowerCase() : s);
+-  if (!path.isAbsolute(target) && !/^[A-Za-z]:\//.test(target)) return target.replace(/^\.\//, "");
++  // A relative path is relative to the session's project directory, which may be a subfolder.
++  if (!path.isAbsolute(target) && !/^[A-Za-z]:\//.test(target)) target = `${project}/${target}`;
++  target = path.posix.normalize(target);
+   if (norm(target).startsWith(`${norm(root)}/`)) return target.slice(root.length + 1);
+   return target;
+ }
+ 
++// Drops the body of every heredoc (`cmd <<'EOF'` ... `EOF`), keeping the line that starts it, so the
++// redirection on that line is still seen.
++function withoutHeredocBodies(text) {
++  const out = [];
++  let end = null;
++  for (const line of text.split("\n")) {
++    if (end !== null) {
++      if (line.replace(/^\t+/, "").trim() === end) end = null;
++      continue;
++    }
++    out.push(line);
++    const m = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(line);
++    if (m) end = m[2];
++  }
++  return out.join("\n");
++}
++
+ if (command === "field") {
+   const input = parseJson(readStdin());
+   const tool = input.tool_input && typeof input.tool_input === "object" ? input.tool_input : {};
+-  if (arg === "file_path") {
++  if (arg === "file_path" || arg === "file_path_lc") {
+     const raw = tool.file_path ?? tool.notebook_path ?? tool.path ?? "";
+-    process.stdout.write(typeof raw === "string" && raw !== "" ? repoRelative(raw) : "");
++    const rel = typeof raw === "string" && raw !== "" ? repoRelative(raw) : "";
++    process.stdout.write(arg === "file_path_lc" ? rel.toLowerCase() : rel);
+   } else if (arg === "command") {
+     process.stdout.write(typeof tool.command === "string" ? tool.command : "");
++  } else if (arg === "command_code") {
++    process.stdout.write(typeof tool.command === "string" ? withoutHeredocBodies(tool.command) : "");
+   } else if (arg === "stop_active") {
+     process.stdout.write(input.stop_hook_active === true ? "true" : "false");
+   } else if (arg === "session_id") {
+@@ -82,7 +117,15 @@ if (command === "field") {
+   if (additionalContext) {
+     process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext } })}\n`);
+   }
++} else if (command === "status") {
++  // The one source of the verification status (scripts/status-sync.mjs renders it into the docs).
++  try {
++    const status = JSON.parse(readFileSync(path.join(REPO_ROOT, "docs", "agent", "status.json"), "utf8"));
++    if (typeof status.session_start === "string") process.stdout.write(status.session_start);
++  } catch {
++    // no status file: print nothing, the hook falls back to its own pointer
++  }
+ } else {
+-  process.stderr.write("usage: hook-io.mjs field <file_path|stop_active|session_id> | deny <reason> | block | context\n");
++  process.stderr.write("usage: hook-io.mjs field <file_path|file_path_lc|command|command_code|stop_active|session_id> | deny <reason> | block | context | status\n");
+   process.exit(64);
+ }
+diff --git a/.claude/hooks/post-bash.sh b/.claude/hooks/post-bash.sh
+index e37ee2879254ea34aa5cecfc95ed4905245b466b..303ac4e2b16a15c7c718b2fdbc24d7ba394f0efd 100644
+--- a/.claude/hooks/post-bash.sh
++++ b/.claude/hooks/post-bash.sh
+@@ -1,8 +1,11 @@
+ #!/usr/bin/env bash
+-# PostToolUse hook (matcher Bash): run the dangerous-code gate over every source file the command
+-# changed. pre-bash-guard.sh touches ${TMPDIR:-/tmp}/aedst-claude-bash-<session_id> right before the
+-# command; every tracked-modified or untracked file newer than that marker is scanned in full. The
+-# same pass refuses new security waivers and changes to the gate's own files.
++# PostToolUse hook (matcher Bash|PowerShell): run the dangerous-code gate over every source file the
++# command changed, and record those files for the Stop gate. pre-bash-guard.sh touches
++# ${TMPDIR:-/tmp}/aedst-claude-bash-<session_id> right before the command; every tracked-modified or
++# untracked file newer than that marker is scanned in full and appended to
++# ${TMPDIR:-/tmp}/aedst-claude-touched-<session_id>, so a change made through the shell is gated at
++# Stop exactly like one made with Edit/Write. The same pass refuses new security waivers and changes
++# to the gate's own files.
+ #
+ # Contract (Claude Code PostToolUse): the command already ran, so the hook cannot undo it; it prints
+ # {"decision":"block","reason":...} so the model is told to fix the file at once. Silent when clean.
+@@ -20,5 +23,15 @@ input="$(cat)"
+ sid="$(printf '%s' "$input" | node "$IO" field session_id 2>/dev/null || echo unknown)"
+ marker="${TMPDIR:-/tmp}/aedst-claude-bash-$sid"
+ [ -f "$marker" ] || exit 0
++
++# Record what the command changed (repo-relative paths, one per line) for stop-gate.sh.
++state="${TMPDIR:-/tmp}/aedst-claude-touched-$sid"
++(
++  cd "$ROOT" || exit 0
++  git ls-files -m -o --exclude-standard 2>/dev/null | while IFS= read -r f; do
++    [ -f "$f" ] && [ "$f" -nt "$marker" ] && printf '%s\n' "$f"
++  done
++) >>"$state" 2>/dev/null || true
++
+ (cd "$ROOT" && node scripts/check-dangerous-code.mjs --post-bash "$marker" 2>/dev/null)
+ exit 0
+diff --git a/.claude/hooks/post-edit.sh b/.claude/hooks/post-edit.sh
+index 146507e67cba644d419c96f29017bcbeeab85054..11e3ef132757f493b47ca186471b072f5eb8ee35 100644
+--- a/.claude/hooks/post-edit.sh
++++ b/.claude/hooks/post-edit.sh
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env bash
+ # PostToolUse hook (matcher Edit|Write|MultiEdit|NotebookEdit): format / regenerate by app,
+ # using only tools that are installed (each branch is skipped when its binary is missing),
+-# and remember which apps this session touched so the Stop gate checks only those.
++# and remember which files this session touched so the Stop gate checks only those.
+ #
+ #   apps/server   -> apps/server/.claude/hooks/post-edit.sh (gofumpt; task gen on .sql/.proto)
+ #   apps/web      -> biome check --write from the workspace root (one biome.json for shared, app, admin, marketing);
+@@ -35,6 +35,13 @@ if [ -f "$ROOT/$rel" ]; then
+   }
+ fi
+ 
++# Record the touched FILE for stop-gate.sh (per session, outside the repo). Every file counts, not
++# only apps/: the Stop gate runs `check-changed --files` on exactly this list, so a docs or script
++# change is checked too and another session's files are not.
++sid="$(printf '%s' "$INPUT" | node "$IO" field session_id 2>/dev/null || echo unknown)"
++state="${TMPDIR:-/tmp}/aedst-claude-touched-$sid"
++{ grep -qxF "$rel" "$state" 2>/dev/null || printf '%s\n' "$rel" >>"$state"; } 2>/dev/null || true
++
+ app=""
+ case "$rel" in
+   apps/server/*) app=server ;;
+@@ -49,11 +56,6 @@ case "$rel" in
+   *) exit 0 ;;
+ esac
+ 
+-# Record the touched app for stop-gate.sh (per session, outside the repo).
+-sid="$(printf '%s' "$INPUT" | node "$IO" field session_id 2>/dev/null || echo unknown)"
+-state="${TMPDIR:-/tmp}/aedst-claude-touched-$sid"
+-{ grep -qx "$app" "$state" 2>/dev/null || echo "$app" >>"$state"; } 2>/dev/null || true
+-
+ abs="$ROOT/$rel"
+ [ -f "$abs" ] || exit 0
+ 
+diff --git a/.claude/hooks/pre-bash-guard.sh b/.claude/hooks/pre-bash-guard.sh
+index 7e8ce88191a3524be0ebe63ead623642d0a23361..e3f5ce75450b49f7990891a987b32d262f616373 100644
+--- a/.claude/hooks/pre-bash-guard.sh
++++ b/.claude/hooks/pre-bash-guard.sh
+@@ -1,9 +1,16 @@
+ #!/usr/bin/env bash
+-# PreToolUse hook (matcher Bash): refuse bulk git staging in a working tree that several
+-# sessions share. `git add -A` / `git add .` / `git commit -a` stage every session's
+-# uncommitted work, so one session's commit silently absorbs another's half-done change
+-# (this happened on 2026-11-04: a Next.js security bump and a lint migration landed under an
+-# unrelated admin commit). Stage the paths you changed, by name.
++# PreToolUse hook (matcher Bash|PowerShell): two guards on shell commands.
++#   1. Bulk git staging in a working tree that several sessions share. `git add -A` / `git add .` /
++#      `git commit -a` stage every session's uncommitted work, so one session's commit silently
++#      absorbs another's half-done change (this happened on 2026-11-04). Stage paths by name.
++#   2. Writes to the security gate's own files (.claude/settings.json, .claude/hooks, the
++#      dangerous-code rules, .semgrep, lefthook.yml, CODEOWNERS).
++#
++# This is a speed bump for an agent, not a sandbox: a determined command can always hide a path
++# (variables, encodings, a script file). The real protection of those files is CODEOWNERS plus the
++# ruleset on main (scripts/github/apply-protection.sh) and the PostToolUse scan that reports any
++# change to them. Matching is case-insensitive, and heredoc bodies are ignored, so text that merely
++# mentions a protected path (a commit message, a doc) is not refused.
+ #
+ # Contract: same as pre-edit-guard.sh (deny JSON on stdout, exit 0; anything else allows).
+ set -uo pipefail
+@@ -17,38 +24,57 @@ if ! command -v node >/dev/null 2>&1; then
+   exit 0
+ fi
+ input="$(cat)"
+-cmd="$(printf '%s' "$input" | node "$IO" field command 2>/dev/null || true)"
++cmd="$(printf '%s' "$input" | node "$IO" field command_code 2>/dev/null || true)"
+ [ -n "$cmd" ] || exit 0
+ 
+ # Mark the start of this command: post-bash.sh scans every source file changed after the marker, so
+-# writing a file through the shell (heredoc, sed -i, tee) cannot skip the dangerous-code gate.
++# writing a file through the shell (heredoc, sed -i, tee, Set-Content) cannot skip the dangerous-code gate.
+ sid="$(printf '%s' "$input" | node "$IO" field session_id 2>/dev/null || echo unknown)"
+ touch "${TMPDIR:-/tmp}/aedst-claude-bash-$sid" 2>/dev/null || true
+ 
+-# One git invocation per segment of a compound command (&&, ||, ;, |, newline).
+-git_re='(^|[;&|[:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+'
+-bulk_add="${git_re}add([[:space:]]+[^;&|]*)?[[:space:]](-A|--all|-u|--update|\.|\./|:/|\*)([[:space:];&|]|$)"
++# One git invocation per segment of a compound command (&&, ||, ;, |, newline). Global options
++# (-C dir, -c key=value, --git-dir=..., --no-pager) may sit between `git` and the subcommand.
++git_re='(^|[;&|[:space:]])git([[:space:]]+(-[Cc][[:space:]]+[^[:space:]]+|--[a-z-]+(=[^[:space:]]+)?))*[[:space:]]+'
++bulk_add="${git_re}add([[:space:]]+[^;&|]*)?[[:space:]](-A|--all|-u|--update|\.|\./|\*|:/[^[:space:];&|]*|:\(top\)[^[:space:];&|]*|apps/?|apps/[^/[:space:];&|]+/?|docs/?|scripts/?|packages/?)([[:space:];&|]|$)"
+ commit_all="${git_re}commit([[:space:]]+[^;&|]*)?[[:space:]](--all|-[a-zA-Z]*a[a-zA-Z]*)([[:space:];&|]|$)"
+ 
+-# The security gate's own files are human-maintained (same list as isProtectedGateFile in
+-# scripts/dangerous-code/scan.mjs). A shell command that names one of them and writes, moves or deletes
+-# is refused; reading them is fine.
+-gate_files='(\.claude/(settings\.json|hooks/)|scripts/check-dangerous-code\.mjs|scripts/dangerous-code|scripts/test/check-dangerous-code|scripts/check-hooks\.sh|\.semgrep/|lefthook\.yml)'
+-# Only an actual write to a gate file is refused, never a mere mention (`bash scripts/check-hooks.sh 2>&1`):
++# The security gate's own files (same list as isProtectedGateFile in scripts/dangerous-code/scan.mjs).
++# Separators may be / or \ (PowerShell).
++sep='[/\\]'
++gate_files="(\.claude${sep}(settings(\.local)?\.json|hooks)|scripts${sep}check-dangerous-code\.mjs|scripts${sep}dangerous-code|scripts${sep}test${sep}check-dangerous-code|scripts${sep}check-hooks\.sh|\.semgrep|lefthook\.yml|\.github${sep}codeowners)"
++gate_dirs="(\.claude|\.claude${sep}hooks|\.semgrep|scripts${sep}dangerous-code)"
++# What counts as a write:
+ #   1. a redirection whose target is a gate file (`> lefthook.yml`, `>> .claude/hooks/x.sh`); `2>&1` is not one;
+-#   2. a mutating command, first word of a segment, with a gate file among its arguments;
+-#   3. a script call that writes a file and names a gate file in the same segment.
++#   2. a mutating command, first word of a segment, with a gate file among its arguments (git included,
++#      whatever global options precede the subcommand);
++#   3. an interpreter or script call that writes, renames or deletes and names a gate file;
++#   4. `dd of=<gate file>`;
++#   5. a `cd`/`pushd`/`Set-Location` into a gate directory in a command that also writes something;
++#   6. a variable set to a gate path in a command that also writes something (`f=lefthook.yml; echo > $f`).
++writes='(>{1,2}[^&]|(^|[;&|(])[[:space:]]*(tee|mv|cp|rm|truncate|install|ln|chmod|dd|sed[[:space:]]+(-[a-zA-Z]*i|--in-place)|perl[[:space:]]+-[a-zA-Z]*i|set-content|add-content|out-file|clear-content|remove-item|move-item|copy-item|new-item|rename-item)([[:space:]]|$)|writefile|appendfile|writealltext|rmsync|unlinksync|renamesync|copyfilesync|cpsync|open\([^)]*["'"'"'][wa]|os\.remove|shutil\.|\.write_text|\.unlink\()'
+ redirect_to_gate=">{1,2}[[:space:]]*[\"']?[^[:space:];&|<>]*${gate_files}"
+-mutate_gate="(^|[;&|(])[[:space:]]*(sudo[[:space:]]+)?(tee|mv|cp|rm|truncate|install|ln|chmod|sed[[:space:]]+(-[a-zA-Z]*i|--in-place)|perl[[:space:]]+-[a-zA-Z]*i|git[[:space:]]+(checkout|restore|rm|mv|apply)|Set-Content|Add-Content|Out-File|Clear-Content|Remove-Item|Move-Item|Copy-Item)([[:space:]][^;&|]*)?${gate_files}"
+-script_write_gate="(writeFile|appendFile|WriteAllText)[^;&|]*${gate_files}|${gate_files}[^;&|]*(writeFile|appendFile|WriteAllText)"
++mutate_gate="(^|[;&|(])[[:space:]]*(sudo[[:space:]]+)?(tee|mv|cp|rm|truncate|install|ln|chmod|dd|sed[[:space:]]+(-[a-zA-Z]*i|--in-place)|perl[[:space:]]+-[a-zA-Z]*i|set-content|add-content|out-file|clear-content|remove-item|move-item|copy-item|new-item|rename-item)([[:space:]][^;&|]*)?${gate_files}"
++git_mutate_gate="${git_re}(checkout|restore|rm|mv|apply|am|stash|reset|cherry-pick|revert|merge|pull|switch)([[:space:]][^;&|]*)?(${gate_files}|[[:space:]][\"']?(\./)?${gate_dirs}${sep}?[\"']?([[:space:];&|]|$))"
++script_write_gate="(writefile|appendfile|writealltext|rmsync|unlinksync|renamesync|copyfilesync|cpsync|open\(|os\.remove|shutil\.|\.write_text|\.unlink\()[^;&|]*${gate_files}|${gate_files}[^;&|]*(writefile|appendfile|writealltext|rmsync|unlinksync|renamesync|copyfilesync|cpsync|open\(|os\.remove|shutil\.|\.write_text|\.unlink\()"
++dd_gate="(^|[[:space:]])of=[\"']?[^[:space:];&|]*${gate_files}"
++cd_gate="(^|[;&|(])[[:space:]]*(cd|pushd|set-location|sl)[[:space:]]+[\"']?[^;&|]*${gate_dirs}[\"']?([[:space:];&|]|$)"
++var_gate="(^|[;&|[:space:]])(\\\$)?[A-Za-z_][A-Za-z0-9_]*[[:space:]]*=[[:space:]]*[\"']?[^;&|[:space:]]*${gate_files}"
+ 
+-reason=""
+-if printf '%s\n' "$cmd" | grep -Eq -- "$redirect_to_gate|$mutate_gate|$script_write_gate"; then
+-  node "$IO" deny "Refusing a shell command that changes a security gate file (.claude/settings.json, .claude/hooks, scripts/check-dangerous-code.mjs, scripts/dangerous-code, .semgrep, lefthook.yml). These files are human-maintained: ask the user to make the change."
++low="$(printf '%s\n' "$cmd" | tr '[:upper:]' '[:lower:]')"
++deny_gate() {
++  node "$IO" deny "Refusing a shell command that changes a security gate file (.claude/settings.json, .claude/hooks, scripts/check-dangerous-code.mjs, scripts/dangerous-code, .semgrep, lefthook.yml, CODEOWNERS). These files are human-maintained: describe the change and ask the user to make it."
+   exit 0
++}
++if printf '%s\n' "$low" | grep -Eq -- "$redirect_to_gate|$mutate_gate|$git_mutate_gate|$script_write_gate|$dd_gate"; then
++  deny_gate
++fi
++if printf '%s\n' "$low" | grep -Eq -- "$cd_gate|$var_gate" && printf '%s\n' "$low" | grep -Eq -- "$writes"; then
++  deny_gate
+ fi
++
++reason=""
+ if printf '%s\n' "$cmd" | grep -Eq -- "$bulk_add"; then
+-  reason="bulk staging (git add -A / . / -u / --all)"
++  reason="bulk staging (git add -A / . / -u / --all / :/ / a whole top-level directory)"
+ elif printf '%s\n' "$cmd" | grep -Eq -- "$commit_all"; then
+   reason="git commit -a / --all"
+ fi
+diff --git a/.claude/hooks/pre-edit-guard.sh b/.claude/hooks/pre-edit-guard.sh
+index 99584561bbd516b66d99232a710b3bb83e824e5f..da8eaf4c6531019b307854ef890facf56377cda9 100644
+--- a/.claude/hooks/pre-edit-guard.sh
++++ b/.claude/hooks/pre-edit-guard.sh
+@@ -4,6 +4,10 @@
+ # pnpm --dir packages/design-tokens build), never edited by hand. The globs mirror the
+ # "generated code" block of scripts/file-size.config; keep the two in step.
+ #
++# Paths are normalised by hook-io.mjs ("." and ".." resolved, relative to the repository root even
++# when the session runs in a subfolder) and the protected lists are matched in lower case, because
++# Windows and macOS file systems are case-insensitive (".Claude/Settings.json" is the same file).
++#
+ # Contract (Claude Code hooks): reads the hook JSON on stdin; to deny, prints
+ # {"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",...}} and exits 0.
+ # Anything else (including unparsable input such as `{}`) allows the edit: print nothing, exit 0.
+@@ -20,14 +24,15 @@ fi
+ input="$(cat)"
+ rel="$(printf '%s' "$input" | node "$IO" field file_path 2>/dev/null || true)"
+ [ -n "$rel" ] || exit 0
++lc="$(printf '%s' "$input" | node "$IO" field file_path_lc 2>/dev/null || true)"
+ 
+ # The security gate's own files are human-maintained, so an agent cannot switch a hook off or loosen a
+-# rule (same list as isProtectedGateFile in scripts/dangerous-code/scan.mjs).
+-case "$rel" in
+-  .claude/settings.json | .claude/hooks/* | apps/server/.claude/settings.json | apps/server/.claude/hooks/* | \
++# rule (same list as isProtectedGateFile in scripts/dangerous-code/scan.mjs). Matched in lower case.
++case "$lc" in
++  .claude/settings.json | .claude/settings.local.json | .claude/hooks/* | apps/server/.claude/settings.json | apps/server/.claude/hooks/* | \
+   scripts/check-dangerous-code.mjs | scripts/dangerous-code/* | scripts/dangerous-code.allowlist | \
+-  scripts/test/check-dangerous-code.test.mjs | scripts/check-hooks.sh | .semgrep/* | lefthook.yml)
+-    node "$IO" deny "Refusing to edit '$rel': it is part of the security gate (hooks, dangerous-code rules, semgrep rules, pre-commit). These files are human-maintained; describe the change and ask the user to make it."
++  scripts/test/check-dangerous-code.test.mjs | scripts/check-hooks.sh | .semgrep/* | lefthook.yml | .github/codeowners)
++    node "$IO" deny "Refusing to edit '$rel': it is part of the security gate (hooks, dangerous-code rules, semgrep rules, pre-commit, CODEOWNERS). These files are human-maintained; describe the change and ask the user to make it."
+     exit 0 ;;
+ esac
+ 
+@@ -55,7 +60,7 @@ case "$rel" in
+ esac
+ 
+ # Real secret files (anything named .env or .env.<x>, except the committed *.example templates).
+-case "$(basename "$rel")" in
++case "${lc##*/}" in
+   .env.example | .env.*.example) ;;
+   .env | .env.*)
+     node "$IO" deny "Refusing to edit '$rel': real .env files hold secrets and are never written by the agent. Edit the committed .env.example template and tell the user which values to set."
+diff --git a/.claude/hooks/session-start.sh b/.claude/hooks/session-start.sh
+index 488c97f92a0fa8b4149c7167a4a80a0166d1229f..4494258dc658ec2fc10e7eb8cac149b046bcc4ce 100644
+--- a/.claude/hooks/session-start.sh
++++ b/.claude/hooks/session-start.sh
+@@ -1,9 +1,12 @@
+ #!/usr/bin/env bash
+ # SessionStart hook (repo root): put the three facts an agent most often gets wrong into context
+ # before the first prompt, so it does not have to be told (or to guess):
+-#   1. which platforms were actually built (Apple and Desktop were not: never claim they build);
++#   1. which platforms were actually built: read from docs/agent/status.json, the one source that
++#      scripts/status-sync.mjs also renders into CLAUDE.md, AGENTS.md and docs/agent/rules.md, so this
++#      text cannot drift from the docs again;
+ #   2. how big the uncommitted tree is (a large one means "do not start unrelated work on top of it");
+-#   3. that `task` is the single entry point and `docs/agent/INDEX.md` the map.
++#   3. which gates exist on this machine: `task check:changed` is the inner loop, and a missing `task`
++#      or `lefthook` is said out loud instead of silently skipping the gates.
+ #
+ # Contract (Claude Code hooks): stdout JSON {"hookSpecificOutput":{"hookEventName":"SessionStart",
+ # "additionalContext":"..."}} and exit 0. This hook never fails a session: any problem prints nothing.
+@@ -25,7 +28,18 @@ if command -v git >/dev/null 2>&1; then
+   dirty="$(cd "$ROOT" && git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+ fi
+ 
+-msg="AEDST reminders. Verification status: Server and Web build and test; Android is verified on the JVM only (never on a device); Apple and Desktop were never compiled, so do not claim they build (docs/content/status.md). Use \`task\` (not ad-hoc commands); \`task doctor\` shows what this machine can verify. Start at docs/agent/INDEX.md and read only the rows for your platform and task."
++status="$(node "$IO" status 2>/dev/null || true)"
++[ -n "$status" ] || status="Verification status: see docs/content/status.md (docs/agent/status.json is missing)."
++msg="AEDST reminders. $status Inner loop: \`task check:changed\` (or \`node scripts/check-changed.mjs\`); \`task check\` is the whole-tree gate; \`task doctor\` shows what this machine can verify. Start at docs/agent/INDEX.md and read only the rows for your platform and task."
++
++missing=""
++command -v task >/dev/null 2>&1 || missing="$missing task"
++command -v lefthook >/dev/null 2>&1 || missing="$missing lefthook"
++if [ -n "$missing" ]; then
++  msg="$msg WARNING: not installed on this machine:$missing. The pre-commit hooks and \`task\` targets do not run until they are (mise install, or winget install Task.Task evilmartians.lefthook); say so when you report a change."
++elif [ ! -f "$ROOT/.git/hooks/pre-commit" ]; then
++  msg="$msg WARNING: lefthook is installed but its git hooks are not (run \`lefthook install\`)."
++fi
+ if [ "${dirty:-0}" -gt 200 ] 2>/dev/null; then
+   msg="$msg WARNING: the working tree has $dirty uncommitted changes. Do not start unrelated work on top of it; ask the user to commit in atomic steps first (see 'Working tree hygiene' in docs/agent/github-setup.md)."
+ fi
+diff --git a/.claude/hooks/stop-gate.sh b/.claude/hooks/stop-gate.sh
+index b60f66133f3ac705d37a3ddc46b111351d3f9777..63c76793558d9d3bb090b2bf3b4930305de19eaf 100644
+--- a/.claude/hooks/stop-gate.sh
++++ b/.claude/hooks/stop-gate.sh
+@@ -1,18 +1,22 @@
+ #!/usr/bin/env bash
+-# Stop hook (repo root): before the agent hands control back, run the cheap cross-platform gate
+-# (`task check`) and the lint/check task of every app this session edited, and block the stop
+-# when one fails so the model fixes it instead of leaving a red build.
++# Stop hook (repo root): before the agent hands control back, run the fast gate on exactly the files
++# this session changed (`node scripts/check-changed.mjs --files ...`) and block the stop when it fails,
++# so the model fixes it instead of leaving a red build.
+ #
+ # Stop-hook contract (Claude Code): block with top-level {"decision":"block","reason":"..."} on
+ # stdout and exit 0 (or reason on stderr + exit 2). `stop_hook_active` is true when the model is
+ # already continuing because of a Stop hook; honour it or the hook loops forever.
+ #
+-# "Touched apps" come from the PostToolUse dispatcher (post-edit.sh), which appends the app name to
+-# ${TMPDIR:-/tmp}/aedst-claude-touched-<session_id>. A session that edited nothing under apps/ is not gated.
++# "Touched files" come from post-edit.sh (Edit/Write) and post-bash.sh (Bash/PowerShell), which append
++# repo-relative paths to ${TMPDIR:-/tmp}/aedst-claude-touched-<session_id>. A session that changed
++# nothing is not gated. Only this session's files are checked, so another session's broken file
++# elsewhere in a shared tree does not block this one (project-wide steps such as a typecheck still see
++# the whole project). The list is cleared after a pass and after a block has been shown once, so a
++# later question-only turn is never re-gated.
+ #
+ # Environment:
+-#   AEDST_STOP_GATE=off          skip the lint checks (e.g. while several agents share one working tree);
+-#                                the dangerous-code scan still runs. Without node the stop is blocked.
++#   AEDST_STOP_GATE=off          skip the checks (e.g. while a human runs them); the dangerous-code scan
++#                                of the touched files still runs. Without node the stop is blocked.
+ #   AEDST_STOP_GATE_TIMEOUT=<s>  time budget in seconds for all checks together (default 600, below the
+ #                                700 s hook timeout in .claude/settings.json; needs `timeout`)
+ #   AEDST_STOP_GATE_CMD=<cmd>    replaces the whole check list with one command (used by scripts/check-hooks.sh)
+@@ -26,43 +30,42 @@ INPUT="$(cat)"
+ # Fail closed: without node the gate cannot run, so the stop is blocked with a static JSON message.
+ if ! command -v node >/dev/null 2>&1; then
+   case "$INPUT" in *'"stop_hook_active":true'*) exit 0 ;; esac
+-  printf '%s\n' '{"decision":"block","reason":"node is not on PATH, so the stop gate (dangerous-code scan, task check) could not run. Install the pinned toolchain (mise install), or tell the user the gate did not run."}'
++  printf '%s\n' '{"decision":"block","reason":"node is not on PATH, so the stop gate (dangerous-code scan, check:changed) could not run. Install the pinned toolchain (mise install), or tell the user the gate did not run."}'
+   exit 0
+ fi
+-[ "$(printf '%s' "$INPUT" | node "$IO" field stop_active 2>/dev/null)" = "true" ] && exit 0
+ 
+ sid="$(printf '%s' "$INPUT" | node "$IO" field session_id 2>/dev/null || echo unknown)"
+ state="${TMPDIR:-/tmp}/aedst-claude-touched-$sid"
++if [ "$(printf '%s' "$INPUT" | node "$IO" field stop_active 2>/dev/null)" = "true" ]; then
++  # The model already saw this gate's block once: let it stop, and forget the list so the next
++  # turn is gated only if it changes something again.
++  rm -f "$state"
++  exit 0
++fi
+ [ -s "$state" ] || exit 0
+ 
+ cd "$ROOT" || exit 0
++mapfile -t files < <(sort -u "$state" | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done)
++if [ "${#files[@]}" -eq 0 ]; then
++  rm -f "$state"
++  exit 0
++fi
+ 
+ cmds=()
+ if [ -n "${AEDST_STOP_GATE_CMD:-}" ]; then
+   cmds+=("$AEDST_STOP_GATE_CMD")
+-elif [ "${AEDST_STOP_GATE:-on}" = "off" ] || ! command -v task >/dev/null 2>&1; then
+-  # "off" (a human's switch for shared working trees) and a missing `task` only drop the slow lint
+-  # checks; the security scan always runs.
+-  cmds+=("node scripts/check-dangerous-code.mjs")
++elif [ "${AEDST_STOP_GATE:-on}" = "off" ]; then
++  # A human's switch: only the security scan of what this session touched.
++  cmds+=("node scripts/check-dangerous-code.mjs --files $(printf '%q ' "${files[@]}")")
+ else
+-  cmds+=("task check")
+-  while read -r app; do
+-    case "$app" in
+-      server) cmds+=("task server:check") ;;
+-      web-app) cmds+=("task app:lint") ;;
+-      web-admin) cmds+=("task admin:lint") ;;
+-      web-marketing) cmds+=("task marketing:lint") ;;
+-      web-shared) cmds+=("task web:lint") ;; # shared is used by every project
+-      android) command -v java >/dev/null 2>&1 && cmds+=("task android:lint") ;;
+-      apple) [ "$(uname -s)" = "Darwin" ] && cmds+=("task apple:lint") ;;
+-      desktop) cmds+=("task desktop:lint") ;;
+-    esac
+-  done < <(sort -u "$state")
++  # check-changed needs only node, bash and the app toolchains it finds (go, the web node_modules);
++  # it does not need `task`. Paths are quoted for the shell that runs the command.
++  cmds+=("node scripts/check-changed.mjs --files $(printf '%q ' "${files[@]}")")
+ fi
+ 
+-# All checks share one budget (AEDST_STOP_GATE_TIMEOUT seconds, default 600) when `timeout` exists: each
+-# check gets what is left, so the gate finishes before Claude Code kills the hook at 700 s and a hung
+-# toolchain is reported instead of silently cut off. Exit 124 is reported as a failure.
++# All checks share one budget (AEDST_STOP_GATE_TIMEOUT seconds, default 600) when `timeout` exists, so
++# the gate finishes before Claude Code kills the hook at 700 s and a hung toolchain is reported
++# instead of silently cut off. Exit 124 is reported as a failure.
+ budget="${AEDST_STOP_GATE_TIMEOUT:-600}"
+ deadline=$(( $(date +%s) + budget ))
+ has_timeout=0
+@@ -80,11 +83,11 @@ for c in "${cmds[@]}"; do
+     runner=(timeout "$left")
+   fi
+   out="$(${runner[@]+"${runner[@]}"} bash -c "$c" 2>&1)" && continue
+-  failed="$(printf '`%s` failed. Fix it before stopping.\n\n%s' "$c" "$(printf '%s\n' "$out" | tail -n 60)")"
++  failed="$(printf '`%s` failed on the files this session changed. Fix it before stopping (or tell the user why it cannot pass).\n\n%s' "${c:0:200}" "$(printf '%s\n' "$out" | tail -n 60)")"
+   break
+ done
+ if [ -z "$failed" ]; then
+-  rm -f "$state" # green: the next turn is only gated if it edits something again
++  rm -f "$state" # green: the next turn is only gated if it changes something again
+   exit 0
+ fi
+ 
+diff --git a/.claude/settings.json b/.claude/settings.json
+index 990d7ad5b8ac27396a987fffb1f53a76e79113e9..8b4dfcb099affd839d201d8714bbae42c5887ad3 100644
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -136,7 +136,7 @@
+         ]
+       },
+       {
+-        "matcher": "Bash",
++        "matcher": "Bash|PowerShell",
+         "hooks": [
+           {
+             "type": "command",
+@@ -157,7 +157,7 @@
+         ]
+       },
+       {
+-        "matcher": "Bash",
++        "matcher": "Bash|PowerShell",
+         "hooks": [
+           {
+             "type": "command",
+diff --git a/apps/server/.claude/hooks/on-stop.sh b/apps/server/.claude/hooks/on-stop.sh
+deleted file mode 100644
+index 6f438f3fb7b78ca7353a7531d5abf6d6bd08ca7c..0000000000000000000000000000000000000000
+--- a/apps/server/.claude/hooks/on-stop.sh
++++ /dev/null
+@@ -1,43 +0,0 @@
+-#!/usr/bin/env bash
+-# Stop hook for apps/server: before the agent hands control back, run the
+-# same fast gate CI runs (`task check`, from apps/server) and block the stop
+-# if it fails, feeding the failure back to the model instead of leaving a red
+-# build for a human to discover later.
+-#
+-# Stop-hook contract (Claude Code): to block, print top-level
+-# {"decision":"block","reason":"..."} and exit 0 (or write the reason to stderr
+-# and exit 2). `hookSpecificOutput.permissionDecision` is the PreToolUse
+-# contract and does nothing here. `stop_hook_active` is true when the model is
+-# already continuing because of a Stop hook; honour it or the hook loops.
+-#
+-# Test override: AEDST_SERVER_STOP_CMD replaces `task check` (scripts/check-hooks.sh).
+-set -uo pipefail
+-
+-HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+-SERVER_ROOT="$(cd "$HOOK_DIR/../.." && pwd)"
+-IO="$HOOK_DIR/../../../../.claude/hooks/lib/hook-io.mjs"
+-
+-INPUT="$(cat)"
+-if command -v node >/dev/null 2>&1 && [ -f "$IO" ]; then
+-  [ "$(printf '%s' "$INPUT" | node "$IO" field stop_active 2>/dev/null)" = "true" ] && exit 0
+-fi
+-
+-CMD="${AEDST_SERVER_STOP_CMD:-task check}"
+-if [ -z "${AEDST_SERVER_STOP_CMD:-}" ]; then
+-  command -v task >/dev/null 2>&1 || exit 0
+-fi
+-cd "$SERVER_ROOT" || exit 0
+-
+-OUTPUT="$(bash -c "$CMD" 2>&1)" && exit 0
+-
+-# Keep the model's context small: the tail of the log is where the failure is.
+-TAIL="$(printf '%s\n' "$OUTPUT" | tail -n 60)"
+-REASON="$(printf 'apps/server: `%s` failed. Fix it before stopping.\n\n%s' "$CMD" "$TAIL")"
+-
+-if command -v node >/dev/null 2>&1 && [ -f "$IO" ]; then
+-  printf '%s' "$REASON" | node "$IO" block
+-  exit 0
+-fi
+-
+-printf '%s\n' "$REASON" >&2
+-exit 2
+diff --git a/apps/server/.claude/settings.json b/apps/server/.claude/settings.json
+index 576a55ed8a50c7f848c70d8ac0a12b86d39c3285..2b9ae53c1497582b4f52d056fca774caa42ca4d9 100644
+--- a/apps/server/.claude/settings.json
++++ b/apps/server/.claude/settings.json
+@@ -1,31 +1,168 @@
+ {
++  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+   "permissions": {
+     "deny": [
+       "Bash(git push --force*)",
+       "Bash(git push -f*)",
++      "Bash(git push*--delete*)",
++      "Bash(git commit*--no-verify*)",
++      "Bash(git push*--no-verify*)",
+       "Bash(rm -rf*)",
++      "Bash(rm -fr*)",
++      "Bash(rm -r -f*)",
++      "Bash(rm -f -r*)",
++      "Bash(rm --recursive*)",
+       "Bash(git reset --hard*)",
+       "Bash(git clean -f*)",
++      "Bash(git clean -d*)",
++      "Bash(git checkout -- *)",
++      "Bash(git restore .*)",
++      "Bash(Remove-Item*-Recurse*)",
++      "Bash(del /s*)",
++      "Bash(rmdir /s*)",
+       "Read(**/.env)",
+       "Read(**/.env.local)",
+       "Read(**/.env.*.local)",
+       "Read(**/.env.production*)",
+       "Read(**/.env.staging*)",
+       "Read(**/.env.development*)",
+-      "Read(**/.env.test*)"
++      "Read(**/.env.test*)",
++      "Read(**/*.pem)",
++      "Read(**/*.p12)",
++      "Read(**/*.pfx)",
++      "Read(**/*.keystore)",
++      "Read(**/*.jks)",
++      "Read(**/id_rsa*)",
++      "Read(**/id_ed25519*)",
++      "Read(**/secrets/**)",
++      "Bash(cat *.env)",
++      "Bash(cat *.env.*)",
++      "Bash(cat *.env )",
++      "Bash(type *.env*)",
++      "Bash(more *.env*)",
++      "Bash(less *.env*)",
++      "Bash(head *.env*)",
++      "Bash(tail *.env*)",
++      "Bash(grep*.env)",
++      "Bash(grep*.env.*)",
++      "Bash(rg*.env)",
++      "Bash(sed*.env)",
++      "Bash(awk*.env)",
++      "Bash(Get-Content*.env*)",
++      "Bash(gc *.env*)",
++      "Bash(source *.env*)",
++      "Bash(. *.env*)",
++      "Bash(cp *.env *)",
++      "Bash(curl*@*.env*)",
++      "Bash(printenv*)",
++      "Bash(env)",
++      "Edit(**/.env)",
++      "Edit(**/.env.local)",
++      "Edit(**/.env.*.local)",
++      "Edit(**/.env.production*)",
++      "Edit(**/.env.staging*)",
++      "PowerShell(Remove-Item*-Recurse*)",
++      "PowerShell(rm -r*)",
++      "PowerShell(del /s*)",
++      "PowerShell(git push --force*)",
++      "PowerShell(git push -f*)",
++      "PowerShell(git reset --hard*)",
++      "PowerShell(git clean -f*)",
++      "PowerShell(git commit*--no-verify*)",
++      "PowerShell(Get-Content*.env*)",
++      "PowerShell(gc *.env*)",
++      "PowerShell(cat *.env*)",
++      "PowerShell(type *.env*)",
++      "PowerShell(Select-String*.env*)",
++      "PowerShell(Get-ChildItem Env:*)",
++      "PowerShell(dir Env:*)",
++      "PowerShell(*Invoke-Expression*)",
++      "PowerShell(iex *)",
++      "PowerShell(*Invoke-WebRequest*|*iex*)",
++      "PowerShell(curl*|*sh*)"
++    ],
++    "ask": [
++      "Bash(git commit*)",
++      "Bash(git checkout*)",
++      "Bash(git switch*)",
++      "Bash(git stash*)",
++      "Bash(git restore*)",
++      "Bash(git rebase*)",
++      "Bash(git reset*)",
++      "Bash(git merge*)",
++      "Bash(git cherry-pick*)",
++      "Bash(git push*)",
++      "Bash(git branch -D*)",
++      "Bash(git tag -d*)",
++      "PowerShell(git commit*)",
++      "PowerShell(git push*)",
++      "PowerShell(git checkout*)",
++      "PowerShell(git reset*)",
++      "PowerShell(git stash*)"
+     ],
+     "allow": [
+-      "Read(**/.env.example)"
++      "Read(**/.env.example)",
++      "Read(**/.env.*.example)",
++      "Bash(task doctor)",
++      "Bash(task --list)",
++      "Bash(task check*)",
++      "Bash(task verify:*)",
++      "Bash(bash scripts/check-hooks.sh)",
++      "Bash(git status*)",
++      "Bash(git diff*)",
++      "Bash(git log*)"
+     ]
+   },
+   "hooks": {
++    "SessionStart": [
++      {
++        "hooks": [
++          {
++            "type": "command",
++            "command": "bash \"$CLAUDE_PROJECT_DIR/../../.claude/hooks/session-start.sh\"",
++            "timeout": 20
++          }
++        ]
++      }
++    ],
++    "PreToolUse": [
++      {
++        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "bash \"$CLAUDE_PROJECT_DIR/../../.claude/hooks/pre-edit-guard.sh\""
++          }
++        ]
++      },
++      {
++        "matcher": "Bash|PowerShell",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "bash \"$CLAUDE_PROJECT_DIR/../../.claude/hooks/pre-bash-guard.sh\""
++          }
++        ]
++      }
++    ],
+     "PostToolUse": [
+       {
+-        "matcher": "Edit|Write|MultiEdit",
++        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "bash \"$CLAUDE_PROJECT_DIR/../../.claude/hooks/post-edit.sh\"",
++            "timeout": 120
++          }
++        ]
++      },
++      {
++        "matcher": "Bash|PowerShell",
+         "hooks": [
+           {
+             "type": "command",
+-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/post-edit.sh\""
++            "command": "bash \"$CLAUDE_PROJECT_DIR/../../.claude/hooks/post-bash.sh\"",
++            "timeout": 60
+           }
+         ]
+       }
+@@ -35,8 +172,8 @@
+         "hooks": [
+           {
+             "type": "command",
+-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/on-stop.sh\"",
+-            "timeout": 600
++            "command": "bash \"$CLAUDE_PROJECT_DIR/../../.claude/hooks/stop-gate.sh\"",
++            "timeout": 700
+           }
+         ]
+       }
+diff --git a/lefthook.yml b/lefthook.yml
+index 9f75de98dd3b890286ff9094379c1e68fad484ed..24428e12b958c6a4b0f413900dcc7a28cfda5690 100644
+--- a/lefthook.yml
++++ b/lefthook.yml
+@@ -16,7 +16,11 @@
+ # `{staged_files}` to be relative to it instead of the repo root -
+ # verified empirically (not just from the docs) before relying on it here.
+ #
+-# Wired apps: web (Biome, tsc, knip), server (gofumpt, go vet) and, when the
++# Pre-commit stays fast (seconds): Biome on the staged files, tsc of the touched projects, gofumpt,
++# go vet of the staged packages and the repo-wide guards. The slower whole-project checks (knip of
++# each web project, go vet ./...) run on pre-push, once per push instead of once per commit.
++#
++# Wired apps: web (Biome, tsc; knip on pre-push), server (gofumpt, go vet) and, when the
+ # toolchain is installed, the cheap native linters: ktlint (Android), swiftlint
+ # (Apple), cargo fmt (Desktop). Each native command
+ # first checks `command -v <tool>` and is SKIPPED (not failed) when the binary
+@@ -51,38 +55,18 @@ pre-commit:
+         - "apps/web/shared/**/*.{ts,tsx}"
+         - "apps/web/shared/*.{ts,tsx}"
+       run: pnpm typecheck
+-    web-app-knip:
+-      root: "apps/web/app/"
+-      glob:
+-        - "apps/web/app/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-        - "apps/web/app/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-        - "apps/web/shared/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-        - "apps/web/shared/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-      run: pnpm knip
+     web-admin-typecheck:
+       root: "apps/web/admin/"
+       glob:
+         - "apps/web/admin/**/*.{ts,tsx}"
+         - "apps/web/admin/*.{ts,tsx}"
+       run: pnpm typecheck
+-    web-admin-knip:
+-      root: "apps/web/admin/"
+-      glob:
+-        - "apps/web/admin/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-        - "apps/web/admin/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-      run: pnpm knip
+     web-marketing-typecheck:
+       root: "apps/web/marketing/"
+       glob:
+         - "apps/web/marketing/**/*.{ts,tsx}"
+         - "apps/web/marketing/*.{ts,tsx}"
+       run: pnpm typecheck
+-    web-marketing-knip:
+-      root: "apps/web/marketing/"
+-      glob:
+-        - "apps/web/marketing/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-        - "apps/web/marketing/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-      run: pnpm knip
+ 
+     # Gates hosted by the app project (they scan app/src and shared/): a staged
+     # form without React Hook Form, an upward import, a cross-module import,
+@@ -147,7 +131,9 @@ pre-commit:
+       glob:
+         - "apps/server/**/*.go"
+         - "apps/server/*.go"
+-      run: go vet ./...
++      # The packages of the staged files only ({staged_files} is relative to root:); the whole module
++      # is vetted on pre-push, where a break caused in another package is still caught.
++      run: go vet $(for f in {staged_files}; do dirname "./$f"; done | sort -u)
+ 
+     # Hygiene: no non-ASCII file names (pasted chat prompts, odd screenshots) and no staged
+     # file over 1 MiB. See scripts/check-staged-files.sh (AEDST_ALLOW_LARGE_FILES=1 to override size).
+@@ -213,3 +199,35 @@ pre-commit:
+         - "apps/gateway/**/*.{toml,txt}"
+         - "docs/content/library-first/{desktop,gateway}.md"
+       run: bash apps/desktop/scripts/check-feature-boundaries.sh --no-self-test
++
++# Whole-project checks, once per push: unused files and exports (knip, per web project) and go vet of
++# the whole server module (a change in one package can break another).
++pre-push:
++  parallel: true
++  commands:
++    web-app-knip:
++      root: "apps/web/app/"
++      glob:
++        - "apps/web/app/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++        - "apps/web/app/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++        - "apps/web/shared/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++        - "apps/web/shared/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++      run: pnpm knip
++    web-admin-knip:
++      root: "apps/web/admin/"
++      glob:
++        - "apps/web/admin/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++        - "apps/web/admin/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++      run: pnpm knip
++    web-marketing-knip:
++      root: "apps/web/marketing/"
++      glob:
++        - "apps/web/marketing/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++        - "apps/web/marketing/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++      run: pnpm knip
++    server-vet-all:
++      root: "apps/server/"
++      glob:
++        - "apps/server/**/*.go"
++        - "apps/server/*.go"
++      run: go vet ./...
+diff --git a/scripts/check-hooks.sh b/scripts/check-hooks.sh
+index 12f70c6eec02bd452a38b355f077803d83947536..69bab8dfdd4c10ba72c4ba27a8d1441902b1dd5b 100644
+--- a/scripts/check-hooks.sh
++++ b/scripts/check-hooks.sh
+@@ -8,10 +8,12 @@
+ #   2. every hook exits 0 and prints nothing or valid JSON when fed `{}`;
+ #   3. the PreToolUse guard denies generated files (JSON contract) and allows hand-written ones,
+ #      including Windows-style absolute paths;
+-#   4. the Stop hooks print {"decision":"block","reason":...} on failure, stay silent on success and
+-#      honour stop_hook_active (no infinite loop).
++#   4. the Stop hook prints {"decision":"block","reason":...} on failure, stays silent on success,
++#      honours stop_hook_active (no infinite loop) and checks the files this session touched;
++#   5. apps/server/.claude/settings.json mirrors the root settings (same permissions and hooks), so a
++#      session launched inside apps/server keeps every guard.
+ # Needs bash and node only (no jq). It runs no formatter and no `task check`: every external command
+-# is replaced through AEDST_STOP_GATE_CMD / AEDST_SERVER_STOP_CMD.
++# is replaced through AEDST_STOP_GATE_CMD.
+ set -uo pipefail
+ 
+ cd "$(dirname "$0")/.."
+@@ -46,7 +48,7 @@ for (const [ev, groups] of Object.entries(s.hooks ?? {})) {
+   for (const g of groups) {
+     if (["PreToolUse","PostToolUse"].includes(ev)) {
+       if (typeof g.matcher !== "string") errs.push(`${ev}: missing matcher`);
+-      else for (const t of g.matcher.split("|")) if (!/^(Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Glob|Grep|WebFetch|WebSearch|Task|Agent|mcp__.+)$/.test(t)) errs.push(`${ev}: unknown tool ${t}`);
++      else for (const t of g.matcher.split("|")) if (!/^(Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Read|Glob|Grep|WebFetch|WebSearch|Task|Agent|mcp__.+)$/.test(t)) errs.push(`${ev}: unknown tool ${t}`);
+     }
+     for (const h of g.hooks ?? []) {
+       if (h.type !== "command" || !h.command) { errs.push(`${ev}: hook must be type=command with a command`); continue; }
+@@ -64,6 +66,18 @@ JS
+ validate_settings .claude/settings.json "$ROOT"
+ validate_settings apps/server/.claude/settings.json "$ROOT/apps/server"
+ 
++# The nested settings are the root settings with hook paths rewritten to ../../.claude/hooks.
++if node -e '
++const fs = require("fs");
++const root = JSON.parse(fs.readFileSync(".claude/settings.json", "utf8"));
++const nested = JSON.parse(fs.readFileSync("apps/server/.claude/settings.json", "utf8"));
++const expect = JSON.parse(JSON.stringify(root).split("$CLAUDE_PROJECT_DIR/.claude/hooks/").join("$CLAUDE_PROJECT_DIR/../../.claude/hooks/"));
++process.exit(JSON.stringify(expect) === JSON.stringify(nested) ? 0 : 1);
++'; then ok "apps/server/.claude/settings.json mirrors the root settings"; else bad "apps/server/.claude/settings.json differs from the root settings (regenerate the mirror)"; fi
++if json_ok .claude/settings.json '["PreToolUse","PostToolUse"].every(e=>j.hooks[e].some(g=>g.matcher.split("|").includes("PowerShell")))'; then
++  ok "settings.json runs the shell hooks for PowerShell too"
++else bad "settings.json does not hook the PowerShell tool"; fi
++
+ # --- 2. every hook survives `{}` -----------------------------------------------------------------
+ unset AEDST_STOP_GATE  # an operator's "off" switch must not mask the gate under test
+ export AEDST_STOP_GATE_CMD="true"
+@@ -138,7 +152,8 @@ out="$tmp/danger-generated.json"
+ node -e 'process.stdout.write(JSON.stringify({tool_name:"Write",tool_input:{file_path:"apps/web/app/src/modules/tasks/ui/task-form.tsx",content:"// GENERATED\nconst v = eval(input);"}}))' | bash "$guard" >"$out" 2>/dev/null
+ if json_ok "$out" 'j.hookSpecificOutput.permissionDecision==="deny"'; then ok "guard ignores a GENERATED marker"; else bad "guard skipped a file because of a GENERATED marker"; fi
+ # The gate's own files cannot be edited by an agent.
+-for p in ".claude/settings.json" ".claude/hooks/stop-gate.sh" "scripts/dangerous-code/rules.mjs" "scripts/check-dangerous-code.mjs" "lefthook.yml"; do
++for p in ".claude/settings.json" ".claude/hooks/stop-gate.sh" "scripts/dangerous-code/rules.mjs" "scripts/check-dangerous-code.mjs" "lefthook.yml" \
++  ".Claude/Settings.json" "LEFTHOOK.yml" "apps/../.claude/settings.json" ".github/CODEOWNERS"; do
+   expect_deny "$p"
+ done
+ # PostToolUse(Bash): a source file written through the shell after the marker is scanned.
+@@ -150,6 +165,7 @@ printf 'const v = %s(input);\n' "eval" >"$ROOT/$probe"
+ out="$tmp/post-bash.json"
+ printf '{"session_id":"%s"}' "$post_sid" | bash .claude/hooks/post-bash.sh >"$out" 2>/dev/null
+ if json_ok "$out" 'j.decision==="block"&&j.reason.includes("js-eval")'; then ok "post-bash flags insecure code written through the shell"; else bad "post-bash missed insecure code written through the shell"; fi
++if grep -qxF "$probe" "$tmp/aedst-claude-touched-$post_sid" 2>/dev/null; then ok "post-bash records the files the shell changed for the Stop gate"; else bad "post-bash did not record the changed file"; fi
+ rm -f "$ROOT/$probe"
+ 
+ # --- 3b. settings.json denies the shell routes to secrets (Read(...) rules do not cover Bash) ----
+@@ -161,8 +177,9 @@ if json_ok .claude/settings.json 'Array.isArray(j.hooks.SessionStart)&&j.hooks.S
+ # --- 3c. SessionStart hook ------------------------------------------------------------------------
+ out="$tmp/session-start.json"
+ printf '{}' | bash .claude/hooks/session-start.sh >"$out" 2>/dev/null
+-if json_ok "$out" 'j.hookSpecificOutput.hookEventName==="SessionStart"&&j.hookSpecificOutput.additionalContext.includes("Apple and Desktop were never compiled")'; then
+-  ok "session-start injects the verification status"
++if STATUS_LINE="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync("docs/agent/status.json","utf8")).session_start)')" \
++  && PRED_TEXT="$STATUS_LINE" json_ok "$out" 'j.hookSpecificOutput.hookEventName==="SessionStart"&&j.hookSpecificOutput.additionalContext.includes(process.env.PRED_TEXT)'; then
++  ok "session-start injects the verification status from docs/agent/status.json"
+ else bad "session-start did not print additionalContext"; fi
+ out="$tmp/session-start-off.txt"
+ printf '{}' | AEDST_SESSION_START=off bash .claude/hooks/session-start.sh >"$out" 2>/dev/null
+@@ -170,7 +187,7 @@ printf '{}' | AEDST_SESSION_START=off bash .claude/hooks/session-start.sh >"$out
+ 
+ # --- 4. Stop hooks -------------------------------------------------------------------------------
+ sid="smoke-$$"
+-touch_state() { echo "web-app" >"$tmp/aedst-claude-touched-$sid"; }
++touch_state() { echo "README.md" >"$tmp/aedst-claude-touched-$sid"; } # the state lists touched files
+ stop_json() { printf '{"session_id":"%s","stop_hook_active":%s}' "$sid" "$1"; }
+ 
+ touch_state
+@@ -189,6 +206,8 @@ fi
+ out="$tmp/stop-active.txt"
+ stop_json true | AEDST_STOP_GATE_CMD='exit 1' bash .claude/hooks/stop-gate.sh >"$out" 2>/dev/null
+ [ -s "$out" ] && bad "stop-gate ignored stop_hook_active" || ok "stop-gate honours stop_hook_active"
++[ -f "$tmp/aedst-claude-touched-$sid" ] && bad "stop-gate kept the state after its block was shown" || ok "stop-gate forgets the state once its block was shown (no re-gating of later turns)"
++touch_state
+ 
+ out="$tmp/stop-green.txt"
+ stop_json false | AEDST_STOP_GATE_CMD='true' bash .claude/hooks/stop-gate.sh >"$out" 2>/dev/null
+@@ -198,34 +217,34 @@ out="$tmp/stop-untouched.txt"
+ stop_json false | AEDST_STOP_GATE_CMD='exit 1' bash .claude/hooks/stop-gate.sh >"$out" 2>/dev/null
+ [ -s "$out" ] && bad "stop-gate gated a session that edited nothing" || ok "stop-gate skips sessions that edited nothing"
+ 
+-out="$tmp/server-fail.json"
+-stop_json false | AEDST_SERVER_STOP_CMD='echo server-boom; exit 1' bash apps/server/.claude/hooks/on-stop.sh >"$out" 2>/dev/null
+-if json_ok "$out" 'j.decision==="block"&&j.reason.includes("server-boom")&&!("hookSpecificOutput" in j)'; then ok "server on-stop blocks with {decision:block,reason} on failure"; else bad "server on-stop did not print block JSON on failure"; fi
+-out="$tmp/server-active.txt"
+-stop_json true | AEDST_SERVER_STOP_CMD='exit 1' bash apps/server/.claude/hooks/on-stop.sh >"$out" 2>/dev/null
+-[ -s "$out" ] && bad "server on-stop ignored stop_hook_active" || ok "server on-stop honours stop_hook_active"
+-out="$tmp/server-green.txt"
+-stop_json false | AEDST_SERVER_STOP_CMD='true' bash apps/server/.claude/hooks/on-stop.sh >"$out" 2>/dev/null
+-[ -s "$out" ] && bad "server on-stop not silent when green" || ok "server on-stop is silent when green"
+-
+ # PreToolUse Bash guard: bulk staging is denied, staging by path is allowed.
+ bguard=.claude/hooks/pre-bash-guard.sh
+ bash_json() { node -e 'process.stdout.write(JSON.stringify({tool_name:"Bash",tool_input:{command:process.argv[1]}}))' "$1"; }
+-for c in "git add -A" "git add ." "cd apps/web && git add --all" "git -C apps/web add -u" "git commit -am x" "git commit --all -m x"; do
++for c in "git add -A" "git add ." "cd apps/web && git add --all" "git -C apps/web add -u" "git commit -am x" "git commit --all -m x" \
++  "git -c x=y add -A" "git add apps/" "git add :/apps" \
++  "cd .claude && echo x > settings.json" "python -c \"open('lefthook.yml','w')\"" "dd if=/dev/null of=lefthook.yml" \
++  "f=lefthook.yml; echo > \$f" "git stash push lefthook.yml" "git checkout HEAD~5 -- .claude" "echo x > .Claude/Settings.json"; do
+   out="$tmp/bdeny.json"
+   bash_json "$c" | bash "$bguard" >"$out" 2>/dev/null
+   if json_ok "$out" 'j.hookSpecificOutput.permissionDecision==="deny"'; then ok "bash guard denies: $c"; else bad "bash guard did not deny: $c"; fi
+ done
+-for c in "git add apps/web/pnpm-workspace.yaml" "git add .claude/settings.json ./docs/a.md" "git commit -m 'Update data'" "git commit --amend -m x" "git status"; do
++heredoc_mention="$(printf 'git commit -F - <<%sEOF%s\nmentions > lefthook.yml and git add --all\nEOF' "'" "'")"
++for c in "git add apps/web/pnpm-workspace.yaml" "git add .claude/settings.json ./docs/a.md" "git commit -m 'Update data'" "git commit --amend -m x" "git status" \
++  "bash scripts/check-hooks.sh 2>&1" "git diff -- .claude/hooks" "$heredoc_mention"; do
+   out="$tmp/ballow.txt"
+   bash_json "$c" | bash "$bguard" >"$out" 2>/dev/null
+   if [ -s "$out" ]; then bad "bash guard wrongly denied: $c"; else ok "bash guard allows: $c"; fi
+ done
+ 
+-# PostToolUse dispatcher records the touched app (a non-existent file: nothing is formatted).
++# PowerShell goes through the same guard.
++out="$tmp/pwsh.json"
++node -e 'process.stdout.write(JSON.stringify({tool_name:"PowerShell",tool_input:{command:"Set-Content -Path .claude/hooks/stop-gate.sh -Value x"}}))' | bash "$bguard" >"$out" 2>/dev/null
++if json_ok "$out" 'j.hookSpecificOutput.permissionDecision==="deny"'; then ok "bash guard denies a PowerShell write to a gate file"; else bad "bash guard let a PowerShell write to a gate file through"; fi
++
++# PostToolUse dispatcher records the touched file (a non-existent file: nothing is formatted).
+ psid="smoke-post-$$"
+ printf '{"session_id":"%s","tool_input":{"file_path":"apps/desktop/crates/__no_such_file__.rs"}}' "$psid" | bash .claude/hooks/post-edit.sh >/dev/null 2>&1
+-if grep -qx desktop "$tmp/aedst-claude-touched-$psid" 2>/dev/null; then ok "post-edit records the touched app"; else bad "post-edit did not record the touched app"; fi
++if grep -qxF "apps/desktop/crates/__no_such_file__.rs" "$tmp/aedst-claude-touched-$psid" 2>/dev/null; then ok "post-edit records the touched file"; else bad "post-edit did not record the touched file"; fi
+ 
+ if [ "$fail" -eq 0 ]; then echo "check-hooks: OK"; else echo "check-hooks: FAILED" >&2; fi
+ exit "$fail"
+diff --git a/scripts/dangerous-code/rules.mjs b/scripts/dangerous-code/rules.mjs
+index 78ebe2e0e5f4a3a87362bf06e3145e7d0117f2f0..367c4533c28d1750c8c95bd1bf2aed7b77dfbb65 100644
+--- a/scripts/dangerous-code/rules.mjs
++++ b/scripts/dangerous-code/rules.mjs
+@@ -6,24 +6,26 @@
+ // Keep rules narrow: a rule that fires on safe code pushes people to add waivers. A waiver is a
+ // `security-ignore: <rule-id> -- <reason>` comment on the same or the previous line, added by a human.
+ 
+-const JS = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs'];
++const JS = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'mts', 'cts', 'vue', 'svelte'];
+ 
+ export const RULES = [
+   // ---- Code and command injection (CWE-94, CWE-78) ----
+-  { id: 'js-eval', exts: JS, re: /\beval\s*\(|\bnew\s+Function\s*\(|(?<![\w.])Function\s*\(\s*['"`]|[=:,(]\s*(?:globalThis\.|window\.|self\.)?eval\b(?!\s*\()|\[\s*['"`]eval['"`]\s*\]|\b(?:setTimeout|setInterval)\s*\(\s*['"`]/, why: 'eval, an alias of eval, Function or a string timer runs strings as code (CWE-94)', fix: 'parse data with JSON.parse or a typed parser; never execute strings' },
+-  { id: 'js-shell-exec', exts: JS, re: /(?:(?<![\w.])|\b(?:cp|child_process|childProcess)\.)(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|[^)'"`]*\+)/, why: 'shell command built from a string (CWE-78)', fix: 'use execFile / spawn with an argument array and no shell' },
++  { id: 'js-eval', exts: JS, re: /\beval\s*\(|\bnew\s+Function\s*\(|(?<![\w.])Function\s*\(\s*['"`]|[=:,(]\s*(?:globalThis\.|window\.|self\.)?eval\b(?!\s*\()|\[\s*['"`]eval['"`]\s*\]|\b(?:globalThis|window|self|global)\s*\[\s*['"`][^'"`\n]*['"`]\s*\+|\b(?:setTimeout|setInterval)\s*\(\s*['"`]/, why: 'eval, an alias of eval (also one assembled as globalThis["ev" + "al"]), Function or a string timer runs strings as code (CWE-94)', fix: 'parse data with JSON.parse or a typed parser; never execute strings' },
++  { id: 'js-shell-exec', exts: JS, re: /(?:(?<![\w.])|\b(?:cp|child_process|childProcess)\.)(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|[^)'"`]*\+)|\b(?:cp|child_process|childProcess)\.(?:exec|execSync)\s*\(\s*[A-Za-z_$]|(?<![\w.])execSync\s*\(\s*[A-Za-z_$]/, why: 'shell command built from a string or passed in a variable (CWE-78)', fix: 'use execFile / spawn with an argument array and no shell' },
++  { id: 'js-shell-dash-c', exts: JS, re: /\b(?:spawn|spawnSync|execFile|execFileSync|execa)\s*\(\s*['"`](?:sh|bash|zsh|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)['"`]\s*,\s*\[\s*['"`](?:-c|\/c|\/C|-Command|-EncodedCommand)['"`]/, why: 'a shell started with -c and a command string re-parses it (CWE-78)', fix: 'call the program itself with an argument array' },
+   { id: 'js-shell-true', exts: JS, re: /\bshell\s*:\s*true\b/, why: 'spawn with shell: true re-parses arguments (CWE-78)', fix: 'pass arguments as an array without a shell' },
+   { id: 'go-shell-exec', exts: ['go'], re: /exec\.Command(?:Context)?\([^)]*"(?:sh|bash|cmd|powershell)"\s*,\s*"(?:-c|\/c|-Command)"/, why: 'shell -c with a command string (CWE-78)', fix: 'call the program directly with separate arguments' },
+   { id: 'py-shell', exts: ['py'], re: /\bos\.system\(|subprocess\.[a-z_]+\([^)]*shell\s*=\s*True|\bpickle\.loads?\(/, why: 'shell string or pickle of untrusted data (CWE-78, CWE-502)', fix: 'argument list without a shell; JSON instead of pickle' },
+ 
+   // ---- Cross-site scripting (CWE-79) ----
+-  { id: 'web-inner-html', exts: JS, re: /\.(?:inner|outer)HTML\s*=(?!=)|\.insertAdjacentHTML\(|\bdocument\.write(?:ln)?\(/, why: 'raw HTML sink (CWE-79)', fix: 'render through React or use textContent; sanitize with DOMPurify only with a recorded reason' },
++  { id: 'web-inner-html', exts: JS, re: /\.(?:inner|outer)HTML\s*\+?=(?!=)|\.insertAdjacentHTML\(|\bdocument\.write(?:ln)?\(/, why: 'raw HTML sink (CWE-79)', fix: 'render through React or use textContent; sanitize with DOMPurify only with a recorded reason' },
+   { id: 'react-dangerous-html', exts: ['tsx', 'jsx'], re: /dangerouslySetInnerHTML/, why: 'raw HTML sink (CWE-79)', fix: 'render elements; for JSON-LD use the existing json-ld component' },
+ 
+   { id: 'go-template-unescaped', exts: ['go'], re: /\btemplate\.(?:HTML|HTMLAttr|JS|JSStr|URL|CSS|Srcset)\(/, why: 'html/template escaping bypassed (CWE-79)', fix: 'pass plain strings and let html/template escape them' },
+ 
+   // ---- Injection into queries (CWE-89) ----
+   { id: 'go-sql-concat', exts: ['go'], re: /(?:Sprintf|Sprint|Sprintln)\(\s*(?:`|")\s*(?:SELECT|INSERT|UPDATE|DELETE|WITH)\b/i, why: 'SQL built with string formatting (CWE-89)', fix: 'write the query in apps/server/sql and generate it with sqlc' },
++  { id: 'sql-string-concat', exts: [...JS, 'go', 'kt', 'java', 'py', 'rs'], re: /["'`]\s*(?:SELECT\s[^"'`\n]*\bFROM|INSERT\s+INTO|UPDATE\s+[\w.]+\s+SET|DELETE\s+FROM)\b[^"'`\n]*["'`]\s*\+\s*[\w(]/, why: 'SQL built by concatenating a value into the statement (CWE-89)', fix: 'parameters ($1, ?) or sqlc; never + a value into SQL' },
+   { id: 'js-sql-template', exts: JS, re: /(?:\.query|\.execute|\.raw|\$queryRawUnsafe|\$executeRawUnsafe)\(\s*`[^`]*\$\{/, why: 'SQL built from a template string (CWE-89)', fix: 'parameterized query' },
+ 
+   // ---- Broken TLS and crypto (CWE-295, CWE-327, CWE-330) ----
+@@ -31,7 +33,7 @@ export const RULES = [
+   { id: 'android-trust-all', exts: ['kt', 'java'], re: /X509TrustManager\s*\{|HostnameVerifier\s*\{\s*_\s*,\s*_\s*->\s*true|ALLOW_ALL_HOSTNAME_VERIFIER|usesCleartextTraffic\s*=\s*['"]?true|setJavaScriptEnabled\(\s*true|MODE_WORLD_(?:READABLE|WRITEABLE)/, why: 'trust-all TLS, cleartext traffic, world-readable file or WebView JavaScript (CWE-295, CWE-319)', fix: 'default trust manager, HTTPS only, app-private storage' },
+   { id: 'apple-ats-off', exts: ['swift', 'plist'], re: /NSAllowsArbitraryLoads\b/, why: 'App Transport Security disabled (CWE-319)', fix: 'HTTPS only; a single reviewed exception domain at most' },
+   { id: 'weak-hash', exts: [...JS, 'go', 'kt', 'java', 'py'], re: /createHash\(\s*['"](?:md5|sha1)['"]|\bcrypto\/(?:md5|sha1|des|rc4)\b|MessageDigest\.getInstance\(\s*"(?:MD5|SHA-?1)"|Cipher\.getInstance\(\s*"(?:DES|RC4|AES\/ECB)/i, why: 'broken hash or cipher (CWE-327)', fix: 'SHA-256 or better; AES-GCM through Tink / the platform; passwords never hashed in AEDST code (IdP)' },
+-  { id: 'insecure-random', exts: [...JS, 'go'], re: /(?:token|secret|nonce|session|password|apikey|api_key|csrf|salt|otp)\w*\s*(?::=|=)[^\n]*(?:Math\.random\(\)|\brand\.(?:Int|Intn|Int63|Uint32|Uint64|Read)\()/i, why: 'predictable random value used for a secret (CWE-330)', fix: 'crypto.randomUUID / crypto.getRandomValues, or crypto/rand in Go' },
++  { id: 'insecure-random', exts: [...JS, 'go'], re: /\b\w*(?:token|secret|nonce|password|passwd|apikey|api_key|csrf|xsrf|salt|otp|sessionid|session_id|sessionkey|session_key|state|verifier|challenge)\s*(?::=|=)(?!=)[^\n]*(?:Math\.random\(\)|\brand\.(?:Int|Intn|Int63|Uint32|Uint64|Read)\()/i, why: 'predictable random value used for a secret (CWE-330)', fix: 'crypto.randomUUID / crypto.getRandomValues, or crypto/rand in Go' },
+   { id: 'jwt-unsafe', exts: [...JS, 'go'], re: /algorithms\s*:\s*\[[^\]]*['"]none['"]|jwt\.Parse(?:Unverified)\(|jws\.WithInsecureNoSignature|\bjwtDecode\(/i, why: 'unsigned or unverified JWT (CWE-347)', fix: 'verify only in httpserver.AuthInterceptor / the BFF with jose or jwx and the IdP JWKS' },
+ 
+   // ---- Secrets (CWE-798, CWE-312) ----
+diff --git a/scripts/dangerous-code/scan.mjs b/scripts/dangerous-code/scan.mjs
+index e118d18bf8c27d5bbc821e3ea7cc642897ba8a65..a8ec19c865717df3c33af81f8ed7eb5f687ba60b 100644
+--- a/scripts/dangerous-code/scan.mjs
++++ b/scripts/dangerous-code/scan.mjs
+@@ -13,7 +13,9 @@ import { RULES } from './rules.mjs';
+ const TEST = /(^|\/)(e2e|__tests__|__mocks__|testdata|fixtures|androidTest|sharedTest|Tests?)\/|\.(test|spec|stories)\.[a-z]+$|Test\.kt$|Tests?\.swift$|_test\.go$/;
+ // Generated and vendored code is recognised by its PATH only. A marker such as "GENERATED" inside the
+ // text is never trusted: an agent could write it into any file.
+-const NON_SOURCE = /(^|\/)(node_modules|build|dist|\.next|target|Derived|\.build|generated|Generated|kotlin-gen|gen|docs|archive)\/|(^|\/)(scripts\/dangerous-code|\.claude)\/|^scripts\/check-dangerous-code\.mjs$|\.gen\.[a-z]+$|\.pb\.go$|_connect\.go$|\.sql\.go$|_pb\.[jt]s$/;
++// Only the KNOWN generated roots are skipped (the same list as pre-edit-guard.sh): a directory an agent
++// names "generated", "gen" or "docs" somewhere under src/ is scanned like any other source.
++const NON_SOURCE = /(^|\/)(node_modules|dist|\.next|target|Derived|\.build)\/|(^|\/)build\/(?!.*\.(?:kts|gradle)$)|^apps\/server\/gen\/|^apps\/web\/shared\/api\/[^/]+\/generated\/|^apps\/apple\/Core\/[^/]+\/Generated\/|^apps\/android\/core\/network\/src\/main\/kotlin-gen\/|^apps\/desktop\/(?:[^/]+\/)*generated\/|^docs\/(?:content|public|archive|audit)\/|(^|\/)(scripts\/dangerous-code|\.claude)\/|^scripts\/check-dangerous-code\.mjs$|\.gen\.[a-z]+$|\.pb\.go$|_connect\.go$|\.sql\.go$|_pb\.[jt]s$/;
+ const COMMENT = /^\s*(?:\/\/|\/\*|\*|#|<!--)/;
+ // `security-ignore: rule-a,rule-b -- reason`. The reason must say why the line is safe.
+ const WAIVER = /security-ignore:\s*([a-z0-9-]+(?:\s*,\s*[a-z0-9-]+)*)\s+--\s+(\S.{9,})/;
+@@ -26,9 +28,12 @@ const BIOME_TO_RULES = {
+ };
+ 
+ // Files that make up the gate itself. Agents may not change them (pre-edit-guard.sh, --post-bash).
+-const PROTECTED = /^(\.claude\/settings\.json|\.claude\/hooks\/.+|apps\/server\/\.claude\/settings\.json|apps\/server\/\.claude\/hooks\/.+|scripts\/check-dangerous-code\.mjs|scripts\/dangerous-code\/.+|scripts\/dangerous-code\.allowlist|scripts\/test\/check-dangerous-code\.test\.mjs|scripts\/check-hooks\.sh|\.semgrep\/.+|lefthook\.yml)$/;
++const PROTECTED = /^(\.claude\/settings(?:\.local)?\.json|\.github\/CODEOWNERS|\.claude\/hooks\/.+|apps\/server\/\.claude\/settings\.json|apps\/server\/\.claude\/hooks\/.+|scripts\/check-dangerous-code\.mjs|scripts\/dangerous-code\/.+|scripts\/dangerous-code\.allowlist|scripts\/test\/check-dangerous-code\.test\.mjs|scripts\/check-hooks\.sh|\.semgrep\/.+|lefthook\.yml)$/i;
+ 
+-export const isProtectedGateFile = (file) => PROTECTED.test(file);
++// Normalised first: backslashes, "./" and ".." segments resolved, compared case-insensitively, because
++// Windows and macOS file systems are case-insensitive (".Claude/Settings.json" is the same file).
++export const normaliseRepoPath = (file) => path.posix.normalize(String(file ?? '').replaceAll('\\', '/')).replace(/^\.\//, '');
++export const isProtectedGateFile = (file) => PROTECTED.test(normaliseRepoPath(file));
+ 
+ const globToRe = (g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
+ 
+diff --git a/scripts/test/check-dangerous-code.test.mjs b/scripts/test/check-dangerous-code.test.mjs
+index 7789cc7683405d6c3fb721d32e5137d4671ff049..d8906dd49121d43547ac36c94ff59536a21e8960 100644
+--- a/scripts/test/check-dangerous-code.test.mjs
++++ b/scripts/test/check-dangerous-code.test.mjs
+@@ -10,6 +10,7 @@ const BAD = {
+   "js-eval": ["a.ts", "const x = eval(input);"],
+   "js-shell-exec": ["a.ts", "exec(`rm ${dir}`);"],
+   "js-shell-true": ["a.mjs", "spawn(cmd, args, { shell: true });"],
++  "js-shell-dash-c": ["a.ts", 'spawn("sh", ["-c", userCommand]);'],
+   "go-shell-exec": ["a.go", 'exec.Command("sh", "-c", cmd)'],
+   "py-shell": ["a.py", "os.system(cmd)"],
+   "web-inner-html": ["a.ts", "el.innerHTML = value;"],
+@@ -17,6 +18,7 @@ const BAD = {
+   "go-template-unescaped": ["a.go", "out := template.HTML(userInput)"],
+   "go-sql-concat": ["a.go", 'q := fmt.Sprintf("SELECT * FROM t WHERE id = %s", id)'],
+   "js-sql-template": ["a.ts", "db.query(`SELECT * FROM t WHERE id = ${id}`);"],
++  "sql-string-concat": ["a.ts", 'const q = "SELECT id FROM users WHERE id = " + id;'],
+   "tls-verify-off": ["a.go", "&tls.Config{InsecureSkipVerify: true}"],
+   "android-trust-all": ["a.kt", "settings.setJavaScriptEnabled(true)"],
+   "apple-ats-off": ["a.swift", "NSAllowsArbitraryLoads"],
+@@ -112,6 +114,11 @@ test("tests, generated and docs paths are not scanned; generated code is recogni
+   assert.equal(isScannable("apps/server/internal/x/db/query.sql.go"), false);
+   assert.equal(isScannable("docs/content/engineering/ai-safe-code.md"), false);
+   assert.equal(isScannable("apps/web/app/src/a.ts"), true);
++  // Only the known generated roots are skipped: a folder an agent names docs/, gen/ or generated/ is not.
++  assert.equal(isScannable("apps/web/app/src/modules/docs/page.ts"), true);
++  assert.equal(isScannable("apps/web/app/src/gen/x.ts"), true);
++  assert.equal(isScannable("apps/server/internal/modules/x/generated/y.go"), true);
++  assert.equal(isScannable("docs/src/app/page.tsx"), true);
+ });
+ 
+ test("gate files are protected", () => {
+@@ -119,4 +126,8 @@ test("gate files are protected", () => {
+     assert.ok(isProtectedGateFile(f), f);
+   }
+   assert.equal(isProtectedGateFile("apps/web/app/src/a.ts"), false);
++  // Case-insensitive filesystems and ".." segments do not slip past the list.
++  for (const f of [".Claude/Settings.json", "LEFTHOOK.yml", "apps/../.claude/settings.json", "./.claude/hooks/x.sh", ".claude\\hooks\\x.sh"]) {
++    assert.ok(isProtectedGateFile(f), f);
++  }
+ });
