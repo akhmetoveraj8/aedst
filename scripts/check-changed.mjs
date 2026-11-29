@@ -108,7 +108,7 @@ export function plan(files) {
       if (existsSync(path.join(ROOT, 'apps/web', project, 'server/tsconfig.json'))) {
         add(`web-${project}-server-typecheck`, 'node', [tsc, '--noEmit', '-p', `${project}/server/tsconfig.json`], { cwd: 'apps/web' });
       }
-      add(`web-${project}-boundaries`, 'bash', ['apps/web/app/scripts/check-feature-boundaries.sh', `apps/web/${project}`]);
+      add(`web-${project}-boundaries`, 'bash', ['apps/web/shared/scripts/check-feature-boundaries.sh', `apps/web/${project}`]);
     }
   }
   return steps;

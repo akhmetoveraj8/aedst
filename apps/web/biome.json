@@ -18,7 +18,7 @@
       "!.lighthouseci",
       "!.lighthouseci-signed-in",
       "!test-results",
-      "!app/lint/fixtures",
+      "!shared/lint/fixtures",
       "!**/.next",
       "!**/deployments",
       "!pnpm-lock.yaml",
@@ -51,21 +51,22 @@
   },
   "plugins": [
     {
-      "path": "./app/lint/no-fetch-in-modules.grit",
+      "path": "./shared/lint/no-fetch-in-modules.grit",
       "includes": ["**/src/modules/**", "!**/*.test.*"]
     },
     {
-      "path": "./app/lint/no-date-from-string.grit",
+      "path": "./shared/lint/no-date-from-string.grit",
       "includes": [
         "**/src/**",
         "**/shared/**",
         "!**/shared/date/**",
+        "!**/shared/e2e/**",
         "!**/*.test.*",
         "!**/src/test/**"
       ]
     },
     {
-      "path": "./app/lint/no-zod-in-ui.grit",
+      "path": "./shared/lint/no-zod-in-ui.grit",
       "includes": [
         "**/src/modules/**/ui/**",
         "**/src/app/**/*.tsx",
@@ -75,7 +76,7 @@
       ]
     },
     {
-      "path": "./app/lint/no-protovalidate-outside-forms.grit",
+      "path": "./shared/lint/no-protovalidate-outside-forms.grit",
       "includes": [
         "**/src/**",
         "**/shared/**",
@@ -85,7 +86,7 @@
       ]
     },
     {
-      "path": "./app/lint/no-hookform-resolvers-subpath.grit",
+      "path": "./shared/lint/no-hookform-resolvers-subpath.grit",
       "includes": [
         "**/src/**",
         "**/shared/**",
@@ -95,7 +96,7 @@
       ]
     },
     {
-      "path": "./app/lint/no-inline-form-rules.grit",
+      "path": "./shared/lint/no-inline-form-rules.grit",
       "includes": [
         "**/src/**",
         "**/shared/**",
@@ -104,7 +105,7 @@
       ]
     },
     {
-      "path": "./app/lint/no-inline-form-rules-jsx.grit",
+      "path": "./shared/lint/no-inline-form-rules-jsx.grit",
       "includes": [
         "**/src/**",
         "**/shared/**",
@@ -113,7 +114,7 @@
       ]
     },
     {
-      "path": "./app/lint/no-intl-constructors.grit",
+      "path": "./shared/lint/no-intl-constructors.grit",
       "includes": [
         "**/src/**",
         "**/shared/**",
@@ -273,7 +274,7 @@
       }
     },
     {
-      "includes": ["*/src/**", "shared/**"],
+      "includes": ["*/src/**", "shared/**", "!shared/e2e/mock-api/**"],
       "linter": {
         "rules": {
           "style": {

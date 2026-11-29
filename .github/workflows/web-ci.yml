@@ -72,7 +72,7 @@ jobs:
 
       # `pnpm lint` is `biome check --error-on-warnings`: the mandatory-library
       # rules (noProcessEnv, restricted imports/elements, GritQL plugins in
-      # apps/web/app/lint, naming, import cycles) are all Biome diagnostics.
+      # apps/web/shared/lint, naming, import cycles) are all Biome diagnostics.
       - name: Biome (lint + format check; Biome only, no ESLint/Prettier)
         run: pnpm lint
 
@@ -91,7 +91,7 @@ jobs:
         run: pnpm check:source
 
       # Negative self-test: every gate above must FAIL on its broken fixture
-      # (apps/web/app/lint/fixtures), so a gate that silently stopped working is caught.
+      # (apps/web/shared/lint/fixtures), so a gate that silently stopped working is caught.
       - name: Gate self-test
         run: pnpm check:selftest
 

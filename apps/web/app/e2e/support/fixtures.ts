@@ -1,37 +1,15 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-const MOCK_API_URL = "http://127.0.0.1:8181";
+import {
+  mockApi,
+  type SeededUser,
+  submitIdpForm,
+} from "../../../shared/e2e/support/mock-api-client";
 
 /** Origin the app under test is served from (playwright.config.ts WEB_PORT). */
 export const WEB_ORIGIN = `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 3100}`;
 
-export type SeededUser = { email: string; password: string; userId: string };
-
-async function mockPost<T>(path: string, body: object): Promise<T> {
-  const response = await fetch(`${MOCK_API_URL}${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    throw new Error(`mock API ${path} -> ${response.status}`);
-  }
-  return (await response.json()) as T;
-}
-
-export const mockApi = {
-  seedUser: (
-    email: string,
-    tasks = 25,
-    options: { roles?: string[]; notifications?: number } = {},
-  ) => mockPost<SeededUser>("/__test/seed", { email, tasks, ...options }),
-  /** The access token stops working; the refresh token still does. */
-  expireAccessToken: (email: string) =>
-    mockPost("/__test/expire-access", { email }),
-  /** The whole session is revoked server-side. */
-  revokeSession: (email: string) =>
-    mockPost("/__test/revoke-session", { email }),
-};
+export { mockApi, type SeededUser, submitIdpForm };
 
 /**
  * Signs in on the mock identity provider: from the app's home page, follows
@@ -41,18 +19,6 @@ export const mockApi = {
 export async function logIn(page: Page, user: SeededUser) {
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await submitIdpForm(page, user.email, user.password, "Continue");
-}
-
-export async function submitIdpForm(
-  page: Page,
-  email: string,
-  password: string,
-  button: "Continue" | "Register",
-) {
-  await expect(page).toHaveURL(/127\.0\.0\.1:8181\/oidc\/authorize/);
-  await page.getByLabel("IdP email").fill(email);
-  await page.getByLabel("IdP password").fill(password);
-  await page.getByRole("button", { name: button }).click();
 }
 
 /** Signs in through the real redirect flow (so it exercises login + callback). */

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Module and feature boundaries for one web project (app, admin or marketing;
 # layout: docs/content/architecture/modules-and-features.md and
-# docs/content/web/microfrontends.md). Hosted by the app project and run for
-# every project: `check-feature-boundaries.sh [project-dir]` (default: the app
-# project; each project's `pnpm check:feature-boundaries` passes its own
-# directory, scripts/check-boundaries.sh runs all three). This script is the
+# docs/content/web/microfrontends.md). Lives in the neutral shared/scripts and
+# runs for every project: `check-feature-boundaries.sh [project-dir]` (default:
+# the working directory; each project's `pnpm check:feature-boundaries` runs it
+# from its own directory, scripts/check-boundaries.sh runs all three). This script is the
 # boundary gate; import cycles are Biome's noImportCycles and unused files are
 # knip's (docs/content/decisions/web.md).
 # Fails when:
@@ -52,7 +52,7 @@
 #   a desktop boundaries script (not written yet)
 set -euo pipefail
 
-cd "${1:-${AEDST_WEB_ROOT:-$(dirname "$0")/..}}"
+cd "${1:-${AEDST_WEB_ROOT:-.}}"
 
 status=0
 fail() { # file line message

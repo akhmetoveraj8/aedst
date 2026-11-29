@@ -16,13 +16,11 @@
 //
 // Uses only node built-ins.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { extname, join, relative, resolve, sep } from "node:path";
 
-// AEDST_WEB_ROOT points the check at another project (admin, marketing run this script).
-const rootDir = process.env.AEDST_WEB_ROOT
-  ? resolve(process.env.AEDST_WEB_ROOT)
-  : dirname(dirname(fileURLToPath(import.meta.url)));
+// The project to check: AEDST_WEB_ROOT, else the working directory (each
+// project runs `pnpm check:file-size` from its own directory).
+const rootDir = resolve(process.env.AEDST_WEB_ROOT ?? process.cwd());
 
 const YELLOW_FROM = 301;
 const HIGH_FROM = 401;

@@ -40,9 +40,9 @@ The rules of `../app/AGENTS.md` (forms, UI kit, tokens, dates, errors) apply her
 
 ## Gates (run before saying done)
 
-1. In `apps/web/admin`: `pnpm lint`, `pnpm typecheck`, `pnpm knip`, `pnpm check:feature-boundaries` (authoritative; rules in `../app/scripts/check-feature-boundaries.sh`), `pnpm test` (browser tests need `pnpm test:browser:install` once).
+1. In `apps/web/admin`: `pnpm lint`, `pnpm typecheck`, `pnpm knip`, `pnpm check:feature-boundaries` (authoritative; rules in `../shared/scripts/check-feature-boundaries.sh`), `pnpm test` (browser tests need `pnpm test:browser:install` once).
 2. `task check` from the repo root (naming, file size, colors, i18n parity, boundaries).
-3. `pnpm check` runs the same gate set as `app` (lint, typecheck, knip, file-size, colors, forms, validation, deps, feature-boundaries, source, selftest); the scripts are shared from `../app/scripts` with `AEDST_WEB_ROOT=.`.
+3. `pnpm check` runs the same gate set as `app` (lint, typecheck, knip, file-size, colors, forms, validation, feature-boundaries, source, selftest); every gate script lives in `../shared/scripts` and checks the directory it runs from.
 4. `pnpm check:source` (no `ml-`/`pr-`/`left-`/`text-left` utilities, no Base64 images; exceptions only in `../shared/scripts/source-bans-allowlist.json`).
 5. `pnpm build:all`, then `pnpm check:bundle` (`bundle-budget.json`: entry first load, largest chunk, total JS, CSS, font files; a ratchet, never raised to pass) and `pnpm test:e2e` (Playwright against the built BFF and the mock IdP: the flows plus axe at WCAG 2.2 AA in `e2e/accessibility.spec.ts`; a new screen gets an axe test there, including one right-to-left run).
 6. A session or cookie change: `server/session.test.ts` keeps every cookie under 4096 bytes.

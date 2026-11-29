@@ -15,7 +15,6 @@ on:
         "apps/web/biome.json",
         "apps/web/pnpm-*.yaml",
         "apps/server/api/proto/**",
-        "apps/web/app/scripts/check-feature-boundaries.sh",
         ".github/workflows/marketing-ci.yml",
       ]
   pull_request:
@@ -27,7 +26,6 @@ on:
         "apps/web/biome.json",
         "apps/web/pnpm-*.yaml",
         "apps/server/api/proto/**",
-        "apps/web/app/scripts/check-feature-boundaries.sh",
         ".github/workflows/marketing-ci.yml",
       ]
   workflow_dispatch:
@@ -69,11 +67,9 @@ jobs:
         working-directory: apps/web
         run: pnpm install --frozen-lockfile
 
-      # The generated ConnectRPC stubs live in apps/web/shared/api and are
-      # produced by the script the app project hosts.
-      - name: Generate ConnectRPC client stubs
-        working-directory: apps/web/app
-        run: pnpm connect:generate
+      # The generated ConnectRPC client (apps/web/shared/api/connect/generated)
+      # is committed; web-ci.yml regenerates it and fails on drift, so this
+      # project never runs another project's scripts.
 
       - name: Biome (lint + format check)
         run: pnpm lint
@@ -93,7 +89,7 @@ jobs:
         run: pnpm check:feature-boundaries
 
       # Right-to-left: no physical Tailwind utilities (ml-, left-, text-left);
-      # no Base64 images. Negative fixtures: apps/web/app `pnpm check:selftest`.
+      # no Base64 images. Negative fixtures: `pnpm check:selftest` (apps/web/shared/lint/fixtures).
       - name: Source bans (RTL utilities, Base64 images)
         run: pnpm check:source
 
