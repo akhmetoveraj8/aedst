@@ -1,0 +1,29 @@
+name: ai-review-gateway
+
+# Thin caller of the reusable ai-review.yml. Prompt: docs/agent/review/gateway.md.
+
+on:
+  pull_request:
+    paths:
+      - "apps/gateway/**"
+      - "docs/agent/review/gateway.md"
+      - ".github/workflows/ai-review.yml"
+      - ".github/workflows/ai-review-gateway.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+
+concurrency:
+  group: ai-review-gateway-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    uses: ./.github/workflows/ai-review.yml
+    with:
+      app_path: apps/gateway
+      prompt_file: docs/agent/review/gateway.md
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

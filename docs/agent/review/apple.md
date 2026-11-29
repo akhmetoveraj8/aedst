@@ -18,4 +18,4 @@ Review the pull request diff under `apps/apple/`. Report findings only; do not p
 - No color literals (`apps/apple/scripts/check-color-literals.sh`); files stay within `apps/apple/scripts/check-file-size.sh` limits; generated token files are not hand-edited.
 - Engineering standard (`docs/agent/quality-bar.md`; full pages in `docs/content/engineering/`): Swift 6 language mode with complete data-race safety and no unchecked escape hatches without a comment (`docs/content/engineering/modern-language.md`), plus the security and performance pages.
 
-Post findings as a PR review. If nothing applies, approve with no comments.
+Post findings as a PR review with event COMMENT; never approve (approval is a human's, CODEOWNERS and the ruleset on main). If nothing applies, post one short comment saying so.

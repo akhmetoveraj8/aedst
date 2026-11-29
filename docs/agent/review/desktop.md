@@ -21,4 +21,4 @@ Review the pull request diff under `apps/desktop/` (Rust + Slint). Report findin
 - Generated tokens (`aedst_tokens.slint`) are not hand-edited; change `packages/design-tokens` and regenerate.
 - Engineering standard (`docs/agent/quality-bar.md`; full pages in `docs/content/engineering/`): Rust edition 2024 idioms within MSRV 1.95 (`docs/content/engineering/modern-language.md`: let chains, `LazyLock`, `#[expect]` over `#[allow]`), plus the security and performance pages.
 
-Post findings as a PR review. If nothing applies, approve with no comments.
+Post findings as a PR review with event COMMENT; never approve (approval is a human's, CODEOWNERS and the ruleset on main). If nothing applies, post one short comment saying so.

@@ -19,4 +19,4 @@ Review the pull request diff under `apps/android/`. Report findings only; do not
 - `apps/android/Makefile` targets and ktlint/detekt rules still hold (`apps/android/detekt.yml`).
 - Engineering standard (`docs/agent/quality-bar.md`; full pages in `docs/content/engineering/`): Kotlin 2.4 stable feature set only (compiler is 2.5.0-RC by owner decision) (`docs/content/engineering/modern-language.md`: explicit backing fields, `when` guards; no experimental `-X` language flags), plus the security and performance pages.
 
-Post findings as a PR review. If nothing applies, approve with no comments.
+Post findings as a PR review with event COMMENT; never approve (approval is a human's, CODEOWNERS and the ruleset on main). If nothing applies, post one short comment saying so.

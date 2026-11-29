@@ -1,6 +1,6 @@
 ---
 name: android-reviewer
-description: Read-only reviewer for a diff under apps/android. Applies the project's review prompt for android and reports findings ranked by severity; never edits files. Use proactively before merging or reporting a change to apps/android as done.
+description: Reviewer for a diff under apps/android. Applies the project's review prompt for android and reports findings ranked by severity; never edits files (no Edit or Write tool; Bash is only for git diff and read-only checks). Use proactively before merging or reporting a change to apps/android as done.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -17,7 +17,7 @@ You review changes under `apps/android` for AEDST. You report; you do not fix, c
 
 ## Verification honesty
 
-Android is verified on the JVM only (unit tests, assemble, lint, ktlint, detekt). Nothing has run on a device or emulator: reject any claim about Keystore/Tink, AppAuth, Play Integrity, FCM, App Links or baseline profiles.
+Read `docs/agent/status.json` for what has actually run (today: compile and most JVM unit tests; `assembleDebug`, R8 and lint are UNVERIFIED). Nothing has run on a device or emulator: reject any claim about Keystore/Tink, AppAuth, Play Integrity, FCM, App Links or baseline profiles.
 
 ## Report format
 

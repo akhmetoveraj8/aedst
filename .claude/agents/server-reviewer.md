@@ -1,6 +1,6 @@
 ---
 name: server-reviewer
-description: Read-only reviewer for a diff under apps/server. Applies the project's review prompt for server and reports findings ranked by severity; never edits files. Use proactively before merging or reporting a change to apps/server as done.
+description: Reviewer for a diff under apps/server. Applies the project's review prompt for server and reports findings ranked by severity; never edits files (no Edit or Write tool; Bash is only for git diff and read-only checks). Use proactively before merging or reporting a change to apps/server as done.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

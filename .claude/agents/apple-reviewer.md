@@ -1,6 +1,6 @@
 ---
 name: apple-reviewer
-description: Read-only reviewer for a diff under apps/apple. Applies the project's review prompt for apple and reports findings ranked by severity; never edits files. Use proactively before merging or reporting a change to apps/apple as done.
+description: Reviewer for a diff under apps/apple. Applies the project's review prompt for apple and reports findings ranked by severity; never edits files (no Edit or Write tool; Bash is only for git diff and read-only checks). Use proactively before merging or reporting a change to apps/apple as done.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
@@ -17,7 +17,7 @@ You review changes under `apps/apple` for AEDST. You report; you do not fix, com
 
 ## Verification honesty
 
-Apple code has NEVER been compiled (no Xcode). Review it statically; flag anything that is plausible but unproven (API availability, Swift 6 concurrency, tools-version) as "unconfirmed". Reject any claim that it builds or passes.
+Apple code has NEVER been compiled (no Xcode; `docs/agent/status.json` is the source). Review it statically; flag anything that is plausible but unproven (API availability, Swift 6 concurrency, tools-version) as "unconfirmed". Reject any claim that it builds or passes.
 
 ## Report format
 

@@ -1,6 +1,6 @@
 ---
 name: web-reviewer
-description: Read-only reviewer for a diff under apps/web. Applies the project's review prompt for web and reports findings ranked by severity; never edits files. Use proactively before merging or reporting a change to apps/web as done.
+description: Reviewer for a diff under apps/web. Applies the project's review prompt for web and reports findings ranked by severity; never edits files (no Edit or Write tool; Bash is only for git diff and read-only checks). Use proactively before merging or reporting a change to apps/web as done.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
