@@ -9,6 +9,7 @@
 task new:module -- NAME=reports                      # all platforms + registries + sqlc/buf codegen
 task new:module -- NAME=reports --dry-run            # print the plan, write nothing
 task new:module -- NAME=reports --platforms=server,web
+task new:module -- NAME=reports TENANT=1             # tenant-scoped server table: tenant_id + RLS + tenancy.ApplyFromContext (ADR-0024)
 task new:module -- NAME=reports --remove             # undo a stamp that git does not track yet (--force overrides)
 ```
 

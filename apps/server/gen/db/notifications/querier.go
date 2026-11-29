@@ -17,13 +17,17 @@ type Querier interface {
 	// so re-running the same broadcast inserts nothing new.
 	BroadcastNotification(ctx context.Context, arg BroadcastNotificationParams) ([]BroadcastNotificationRow, error)
 	CountActivePushDevices(ctx context.Context, userID pgtype.UUID) (int64, error)
+	// unscoped: operator statistics (NotificationsOperatorService, role-restricted)
 	CountAllActivePushDevices(ctx context.Context) (int64, error)
 	CountOwnedNotifications(ctx context.Context, arg CountOwnedNotificationsParams) (int64, error)
 	// Bounded count for the unread badge: clients show "cap+" beyond it, and the
 	// query never scans more than cap index entries.
 	CountUnread(ctx context.Context, arg CountUnreadParams) (int32, error)
+	// unscoped: the push job disables a device its provider rejected
 	DeactivatePushDevice(ctx context.Context, arg DeactivatePushDeviceParams) error
+	// unscoped: the push job reloads the device it delivers to
 	GetActivePushDevice(ctx context.Context, id pgtype.UUID) (NotificationsPushDevice, error)
+	// unscoped: the push job reloads the notification it delivers (infrastructure/jobs)
 	GetNotification(ctx context.Context, id pgtype.UUID) (NotificationsNotification, error)
 	GetPreferences(ctx context.Context, userID pgtype.UUID) (NotificationsPreference, error)
 	// A second insert for the same source event returns no row (ON CONFLICT DO

@@ -171,14 +171,14 @@ func TestRoleInterceptor_ServiceWildcard(t *testing.T) {
 		map[string][]string{},
 	)
 	call := serve(t, func(context.Context) error { return nil },
-		withIdentity(platformauth.Identity{Roles: []string{"user"}}), httpserver.RoleInterceptor(policy))
+		withIdentity(platformauth.Identity{Roles: []string{"user"}}), httpserver.RoleInterceptor(policy, nil))
 	if err := call(); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("err = %v, want PermissionDenied from the service wildcard", err)
 	}
 	// An exact entry overrides the wildcard.
 	policy = httpserver.MergeRolePolicy(map[string][]string{"/test.v1.Svc/*": {"admin"}}, map[string][]string{testProcedure: {"user"}})
 	call = serve(t, func(context.Context) error { return nil },
-		withIdentity(platformauth.Identity{Roles: []string{"user"}}), httpserver.RoleInterceptor(policy))
+		withIdentity(platformauth.Identity{Roles: []string{"user"}}), httpserver.RoleInterceptor(policy, nil))
 	if err := call(); err != nil {
 		t.Fatalf("exact entry should win: %v", err)
 	}

@@ -32,6 +32,7 @@ func init() {
 	modulekit.Register(modulekit.Module{
 		Name:       "integrity",
 		Files:      []protoreflect.FileDescriptor{integrityv1.File_aedst_integrity_v1_integrity_proto},
+		Roles:      modulekit.AnyUser(integrityv1connect.IntegrityServiceName),
 		Retention:  retentionPolicies,
 		RateLimits: rateLimits,
 		Setup:      m.setup,

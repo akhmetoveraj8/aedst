@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect/v2"
@@ -94,6 +95,28 @@ func TestMountedServicesAreKnownAndAdminIsClosedByDefault(t *testing.T) {
 	}
 	if err := httpserver.ValidateRolePolicy(roles, known, public); err != nil {
 		t.Errorf("built-in role policy invalid: %v", err)
+	}
+}
+
+// Deny-by-default, checked on the real registry with every optional service on:
+// each procedure of every module (and of the ingest and realtime services) is
+// public or has a built-in policy entry. A new RPC or a new module without a
+// Roles entry fails here, not in production.
+func TestEveryProcedureIsPublicOrHasABuiltInPolicy(t *testing.T) {
+	var cfg config.Config
+	cfg.Events.IngestEnabled = true
+	cfg.NATS.URL = "nats://127.0.0.1:4222"
+	public, roles, known := testApp(t, cfg).rpcSurface()
+	if err := httpserver.ValidateRolePolicyCoverage(roles, known, public); err != nil {
+		t.Fatal(err)
+	}
+	// Operator services are never opened to every user by a module default.
+	for key, alts := range roles {
+		if strings.Contains(key, "Operator") || strings.Contains(key, "AdminService") || strings.Contains(key, "EventIngest") {
+			if slices.Contains(alts, httpserver.Authenticated) {
+				t.Errorf("%s is opened to any signed-in user: operator surfaces need a role", key)
+			}
+		}
 	}
 }
 

@@ -30,6 +30,7 @@ func init() {
 	modulekit.Register(modulekit.Module{
 		Name:  "search",
 		Files: []protoreflect.FileDescriptor{searchv1.File_aedst_search_v1_search_proto},
+		Roles: modulekit.AnyUser(searchv1connect.SearchServiceName),
 		Retention: func(env *modulekit.Env) []retention.Policy {
 			return []retention.Policy{{
 				// Tombstones must outlive the event redelivery window (River's

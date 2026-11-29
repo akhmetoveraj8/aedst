@@ -70,6 +70,7 @@ DELETE FROM webhooks.endpoints
 WHERE id = $1
 `
 
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) DeleteEndpoint(ctx context.Context, id pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteEndpoint, id)
 	if err != nil {
@@ -104,6 +105,7 @@ type DisableEndpointRow struct {
 }
 
 // Guarded transition: no row means the endpoint is missing or already disabled.
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) DisableEndpoint(ctx context.Context, arg DisableEndpointParams) (DisableEndpointRow, error) {
 	row := q.db.QueryRow(ctx, disableEndpoint, arg.DisabledReason, arg.UpdatedAt, arg.ID)
 	var i DisableEndpointRow
@@ -146,6 +148,7 @@ type EnableEndpointRow struct {
 }
 
 // Guarded transition: no row means the endpoint is missing or already active.
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) EnableEndpoint(ctx context.Context, arg EnableEndpointParams) (EnableEndpointRow, error) {
 	row := q.db.QueryRow(ctx, enableEndpoint, arg.UpdatedAt, arg.ID)
 	var i EnableEndpointRow
@@ -183,6 +186,7 @@ type GetDeliveryRow struct {
 	DeliveredAt    pgtype.Timestamptz `json:"delivered_at"`
 }
 
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) GetDelivery(ctx context.Context, id pgtype.UUID) (GetDeliveryRow, error) {
 	row := q.db.QueryRow(ctx, getDelivery, id)
 	var i GetDeliveryRow
@@ -220,6 +224,7 @@ type GetEndpointRow struct {
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 }
 
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) GetEndpoint(ctx context.Context, id pgtype.UUID) (GetEndpointRow, error) {
 	row := q.db.QueryRow(ctx, getEndpoint, id)
 	var i GetEndpointRow
@@ -250,6 +255,7 @@ type GetEndpointSecretRow struct {
 	SecretCiphertext []byte      `json:"secret_ciphertext"`
 }
 
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) GetEndpointSecret(ctx context.Context, id pgtype.UUID) (GetEndpointSecretRow, error) {
 	row := q.db.QueryRow(ctx, getEndpointSecret, id)
 	var i GetEndpointSecretRow
@@ -346,6 +352,7 @@ type ListDeliveriesRow struct {
 }
 
 // Keyset page of one endpoint's deliveries, newest first; fetch page_limit+1.
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) ListDeliveries(ctx context.Context, arg ListDeliveriesParams) ([]ListDeliveriesRow, error) {
 	rows, err := q.db.Query(ctx, listDeliveries,
 		arg.EndpointID,
@@ -411,6 +418,7 @@ type ListEndpointsRow struct {
 
 // Keyset page of endpoints, newest first; fetch page_limit+1 (see
 // internal/shared/pagination). The first page passes an open cursor.
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) ListEndpoints(ctx context.Context, arg ListEndpointsParams) ([]ListEndpointsRow, error) {
 	rows, err := q.db.Query(ctx, listEndpoints, arg.CursorKey, arg.CursorID, arg.PageLimit)
 	if err != nil {
@@ -456,6 +464,7 @@ type ListSubscribedEndpointIDsParams struct {
 
 // Active endpoints subscribed to one event type (the fan-out). Endpoints are
 // operator-managed; max_endpoints bounds the read all the same.
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) ListSubscribedEndpointIDs(ctx context.Context, arg ListSubscribedEndpointIDsParams) ([]pgtype.UUID, error) {
 	rows, err := q.db.Query(ctx, listSubscribedEndpointIDs, arg.EventType, arg.MaxEndpoints)
 	if err != nil {
@@ -522,6 +531,7 @@ type RecordDeliveryAttemptParams struct {
 }
 
 // The outcome of one attempt, written by the delivery worker.
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) RecordDeliveryAttempt(ctx context.Context, arg RecordDeliveryAttemptParams) (int64, error) {
 	result, err := q.db.Exec(ctx, recordDeliveryAttempt,
 		arg.Status,
@@ -555,6 +565,7 @@ type RecordEndpointFailureParams struct {
 
 // Counts one failed delivery and, in the same statement, disables the endpoint
 // when the counter reaches the threshold (the dead-letter state).
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) RecordEndpointFailure(ctx context.Context, arg RecordEndpointFailureParams) error {
 	_, err := q.db.Exec(ctx, recordEndpointFailure, arg.Threshold, arg.UpdatedAt, arg.ID)
 	return err
@@ -586,6 +597,7 @@ type RequeueDeliveryRow struct {
 // Guarded transition for RedeliverDelivery: only a failed or cancelled delivery
 // of an active endpoint goes back to pending. No row means one of those does
 // not hold; the caller reads the delivery to say which.
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) RequeueDelivery(ctx context.Context, arg RequeueDeliveryParams) (RequeueDeliveryRow, error) {
 	row := q.db.QueryRow(ctx, requeueDelivery, arg.UpdatedAt, arg.ID)
 	var i RequeueDeliveryRow
@@ -604,6 +616,7 @@ SET consecutive_failures = 0
 WHERE id = $1 AND consecutive_failures <> 0
 `
 
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) ResetEndpointFailures(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, resetEndpointFailures, id)
 	return err
@@ -634,6 +647,7 @@ type RotateEndpointSecretRow struct {
 	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 }
 
+// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 func (q *Queries) RotateEndpointSecret(ctx context.Context, arg RotateEndpointSecretParams) (RotateEndpointSecretRow, error) {
 	row := q.db.QueryRow(ctx, rotateEndpointSecret, arg.SecretCiphertext, arg.UpdatedAt, arg.ID)
 	var i RotateEndpointSecretRow

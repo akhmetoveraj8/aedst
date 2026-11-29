@@ -11,12 +11,15 @@ import (
 )
 
 type Querier interface {
+	// unscoped: AdminService is role-restricted (admin module Roles); audit entries belong to operators, not users
 	GetAuditEntry(ctx context.Context, id pgtype.UUID) (AdminAuditLog, error)
 	InsertAuditEntry(ctx context.Context, arg InsertAuditEntryParams) error
 	// Audit-first: the entry exists before its effect. Resolved once by ResolveAuditEntry.
 	InsertPendingAuditEntry(ctx context.Context, arg InsertPendingAuditEntryParams) error
+	// unscoped: AdminService is role-restricted (admin module Roles); audit entries belong to operators, not users
 	ListAuditEntries(ctx context.Context, arg ListAuditEntriesParams) ([]ListAuditEntriesRow, error)
 	PurgeAuditEntries(ctx context.Context, arg PurgeAuditEntriesParams) (int64, error)
+	// unscoped: AdminService is role-restricted (admin module Roles); audit entries belong to operators, not users
 	// Only a pending row resolves, once: zero rows means it was already resolved.
 	ResolveAuditEntry(ctx context.Context, arg ResolveAuditEntryParams) (int64, error)
 }

@@ -140,6 +140,8 @@ func (a *app) rpcSurface() (public map[string]bool, defaultRoles map[string][]st
 		files = append(files, eventsv1.File_aedst_events_v1_events_proto)
 	}
 	if a.cfg.NATS.URL != "" {
+		// The gateway forwards the end user's own token: any signed-in caller may ask who it is.
+		defaultRoles["/"+realtimev1connect.RealtimeServiceName+"/*"] = []string{httpserver.Authenticated}
 		files = append(files, realtimev1.File_aedst_realtime_v1_realtime_proto)
 	}
 	return public, defaultRoles, httpserver.ProceduresOf(files...)

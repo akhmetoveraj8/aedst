@@ -33,6 +33,7 @@ func init() {
 	modulekit.Register(modulekit.Module{
 		Name:       "appattest",
 		Files:      []protoreflect.FileDescriptor{appattestv1.File_aedst_appattest_v1_appattest_proto},
+		Roles:      modulekit.AnyUser(appattestv1connect.AppAttestServiceName),
 		Retention:  retentionPolicies,
 		RateLimits: rateLimits,
 		Setup:      m.setup,

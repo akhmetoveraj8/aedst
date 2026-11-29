@@ -6,13 +6,16 @@
 // `task new:feature` (scripts/new-feature.mjs) adds the next one to an existing module.
 //
 // Usage: node scripts/new-module.mjs NAME=<id> [--platforms=server,web,android,apple]
-//                                   [--dry-run] [--no-codegen] [--remove [--force]]
+//                                   [TENANT=1 | --tenant] [--dry-run] [--no-codegen] [--remove [--force]]
+//   TENANT=1   tenant-scoped server table (ADR-0024): tenant_id column, row-level security policy,
+//              every query in a transaction that calls tenancy.ApplyFromContext first
 //   NAME       one lowercase word, letters and digits, starting with a letter (like every existing module)
 //   --remove   undo a stamp (files + registry lines + generated server code); refuses modules whose
 //              files are tracked by git unless --force (protects tasks, auth, ...)
 //
-// Templates are plain text with {{name}} / {{Name}} / {{NAME}} substitution; `.tmpl` is stripped from the
-// file name and `__name__` / `__Name__` in path segments are substituted too.
+// Templates are plain text with {{name}} / {{Name}} / {{NAME}} substitution and boolean sections
+// ({{#tenant}}...{{/tenant}} kept when the flag is set, {{^tenant}}...{{/tenant}} when it is not);
+// `.tmpl` is stripped from the file name and `__name__` / `__Name__` in path segments are substituted too.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,8 +32,8 @@ const RESERVED = new Set([
   'transport', 'jobs', 'features', 'ui', 'lib', 'i18n', 'v1', 'sample_', 'aedst', 'buf', 'google', 'connect', 'proto',
 ]);
 
-export function forms(name) {
-  return { name, Name: name[0].toUpperCase() + name.slice(1), NAME: name.toUpperCase() };
+export function forms(name, { tenant = false } = {}) {
+  return { name, Name: name[0].toUpperCase() + name.slice(1), NAME: name.toUpperCase(), tenant };
 }
 
 export function validateName(name, root) {
@@ -48,7 +51,12 @@ export function validateName(name, root) {
   return null;
 }
 
-const subst = (s, c) => s.replace(/__name__/g, c.name).replace(/__Name__/g, c.Name).replace(/\{\{(name|Name|NAME)\}\}/g, (_, k) => c[k]);
+// A section line ({{#flag}}, {{^flag}}, {{/flag}}) is removed with its newline, so a kept or dropped
+// block leaves no blank line behind.
+const sections = (s, c) =>
+  s.replace(/^\{\{([#^])(\w+)\}\}\n([\s\S]*?)^\{\{\/\2\}\}\n/gm, (_, kind, key, body) => ((kind === '#') === Boolean(c[key]) ? body : ''));
+const subst = (s, c) =>
+  sections(s, c).replace(/__name__/g, c.name).replace(/__Name__/g, c.Name).replace(/\{\{(name|Name|NAME)\}\}/g, (_, k) => c[k]);
 
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -121,8 +129,8 @@ function pruneEmpty(dir, stop) {
   }
 }
 
-export function scaffold({ name, platforms = PLATFORMS, root, dryRun = false, remove = false, force = false, codegen = true, log = console.log }) {
-  const c = forms(name);
+export function scaffold({ name, platforms = PLATFORMS, root, tenant = false, dryRun = false, remove = false, force = false, codegen = true, log = console.log }) {
+  const c = forms(name, { tenant });
   if (!remove) {
     const problem = validateName(name, root);
     if (problem) throw new Error(problem);
@@ -188,6 +196,7 @@ function main(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('NAME=')) name = a.slice(5);
+    else if (a === 'TENANT=1' || a === 'TENANT=true') flags.add('--tenant');
     else if (a === '--name') name = argv[++i];
     else if (a.startsWith('--name=')) name = a.slice(7);
     else if (a.startsWith('--platforms=')) platforms = a.slice(12).split(',').map((s) => s.trim()).filter(Boolean);
@@ -197,7 +206,7 @@ function main(argv) {
   const bad = platforms.filter((p) => !PLATFORMS.includes(p));
   if (bad.length) throw new Error(`unknown platform(s): ${bad.join(', ')} (known: ${PLATFORMS.join(', ')})`);
   const root = path.resolve(HERE, '..');
-  scaffold({ name, platforms, root, dryRun: flags.has('--dry-run'), remove: flags.has('--remove'), force: flags.has('--force'), codegen: !flags.has('--no-codegen') });
+  scaffold({ name, platforms, root, tenant: flags.has('--tenant'), dryRun: flags.has('--dry-run'), remove: flags.has('--remove'), force: flags.has('--force'), codegen: !flags.has('--no-codegen') });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

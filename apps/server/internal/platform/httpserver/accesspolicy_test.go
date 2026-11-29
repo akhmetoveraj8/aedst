@@ -38,7 +38,7 @@ func TestRoleInterceptor_RolesAndScopes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := serve(t, ok, withIdentity(tt.identity), httpserver.RoleInterceptor(policy))()
+			err := serve(t, ok, withIdentity(tt.identity), httpserver.RoleInterceptor(policy, nil))()
 			if tt.want == 0 {
 				if err != nil {
 					t.Fatalf("err = %v, want allowed", err)
@@ -58,7 +58,7 @@ func TestRoleInterceptor_RolesAndScopes(t *testing.T) {
 
 	// A roles-only policy keeps its old answer.
 	_, details := detailsOf(t, serve(t, ok, withIdentity(platformauth.Identity{}),
-		httpserver.RoleInterceptor(map[string][]string{testProcedure: {"admin"}}))())
+		httpserver.RoleInterceptor(map[string][]string{testProcedure: {"admin"}}, nil))())
 	if details.info.GetReason() != httpserver.ReasonPermissionDenied {
 		t.Errorf("roles-only denial reason = %v", details.info)
 	}
@@ -79,7 +79,7 @@ func TestParseRolePolicy_RejectsMalformedScopeEntries(t *testing.T) {
 		t.Fatalf("roles-only policy = %v, %v", policy, err)
 	}
 
-	closed := httpserver.RoleInterceptor(map[string][]string{testProcedure: {"scope:"}})
+	closed := httpserver.RoleInterceptor(map[string][]string{testProcedure: {"scope:"}}, nil)
 	err = serve(t, func(context.Context) error { return nil },
 		withIdentity(platformauth.Identity{Roles: []string{"admin"}, Scopes: []string{""}}), closed)()
 	if connect.CodeOf(err) != connect.CodePermissionDenied {

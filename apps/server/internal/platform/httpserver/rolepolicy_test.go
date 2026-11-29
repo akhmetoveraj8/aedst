@@ -49,3 +49,33 @@ func TestProceduresOfAndValidateRolePolicy(t *testing.T) {
 		t.Fatalf("ValidateRolePolicy = %v, want both the typo and the public procedure reported", err)
 	}
 }
+
+func TestValidateRolePolicyCoverage_DenyByDefault(t *testing.T) {
+	known := map[string]bool{
+		"/a.v1.User/Get":     true,
+		"/a.v1.User/List":    true,
+		"/a.v1.Operator/Del": true,
+		"/a.v1.Open/Ping":    true,
+	}
+	public := map[string]bool{"/a.v1.Open/Ping": true}
+	covered := map[string][]string{
+		"/a.v1.User/*":       {httpserver.Authenticated},
+		"/a.v1.Operator/Del": {"admin"},
+	}
+	if err := httpserver.ValidateRolePolicyCoverage(covered, known, public); err != nil {
+		t.Fatalf("fully covered policy: %v", err)
+	}
+	// A forgotten operator entry is a startup failure that names the procedure.
+	delete(covered, "/a.v1.Operator/Del")
+	err := httpserver.ValidateRolePolicyCoverage(covered, known, public)
+	if err == nil || !strings.Contains(err.Error(), "/a.v1.Operator/Del") || strings.Contains(err.Error(), "/a.v1.Open/Ping") {
+		t.Fatalf("err = %v, want it to name only the uncovered procedure", err)
+	}
+}
+
+func TestParseRolePolicy_AcceptsAuthenticated(t *testing.T) {
+	policy, err := httpserver.ParseRolePolicy(map[string]string{"/a.v1.S/Do": httpserver.Authenticated})
+	if err != nil || len(policy["/a.v1.S/Do"]) != 1 {
+		t.Fatalf("policy = %v, err = %v", policy, err)
+	}
+}

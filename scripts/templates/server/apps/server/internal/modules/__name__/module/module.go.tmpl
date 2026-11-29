@@ -31,6 +31,12 @@ func init() {
 	modulekit.Register(modulekit.Module{
 		Name:  "{{name}}",
 		Files: []protoreflect.FileDescriptor{{{name}}v1.File_aedst_{{name}}_v1_{{name}}_proto},
+		// Deny-by-default access policy: every procedure must be public, open to any
+		// signed-in user or restricted to roles, or startup fails. Owner checks stay
+		// in the queries (WHERE owner_id = ...). An operator service gets its own
+		// entry with roles, never AnyUser:
+		//   modulekit.Roles(modulekit.AnyUser(...), map[string][]string{"/<pkg>.<Name>OperatorService/*": {"admin"}})
+		Roles: modulekit.AnyUser({{name}}v1connect.{{Name}}ServiceName),
 		Setup: m.setup,
 		Mount: m.mount,
 	})

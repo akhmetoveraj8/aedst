@@ -58,6 +58,7 @@ FROM (
 ) capped;
 
 -- name: GetNotification :one
+-- unscoped: the push job reloads the notification it delivers (infrastructure/jobs)
 SELECT id, user_id, kind, title, source_event_id, created_at, read_at, body, link, subject_id
 FROM notifications.notifications
 WHERE id = $1;
@@ -107,6 +108,7 @@ SELECT count(*) FROM notifications.push_devices
 WHERE user_id = $1 AND disabled_at IS NULL;
 
 -- name: CountAllActivePushDevices :one
+-- unscoped: operator statistics (NotificationsOperatorService, role-restricted)
 SELECT count(*) FROM notifications.push_devices WHERE disabled_at IS NULL;
 
 -- name: UnregisterPushDevice :execrows
@@ -115,6 +117,7 @@ SET disabled_at = sqlc.arg(at), updated_at = sqlc.arg(at)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) AND disabled_at IS NULL;
 
 -- name: DeactivatePushDevice :exec
+-- unscoped: the push job disables a device its provider rejected
 UPDATE notifications.push_devices
 SET disabled_at = sqlc.arg(at), updated_at = sqlc.arg(at)
 WHERE id = sqlc.arg(id) AND disabled_at IS NULL;
@@ -127,6 +130,7 @@ ORDER BY created_at
 LIMIT 100;
 
 -- name: GetActivePushDevice :one
+-- unscoped: the push job reloads the device it delivers to
 SELECT id, user_id, platform, address, p256dh, auth_secret, apns_topic, apns_sandbox, device_name, locale, created_at, updated_at, disabled_at
 FROM notifications.push_devices
 WHERE id = $1 AND disabled_at IS NULL;

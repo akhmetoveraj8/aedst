@@ -33,7 +33,7 @@ func init() {
 	modulekit.Register(modulekit.Module{
 		Name:   "tasks",
 		Files:  []protoreflect.FileDescriptor{tasksv1.File_aedst_tasks_v1_tasks_proto, tasksv1.File_aedst_tasks_v1_tasks_operator_proto},
-		Roles:  operatorRoles(),
+		Roles:  modulekit.Roles(modulekit.AnyUser(tasksv1connect.TasksServiceName), operatorRoles()),
 		Setup:  m.setup,
 		Mount:  m.mount,
 		Remote: remote,

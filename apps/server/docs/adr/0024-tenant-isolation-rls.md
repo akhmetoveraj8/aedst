@@ -35,6 +35,19 @@ The application must connect as a role that is **not** a superuser and does not 
 superusers bypass every policy. Migrations run as the owner role; River workers that legitimately
 cross tenants (retention purges) use a separate role with `BYPASSRLS`, granted only to the jobs pool.
 
+## Template support (2026-11-29)
+
+- `task new:module -- NAME=<id> TENANT=1` stamps the recipe below: `tenant_id`, index, RLS
+  (ENABLE + FORCE) and policy in the migration; tenant-filtered queries; a repository whose every
+  query runs in `database.WithTx` after `tenancy.ApplyFromContext`.
+- `architecturetest/tenancy_test.go` fails on a table with `tenant_id` and no ENABLE/FORCE/policy,
+  and on a module with such a table that never calls `tenancy.Apply*`.
+- Local Compose: the server connects as `aedst_app` (NOSUPERUSER NOBYPASSRLS,
+  `deployments/docker/postgres-init/10-app-role.sql`); migrations keep running as the owner
+  `aedst`, so policies apply in development exactly as in production.
+- The reference modules stay per user (single-tenant default); a product that is B2B from day one
+  stamps its modules with `TENANT=1`.
+
 ## Recipe for a new tenant-scoped table
 
 ```sql

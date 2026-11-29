@@ -76,6 +76,9 @@ services:
       - auto_explain.log_min_duration=500ms
       - -c
       - auto_explain.log_analyze=off
+    # POSTGRES_USER is a superuser (owner, migrations). The server connects as aedst_app, which
+    # has no SUPERUSER/BYPASSRLS, so row-level security applies in dev as in production
+    # (postgres-init/10-app-role.sql, ADR-0024). Init scripts run on an empty volume only.
     environment:
       POSTGRES_USER: aedst
       POSTGRES_PASSWORD: aedst
@@ -84,6 +87,7 @@ services:
       - "5432:5432"
     volumes:
       - aedst_postgres_data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U aedst"]
       interval: 2s

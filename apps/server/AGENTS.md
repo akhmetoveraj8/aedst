@@ -181,6 +181,16 @@ hashing or session storage, and do not verify JWTs anywhere else, in Go or in Ru
 `RealtimeService.GetConnectionAccess` (`internal/platform/realtime`, ADR-0026) who a client is; identity
 features (sign-in, MFA, recovery, the user directory) belong in the IdP.
 
+## When data belongs to an organisation (tenants)
+
+Single-tenant is the default. A tenant-scoped module is stamped with
+`task new:module -- NAME=<id> TENANT=1` (ADR-0024): a `tenant_id` column, `ENABLE` + `FORCE ROW
+LEVEL SECURITY` with a policy on `platform.current_tenant_id()`, and every query in a transaction
+that calls `tenancy.ApplyFromContext` first (tenant from the token, `AEDST_OIDC_TENANT_CLAIM`).
+`architecturetest/tenancy_test.go` fails on a `tenant_id` table without RLS or a module that never
+applies the scope. The server connects as a role without SUPERUSER/BYPASSRLS (`aedst_app` in
+Compose, `deployments/docker/postgres-init`); migrations run as the owner.
+
 ## Observability
 
 OpenTelemetry only (`internal/platform/observability`): use `otel.Tracer`/
@@ -241,19 +251,26 @@ The purge function deletes at most `limit` rows and returns the count.
 
 Return domain errors through `httpserver.ToConnectError`; anything unclassified
 becomes a generic `CodeInternal` whose real cause `httpserver.ErrorLogInterceptor`
-logs and records on the span — do not log-and-return in handlers. Role checks go
-in `AEDST_ROLE_POLICY` (`/aedst.tasks.v1.TasksService/DeleteTask=admin|support`,
-enforced by `httpserver.RoleInterceptor`), not in handler code. The policy is
-validated at startup against the procedures in the protobuf descriptors: an
-unknown or public procedure fails the deploy. A new service is mounted ONLY with
+logs and records on the span — do not log-and-return in handlers. **Access is
+deny-by-default**: every procedure is public (`Public`), open to any signed-in
+caller (`Roles: modulekit.AnyUser(xv1connect.XServiceName)`) or restricted to roles
+(`"/pkg.XOperatorService/*": {"admin"}`); a procedure in none of them fails startup
+(`httpserver.ValidateRolePolicyCoverage`, test `TestEveryProcedureIsPublicOrHasABuiltInPolicy`)
+and is refused at runtime. An operator service never gets `AnyUser`. "Any user" means
+authenticated, not "may see every row": ownership stays in the query (`WHERE owner_id = ...`);
+a query without an owner filter is named `Admin*`/`Operator*`/`System*`/`Purge*` or carries
+`-- unscoped: <reason>`, and `Admin*`/`Operator*` queries are called only from operator code
+(`architecturetest/sql_scoping_test.go`). Deployment overrides go in `AEDST_ROLE_POLICY`
+(`/aedst.tasks.v1.TasksService/DeleteTask=admin|support`, `authenticated` = any signed-in
+caller), never in handler code. The policy is validated at startup against the procedures
+in the protobuf descriptors: an unknown or public procedure fails the deploy. A new service is mounted ONLY with
 `modulekit.Mount(mounter, xv1connect.RegisterXServiceHandler, impl, maxBytes)` (`internal/platform/modulekit/mount.go`), called from the module's `Mount` hook (`internal/modules/<name>/module`): that
 is what guarantees the protovalidate interceptor, the shared chain, the per-service
 message cap and the Connect-Protocol-Version requirement — architecturetest's
 `TestEveryConnectHandlerIsMountedThroughTheMounter` fails on a direct
 `Register*ServiceHandler` call (or a `connect.NewServer` in a module) or an RPC passed to `router.Handle`. Add its file
-descriptor in the module's `Files` too (startup fails otherwise); after that an
-admin-only RPC needs no wiring change, only an entry in the deployment's
-environment. `"/pkg.Service/*=role"` covers a whole service (an exact entry wins);
+descriptor in the module's `Files` too (startup fails otherwise) and its `Roles` entry; a
+new RPC on an already declared service inherits that entry. `"/pkg.Service/*=role"` covers a whole service (an exact entry wins);
 the built-in default `/aedst.admin.v1.AdminService/*=admin` keeps operator RPCs
 closed when `AEDST_ROLE_POLICY` is empty. The server runs connect-go **v2**
 (`connectrpc.com/connect/v2`): handlers take and return plain messages, request

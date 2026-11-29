@@ -58,7 +58,7 @@ func (a *app) interceptors(ctx context.Context, rolePolicy map[string][]string, 
 	}
 	before = append(before,
 		httpserver.AuthInterceptor(a.verifier, public, a.logger, httpserver.WithFailureThrottle(a.env.RateLimiter, cfg.HTTP.AuthFailRateLimitPerMinute)),
-		httpserver.RoleInterceptor(rolePolicy),
+		httpserver.RoleInterceptor(rolePolicy, public),
 	)
 	if cfg.HTTP.APIRateLimitPerMinute > 0 {
 		before = append(before, httpserver.UserRateLimitInterceptor(a.env.RateLimiter, cfg.HTTP.APIRateLimitPerMinute, a.logger))
@@ -88,6 +88,9 @@ func (a *app) buildHTTP(ctx context.Context, tel *observability.Telemetry) (*htt
 	}
 	rolePolicy := httpserver.MergeRolePolicy(defaultRoles, configuredPolicy)
 	if err := httpserver.ValidateRolePolicy(rolePolicy, knownProcedures, public); err != nil {
+		return nil, err
+	}
+	if err := httpserver.ValidateRolePolicyCoverage(rolePolicy, knownProcedures, public); err != nil {
 		return nil, err
 	}
 	before, after, err := a.interceptors(ctx, rolePolicy, public, knownProcedures)

@@ -13,6 +13,11 @@ import (
 	{{name}}db "github.com/aedst/server/gen/db/{{name}}"
 	"github.com/aedst/server/internal/modules/{{name}}/domain"
 	"github.com/aedst/server/internal/modules/{{name}}/features/entries/application"
+{{#tenant}}
+	platformauth "github.com/aedst/server/internal/platform/auth"
+	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/tenancy"
+{{/tenant}}
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 )
@@ -25,6 +30,7 @@ var _ application.Repository = (*Repository)(nil)
 
 func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 
+{{^tenant}}
 func (r *Repository) Create(ctx context.Context, entry domain.Entry) (domain.Entry, error) {
 	row, err := {{name}}db.New(r.pool).Create{{Name}}Entry(ctx, {{name}}db.Create{{Name}}EntryParams{
 		ID:        toPgUUID(entry.ID),
@@ -60,5 +66,72 @@ func fromDB(row {{name}}db.{{Name}}Entry) domain.Entry {
 		CreatedAt: row.CreatedAt.Time,
 	}
 }
+{{/tenant}}
+{{#tenant}}
+// inTenant runs fn in a transaction whose first statement applies the caller's
+// tenant scope (ADR-0024). Row-level security then hides and refuses other
+// tenants' rows even when a query forgets its tenant filter. The tenant comes
+// from the verified token (AEDST_OIDC_TENANT_CLAIM), never from a request field.
+func (r *Repository) inTenant(ctx context.Context, op string, fn func(q *{{name}}db.Queries, tenantID string) error) error {
+	id, ok := platformauth.FromContext(ctx)
+	if !ok || id.TenantID == "" {
+		return sharederrors.Forbidden(op, "this resource needs a tenant (set AEDST_OIDC_TENANT_CLAIM)")
+	}
+	return database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
+		if err := tenancy.ApplyFromContext(ctx, tx); err != nil {
+			return err
+		}
+		return fn({{name}}db.New(tx), id.TenantID)
+	})
+}
+
+func (r *Repository) Create(ctx context.Context, entry domain.Entry) (domain.Entry, error) {
+	var out domain.Entry
+	err := r.inTenant(ctx, "{{name}}.Create", func(q *{{name}}db.Queries, tenantID string) error {
+		row, err := q.Create{{Name}}Entry(ctx, {{name}}db.Create{{Name}}EntryParams{
+			ID:        toPgUUID(entry.ID),
+			TenantID:  tenantID,
+			OwnerID:   toPgUUID(entry.OwnerID),
+			Title:     entry.Title,
+			CreatedAt: pgtype.Timestamptz{Time: entry.CreatedAt, Valid: true},
+		})
+		out = fromDB(row)
+		return err
+	})
+	if err != nil {
+		return domain.Entry{}, sharederrors.Wrap("{{name}}.Create", err)
+	}
+	return out, nil
+}
+
+func (r *Repository) FindByIDAndOwner(ctx context.Context, id, ownerID ids.ID) (domain.Entry, error) {
+	var out domain.Entry
+	err := r.inTenant(ctx, "{{name}}.Find", func(q *{{name}}db.Queries, tenantID string) error {
+		row, err := q.Find{{Name}}EntryByIDAndOwner(ctx, {{name}}db.Find{{Name}}EntryByIDAndOwnerParams{
+			ID:       toPgUUID(id),
+			TenantID: tenantID,
+			OwnerID:  toPgUUID(ownerID),
+		})
+		out = fromDB(row)
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Entry{}, sharederrors.NotFound("{{name}}.Find", "entry not found")
+	}
+	if err != nil {
+		return domain.Entry{}, sharederrors.Wrap("{{name}}.Find", err)
+	}
+	return out, nil
+}
+
+func fromDB(row {{name}}db.{{Name}}Entry) domain.Entry {
+	return domain.Entry{
+		ID:        ids.ID(row.ID.Bytes),
+		OwnerID:   ids.ID(row.OwnerID.Bytes),
+		Title:     row.Title,
+		CreatedAt: row.CreatedAt.Time,
+	}
+}
+{{/tenant}}
 
 func toPgUUID(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: !id.IsNil()} }

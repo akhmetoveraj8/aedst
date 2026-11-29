@@ -85,6 +85,7 @@ const countAllActivePushDevices = `-- name: CountAllActivePushDevices :one
 SELECT count(*) FROM notifications.push_devices WHERE disabled_at IS NULL
 `
 
+// unscoped: operator statistics (NotificationsOperatorService, role-restricted)
 func (q *Queries) CountAllActivePushDevices(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, countAllActivePushDevices)
 	var count int64
@@ -143,6 +144,7 @@ type DeactivatePushDeviceParams struct {
 	ID pgtype.UUID        `json:"id"`
 }
 
+// unscoped: the push job disables a device its provider rejected
 func (q *Queries) DeactivatePushDevice(ctx context.Context, arg DeactivatePushDeviceParams) error {
 	_, err := q.db.Exec(ctx, deactivatePushDevice, arg.At, arg.ID)
 	return err
@@ -154,6 +156,7 @@ FROM notifications.push_devices
 WHERE id = $1 AND disabled_at IS NULL
 `
 
+// unscoped: the push job reloads the device it delivers to
 func (q *Queries) GetActivePushDevice(ctx context.Context, id pgtype.UUID) (NotificationsPushDevice, error) {
 	row := q.db.QueryRow(ctx, getActivePushDevice, id)
 	var i NotificationsPushDevice
@@ -181,6 +184,7 @@ FROM notifications.notifications
 WHERE id = $1
 `
 
+// unscoped: the push job reloads the notification it delivers (infrastructure/jobs)
 func (q *Queries) GetNotification(ctx context.Context, id pgtype.UUID) (NotificationsNotification, error) {
 	row := q.db.QueryRow(ctx, getNotification, id)
 	var i NotificationsNotification

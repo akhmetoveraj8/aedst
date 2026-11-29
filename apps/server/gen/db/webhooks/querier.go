@@ -14,13 +14,19 @@ type Querier interface {
 	// Endpoint queries never return secret_ciphertext, except GetEndpointSecret
 	// (the delivery worker and the idempotent replay of CreateEndpoint).
 	CreateEndpoint(ctx context.Context, arg CreateEndpointParams) (CreateEndpointRow, error)
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	DeleteEndpoint(ctx context.Context, id pgtype.UUID) (int64, error)
 	// Guarded transition: no row means the endpoint is missing or already disabled.
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	DisableEndpoint(ctx context.Context, arg DisableEndpointParams) (DisableEndpointRow, error)
 	// Guarded transition: no row means the endpoint is missing or already active.
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	EnableEndpoint(ctx context.Context, arg EnableEndpointParams) (EnableEndpointRow, error)
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	GetDelivery(ctx context.Context, id pgtype.UUID) (GetDeliveryRow, error)
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	GetEndpoint(ctx context.Context, id pgtype.UUID) (GetEndpointRow, error)
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	GetEndpointSecret(ctx context.Context, id pgtype.UUID) (GetEndpointSecretRow, error)
 	// One delivery row per endpoint in one statement. An endpoint that was disabled
 	// or deleted since it was read is skipped by the join; a delivery that already
@@ -28,25 +34,33 @@ type Querier interface {
 	// actually inserted are returned, so a redelivered event enqueues nothing twice.
 	InsertDeliveries(ctx context.Context, arg InsertDeliveriesParams) ([]pgtype.UUID, error)
 	// Keyset page of one endpoint's deliveries, newest first; fetch page_limit+1.
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	ListDeliveries(ctx context.Context, arg ListDeliveriesParams) ([]ListDeliveriesRow, error)
 	// Keyset page of endpoints, newest first; fetch page_limit+1 (see
 	// internal/shared/pagination). The first page passes an open cursor.
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	ListEndpoints(ctx context.Context, arg ListEndpointsParams) ([]ListEndpointsRow, error)
 	// Active endpoints subscribed to one event type (the fan-out). Endpoints are
 	// operator-managed; max_endpoints bounds the read all the same.
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	ListSubscribedEndpointIDs(ctx context.Context, arg ListSubscribedEndpointIDsParams) ([]pgtype.UUID, error)
 	// Retention: deletes up to batch_limit deliveries created before the cutoff.
 	PurgeDeliveries(ctx context.Context, arg PurgeDeliveriesParams) (int64, error)
 	// The outcome of one attempt, written by the delivery worker.
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	RecordDeliveryAttempt(ctx context.Context, arg RecordDeliveryAttemptParams) (int64, error)
 	// Counts one failed delivery and, in the same statement, disables the endpoint
 	// when the counter reaches the threshold (the dead-letter state).
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	RecordEndpointFailure(ctx context.Context, arg RecordEndpointFailureParams) error
 	// Guarded transition for RedeliverDelivery: only a failed or cancelled delivery
 	// of an active endpoint goes back to pending. No row means one of those does
 	// not hold; the caller reads the delivery to say which.
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	RequeueDelivery(ctx context.Context, arg RequeueDeliveryParams) (RequeueDeliveryRow, error)
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	ResetEndpointFailures(ctx context.Context, id pgtype.UUID) error
+	// unscoped: WebhooksService is admin-only (module Roles); deliveries run in the webhook worker
 	RotateEndpointSecret(ctx context.Context, arg RotateEndpointSecretParams) (RotateEndpointSecretRow, error)
 }
 

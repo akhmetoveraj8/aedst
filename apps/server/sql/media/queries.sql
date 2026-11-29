@@ -7,6 +7,7 @@ RETURNING id, owner_id, kind, status, filename, content_type, declared_size, siz
 SELECT id, owner_id, kind, status, filename, content_type, declared_size, size_bytes, width, height, duration_ms, object_key, sha256, task_id, failure_reason, version, created_at, updated_at FROM media.media WHERE id = $1 AND owner_id = $2;
 
 -- name: GetMediaByID :one
+-- unscoped: the processing worker reloads its job's media by id (infrastructure/processing)
 SELECT id, owner_id, kind, status, filename, content_type, declared_size, size_bytes, width, height, duration_ms, object_key, sha256, task_id, failure_reason, version, created_at, updated_at FROM media.media WHERE id = $1;
 
 -- name: StartProcessing :one
@@ -27,6 +28,7 @@ WHERE id = sqlc.arg(id) AND status = 'processing'
 RETURNING id, owner_id, kind, status, filename, content_type, declared_size, size_bytes, width, height, duration_ms, object_key, sha256, task_id, failure_reason, version, created_at, updated_at;
 
 -- name: MarkFailed :execrows
+-- unscoped: marks a row the worker or an owner-scoped read already loaded
 UPDATE media.media
 SET status = 'failed', failure_reason = sqlc.arg(reason), updated_at = sqlc.arg(now), version = version + 1
 WHERE id = sqlc.arg(id) AND status IN ('pending_upload', 'processing');
@@ -39,6 +41,7 @@ SET object_key = EXCLUDED.object_key, content_type = EXCLUDED.content_type,
     width = EXCLUDED.width, height = EXCLUDED.height, size_bytes = EXCLUDED.size_bytes;
 
 -- name: ListVariants :many
+-- unscoped: variants of media ids an owner-scoped query returned
 SELECT media_id, kind, object_key, content_type, width, height, size_bytes FROM media.variants WHERE media_id = ANY (sqlc.arg(media_ids)::uuid[]) ORDER BY media_id, kind;
 
 -- name: DeleteMedia :one
@@ -55,6 +58,7 @@ ORDER BY created_at DESC, id DESC
 LIMIT sqlc.arg(page_limit);
 
 -- name: ClaimAbandonedUploads :many
+-- unscoped: retention sweep of abandoned uploads (background job)
 -- Abandoned PENDING_UPLOAD rows (retention); SKIP LOCKED so concurrent
 -- purges never fight over a row.
 SELECT m.id, m.object_key FROM media.media m
@@ -64,7 +68,9 @@ LIMIT sqlc.arg(row_limit)::int
 FOR UPDATE SKIP LOCKED;
 
 -- name: DeleteMediaByIDs :execrows
+-- unscoped: retention sweep deletes the ids ClaimAbandonedUploads claimed
 DELETE FROM media.media WHERE id = ANY (sqlc.arg(ids)::uuid[]) AND status = 'pending_upload';
 
 -- name: MediaTotals :one
+-- unscoped: operator statistics (MediaOperatorService, role-restricted)
 SELECT count(*) AS total, coalesce(sum(size_bytes), 0)::bigint AS bytes FROM media.media WHERE status = 'ready';

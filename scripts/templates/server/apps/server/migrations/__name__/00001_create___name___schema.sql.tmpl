@@ -6,14 +6,35 @@ CREATE SCHEMA IF NOT EXISTS {{name}};
 -- from the verified token, not from a request field.
 CREATE TABLE {{name}}.entries (
     id         UUID PRIMARY KEY,
+{{#tenant}}
+    -- Tenant-scoped (ADR-0024): the row-level security policy below compares it
+    -- with the transaction scope set by tenancy.ApplyFromContext.
+    tenant_id  TEXT NOT NULL,
+{{/tenant}}
     owner_id   UUID NOT NULL,
     title      TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+{{#tenant}}
+-- Tenant first, then owner; created_at DESC is the natural listing order
+-- (keyset pagination, see internal/shared/pagination).
+CREATE INDEX idx_{{name}}_entries_tenant_owner_created ON {{name}}.entries (tenant_id, owner_id, created_at DESC, id);
+
+-- Fail closed: a transaction that did not apply a scope sees no rows, a
+-- cross-tenant insert is refused. FORCE also binds the table owner. The app
+-- must connect as a role without SUPERUSER or BYPASSRLS (ADR-0024).
+ALTER TABLE {{name}}.entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE {{name}}.entries FORCE ROW LEVEL SECURITY;
+CREATE POLICY {{name}}_entries_tenant ON {{name}}.entries
+    USING (tenant_id = platform.current_tenant_id())
+    WITH CHECK (tenant_id = platform.current_tenant_id());
+{{/tenant}}
+{{^tenant}}
 -- Every query is scoped to the owner first; created_at DESC is the natural
 -- listing order (keyset pagination, see internal/shared/pagination).
 CREATE INDEX idx_{{name}}_entries_owner_created ON {{name}}.entries (owner_id, created_at DESC, id);
+{{/tenant}}
 
 -- +goose Down
 DROP TABLE {{name}}.entries;

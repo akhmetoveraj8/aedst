@@ -11,20 +11,26 @@ import (
 )
 
 type Querier interface {
+	// unscoped: retention sweep of abandoned uploads (background job)
 	// Abandoned PENDING_UPLOAD rows (retention); SKIP LOCKED so concurrent
 	// purges never fight over a row.
 	ClaimAbandonedUploads(ctx context.Context, arg ClaimAbandonedUploadsParams) ([]ClaimAbandonedUploadsRow, error)
 	CreateMedia(ctx context.Context, arg CreateMediaParams) (MediaMedium, error)
 	DeleteMedia(ctx context.Context, arg DeleteMediaParams) (DeleteMediaRow, error)
+	// unscoped: retention sweep deletes the ids ClaimAbandonedUploads claimed
 	DeleteMediaByIDs(ctx context.Context, ids []pgtype.UUID) (int64, error)
 	GetMedia(ctx context.Context, arg GetMediaParams) (MediaMedium, error)
+	// unscoped: the processing worker reloads its job's media by id (infrastructure/processing)
 	GetMediaByID(ctx context.Context, id pgtype.UUID) (MediaMedium, error)
 	ListMediaPage(ctx context.Context, arg ListMediaPageParams) ([]MediaMedium, error)
+	// unscoped: variants of media ids an owner-scoped query returned
 	ListVariants(ctx context.Context, mediaIds []pgtype.UUID) ([]MediaVariant, error)
+	// unscoped: marks a row the worker or an owner-scoped read already loaded
 	MarkFailed(ctx context.Context, arg MarkFailedParams) (int64, error)
 	// Guarded: only a processing row becomes ready, so the MediaReady event is
 	// written once even if the job is retried after this commit.
 	MarkReady(ctx context.Context, arg MarkReadyParams) (MediaMedium, error)
+	// unscoped: operator statistics (MediaOperatorService, role-restricted)
 	MediaTotals(ctx context.Context) (MediaTotalsRow, error)
 	// Guarded: only a pending upload moves to processing (CompleteUpload retried
 	// or raced by two devices runs once).

@@ -33,7 +33,7 @@ func init() {
 	modulekit.Register(modulekit.Module{
 		Name:      "notifications",
 		Files:     []protoreflect.FileDescriptor{notificationsv1.File_aedst_notifications_v1_notifications_proto, notificationsv1.File_aedst_notifications_v1_notifications_operator_proto},
-		Roles:     operatorRoles(),
+		Roles:     modulekit.Roles(modulekit.AnyUser(notificationsv1connect.NotificationsServiceName), operatorRoles()),
 		Retention: retentionPolicies,
 		Setup:     m.setup,
 		Mount:     m.mount,

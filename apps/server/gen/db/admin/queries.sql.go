@@ -17,6 +17,7 @@ FROM admin.audit_log
 WHERE id = $1
 `
 
+// unscoped: AdminService is role-restricted (admin module Roles); audit entries belong to operators, not users
 func (q *Queries) GetAuditEntry(ctx context.Context, id pgtype.UUID) (AdminAuditLog, error) {
 	row := q.db.QueryRow(ctx, getAuditEntry, id)
 	var i AdminAuditLog
@@ -137,6 +138,7 @@ type ListAuditEntriesRow struct {
 	Failure      string             `json:"failure"`
 }
 
+// unscoped: AdminService is role-restricted (admin module Roles); audit entries belong to operators, not users
 func (q *Queries) ListAuditEntries(ctx context.Context, arg ListAuditEntriesParams) ([]ListAuditEntriesRow, error) {
 	rows, err := q.db.Query(ctx, listAuditEntries, arg.CursorKey, arg.CursorID, arg.PageLimit)
 	if err != nil {
@@ -206,6 +208,7 @@ type ResolveAuditEntryParams struct {
 	ID         pgtype.UUID        `json:"id"`
 }
 
+// unscoped: AdminService is role-restricted (admin module Roles); audit entries belong to operators, not users
 // Only a pending row resolves, once: zero rows means it was already resolved.
 func (q *Queries) ResolveAuditEntry(ctx context.Context, arg ResolveAuditEntryParams) (int64, error) {
 	result, err := q.db.Exec(ctx, resolveAuditEntry,

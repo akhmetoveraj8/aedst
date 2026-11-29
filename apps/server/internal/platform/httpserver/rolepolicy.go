@@ -107,3 +107,34 @@ func MergeRolePolicy(defaults, configured map[string][]string) map[string][]stri
 	maps.Copy(out, configured)
 	return out
 }
+
+// ValidateRolePolicyCoverage enforces deny-by-default at startup: every known
+// procedure must be public or covered by an exact or service-wildcard entry
+// (Authenticated for "any signed-in user"). A procedure nobody declared would
+// be refused at runtime by RoleInterceptor; failing the deploy names it
+// instead, so a forgotten Roles entry is found by the first test run, not by
+// a user.
+func ValidateRolePolicyCoverage(policy map[string][]string, known, public map[string]bool) error {
+	var missing []string
+	for procedure := range known {
+		if public[procedure] {
+			continue
+		}
+		if _, ok := policy[procedure]; ok {
+			continue
+		}
+		if i := strings.LastIndexByte(procedure, '/'); i > 0 {
+			if _, ok := policy[procedure[:i]+"/*"]; ok {
+				continue
+			}
+		}
+		missing = append(missing, procedure)
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	slices.Sort(missing)
+	return fmt.Errorf("access policy is deny-by-default and these procedures are neither public nor covered by a role entry "+
+		"(declare them in the module's Public or Roles, e.g. {\"/pkg.Service/*\": {%q}}): %s",
+		Authenticated, strings.Join(missing, ", "))
+}

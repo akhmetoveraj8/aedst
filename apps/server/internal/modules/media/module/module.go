@@ -32,7 +32,7 @@ func init() {
 		Name:     "media",
 		Requires: []string{"tasks"},
 		Files:    []protoreflect.FileDescriptor{mediav1.File_aedst_media_v1_media_proto, mediav1.File_aedst_media_v1_media_operator_proto},
-		Roles:    operatorRoles(),
+		Roles:    modulekit.Roles(modulekit.AnyUser(mediav1connect.MediaServiceName), operatorRoles()),
 		Remote:   remote,
 		Retention: func(env *modulekit.Env) []retention.Policy {
 			return []retention.Policy{{

@@ -29,6 +29,7 @@ type ClaimAbandonedUploadsRow struct {
 	ObjectKey string      `json:"object_key"`
 }
 
+// unscoped: retention sweep of abandoned uploads (background job)
 // Abandoned PENDING_UPLOAD rows (retention); SKIP LOCKED so concurrent
 // purges never fight over a row.
 func (q *Queries) ClaimAbandonedUploads(ctx context.Context, arg ClaimAbandonedUploadsParams) ([]ClaimAbandonedUploadsRow, error) {
@@ -134,6 +135,7 @@ const deleteMediaByIDs = `-- name: DeleteMediaByIDs :execrows
 DELETE FROM media.media WHERE id = ANY ($1::uuid[]) AND status = 'pending_upload'
 `
 
+// unscoped: retention sweep deletes the ids ClaimAbandonedUploads claimed
 func (q *Queries) DeleteMediaByIDs(ctx context.Context, ids []pgtype.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteMediaByIDs, ids)
 	if err != nil {
@@ -181,6 +183,7 @@ const getMediaByID = `-- name: GetMediaByID :one
 SELECT id, owner_id, kind, status, filename, content_type, declared_size, size_bytes, width, height, duration_ms, object_key, sha256, task_id, failure_reason, version, created_at, updated_at FROM media.media WHERE id = $1
 `
 
+// unscoped: the processing worker reloads its job's media by id (infrastructure/processing)
 func (q *Queries) GetMediaByID(ctx context.Context, id pgtype.UUID) (MediaMedium, error) {
 	row := q.db.QueryRow(ctx, getMediaByID, id)
 	var i MediaMedium
@@ -276,6 +279,7 @@ const listVariants = `-- name: ListVariants :many
 SELECT media_id, kind, object_key, content_type, width, height, size_bytes FROM media.variants WHERE media_id = ANY ($1::uuid[]) ORDER BY media_id, kind
 `
 
+// unscoped: variants of media ids an owner-scoped query returned
 func (q *Queries) ListVariants(ctx context.Context, mediaIds []pgtype.UUID) ([]MediaVariant, error) {
 	rows, err := q.db.Query(ctx, listVariants, mediaIds)
 	if err != nil {
@@ -316,6 +320,7 @@ type MarkFailedParams struct {
 	ID     pgtype.UUID        `json:"id"`
 }
 
+// unscoped: marks a row the worker or an owner-scoped read already loaded
 func (q *Queries) MarkFailed(ctx context.Context, arg MarkFailedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markFailed, arg.Reason, arg.Now, arg.ID)
 	if err != nil {
@@ -383,6 +388,7 @@ type MediaTotalsRow struct {
 	Bytes int64 `json:"bytes"`
 }
 
+// unscoped: operator statistics (MediaOperatorService, role-restricted)
 func (q *Queries) MediaTotals(ctx context.Context) (MediaTotalsRow, error) {
 	row := q.db.QueryRow(ctx, mediaTotals)
 	var i MediaTotalsRow
