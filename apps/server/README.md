@@ -84,9 +84,9 @@ relative to `api/proto/`.
 1. Add a row + dependency edges to [../../docs/content/server/modules.md](../../docs/content/server/modules.md).
 2. Scaffold `internal/modules/<name>/{api,domain,application,infrastructure,transport,module}` (`application` holds `ports.go` + `service.go`; copy `internal/modules/tasks`).
 3. Add `api/proto/aedst/<name>/v1/<name>.proto` (+ `events.proto` if it publishes events) and run `task gen`.
-4. Add `migrations/<name>/` (its own schema) and `sql/<name>/` + an `sqlc.yaml` entry; add the name to `MODULES` and `MODULES_REVERSE` in `Taskfile.yml` and to `scripts/lint-migrations.sh`.
+4. Add `migrations/<name>/` (its own schema; files named with a goose timestamp version, `goose -dir migrations/<name> create <what> sql`) and `sql/<name>/` + an `sqlc.yaml` block in its alphabetical place. Nothing else lists schemas: `task migrate`, `task lint:migrations` and the Helm migration Job derive them from `migrations/` (`scripts/migration-modules.sh`: platform first, then alphabetical).
 5. Register it in `internal/modules/<name>/module/module.go` with `modulekit.Register` and add one blank-import line to `cmd/server/modules.go` (nothing else in `cmd/server`).
-6. Add the name to `expectedModules` in `architecturetest/layers_test.go`, then `task arch`: it fails if the module's imports do not match `modules.md` or it is not registered.
+6. Run `task arch`: it fails if the module's imports do not match `modules.md`, it is not registered, it is missing from the package graph, its `sqlc.yaml` block is missing or out of order, or a migration has a non-timestamp version.
 
 ## Verifying this environment
 

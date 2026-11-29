@@ -45,7 +45,9 @@ func init() {
 type {{name}}Module struct{ svc {{name}}api.Service }
 
 func (m *{{name}}Module) setup(_ context.Context, env *modulekit.Env) error {
-	m.svc = entriesapp.NewService(entriespg.NewRepository(env.PoolFor("{{name}}")), env.Clock)
+	// The module's own data handles come from env.Self() (its own database with
+	// AEDST_DATABASE_URL_{{NAME}}, the shared one otherwise): never a module name.
+	m.svc = entriesapp.NewService(entriespg.NewRepository(env.Self().Pool()), env.Clock)
 	modulekit.Provide[{{name}}api.Service](env, m.svc)
 	return nil
 }

@@ -15,7 +15,9 @@
 //
 // Templates are plain text with {{name}} / {{Name}} / {{NAME}} substitution and boolean sections
 // ({{#tenant}}...{{/tenant}} kept when the flag is set, {{^tenant}}...{{/tenant}} when it is not);
-// `.tmpl` is stripped from the file name and `__name__` / `__Name__` in path segments are substituted too.
+// `.tmpl` is stripped from the file name and `__name__` / `__Name__` in path segments are substituted too;
+// `__timestamp__` becomes the stamp time (UTC YYYYMMDDHHMMSS), the goose version of the module's first migration,
+// so two branches that each add a module or a migration never pick the same version.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -32,8 +34,13 @@ const RESERVED = new Set([
   'transport', 'jobs', 'features', 'ui', 'lib', 'i18n', 'v1', 'sample_', 'aedst', 'buf', 'google', 'connect', 'proto',
 ]);
 
-export function forms(name, { tenant = false } = {}) {
-  return { name, Name: name[0].toUpperCase() + name.slice(1), NAME: name.toUpperCase(), tenant };
+/** UTC YYYYMMDDHHMMSS: the goose timestamp version of a migration stamped now (what `goose create` uses). */
+export function migrationTimestamp(date = new Date()) {
+  return date.toISOString().replace(/[-:T]/g, "").slice(0, 14);
+}
+
+export function forms(name, { tenant = false, timestamp = migrationTimestamp() } = {}) {
+  return { name, Name: name[0].toUpperCase() + name.slice(1), NAME: name.toUpperCase(), tenant, timestamp };
 }
 
 export function validateName(name, root) {
@@ -56,7 +63,7 @@ export function validateName(name, root) {
 const sections = (s, c) =>
   s.replace(/^\{\{([#^])(\w+)\}\}\n([\s\S]*?)^\{\{\/\2\}\}\n/gm, (_, kind, key, body) => ((kind === '#') === Boolean(c[key]) ? body : ''));
 const subst = (s, c) =>
-  sections(s, c).replace(/__name__/g, c.name).replace(/__Name__/g, c.Name).replace(/\{\{(name|Name|NAME)\}\}/g, (_, k) => c[k]);
+  sections(s, c).replace(/__timestamp__/g, c.timestamp).replace(/__name__/g, c.name).replace(/__Name__/g, c.Name).replace(/\{\{(name|Name|NAME)\}\}/g, (_, k) => c[k]);
 
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -74,7 +81,8 @@ export function renderTemplates(c, platforms, templatesDir = path.join(HERE, 'te
     for (const file of walk(base)) {
       const rel = path.relative(base, file).split(path.sep).join('/');
       if (!rel.endsWith('.tmpl')) continue;
-      out.push({ platform, dest: subst(rel.slice(0, -'.tmpl'.length), c), content: subst(readFileSync(file, 'utf8'), c) });
+      const stamped = rel.includes('__timestamp__');
+      out.push({ platform, dest: subst(rel.slice(0, -'.tmpl'.length), c), content: subst(readFileSync(file, 'utf8'), c), stamped });
     }
   }
   return out;
@@ -121,6 +129,19 @@ function run(root, cwd, cmd, args) {
   }
 }
 
+/**
+ * A file whose name carries the stamp time (the first migration) was written by an earlier run: find it by
+ * its shape, any 14-digit version in place of this run's timestamp.
+ */
+function findStamped(root, dest, timestamp) {
+  const dir = path.posix.dirname(dest);
+  const abs = path.join(root, dir);
+  if (!existsSync(abs)) return null;
+  const [before, after] = path.posix.basename(dest).split(timestamp);
+  const match = readdirSync(abs).find((n) => n.length === before.length + 14 + after.length && n.startsWith(before) && n.endsWith(after) && /^\d{14}$/.test(n.slice(before.length, before.length + 14)));
+  return match ? `${dir}/${match}` : null;
+}
+
 function pruneEmpty(dir, stop) {
   let d = dir;
   while (d !== stop && existsSync(d) && readdirSync(d).length === 0) {
@@ -129,8 +150,8 @@ function pruneEmpty(dir, stop) {
   }
 }
 
-export function scaffold({ name, platforms = PLATFORMS, root, tenant = false, dryRun = false, remove = false, force = false, codegen = true, log = console.log }) {
-  const c = forms(name, { tenant });
+export function scaffold({ name, platforms = PLATFORMS, root, tenant = false, dryRun = false, remove = false, force = false, codegen = true, timestamp, log = console.log }) {
+  const c = forms(name, { tenant, ...(timestamp ? { timestamp } : {}) });
   if (!remove) {
     const problem = validateName(name, root);
     if (problem) throw new Error(problem);
@@ -144,7 +165,7 @@ export function scaffold({ name, platforms = PLATFORMS, root, tenant = false, dr
   ];
 
   if (remove) {
-    const present = files.filter((f) => existsSync(path.join(root, f.dest)));
+    const present = files.map((f) => (f.stamped ? { ...f, dest: findStamped(root, f.dest, c.timestamp) ?? f.dest } : f)).filter((f) => existsSync(path.join(root, f.dest)));
     if (!force && present.length) {
       const tracked = execFileSync('git', ['ls-files', '--', ...present.map((f) => f.dest)], { cwd: root, encoding: 'utf8' }).trim();
       if (tracked) throw new Error(`refusing to remove "${name}": git tracks its files (${tracked.split('\n')[0]} ...). Use --force only for a stamp you committed yourself.`);

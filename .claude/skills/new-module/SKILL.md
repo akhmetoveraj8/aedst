@@ -40,7 +40,7 @@ For the same feature on the clients, continue with the `client-recipe` skill (ei
 
 ## 3. Registries to double-check (the generator edits them; confirm the diff)
 
-`cmd/server/modules.go`, `sqlc.yaml`, `MODULES` and `MODULES_REVERSE` in `apps/server/Taskfile.yml`, `scripts/lint-migrations.sh`, Helm `values.yaml`, `expectedModules` in `apps/server/architecturetest/layers_test.go`, web `registry.ts` / `messages.d.ts` / `test/render.tsx` / `bundle-budget.json`, Android `settings.gradle.kts` / `AppNavHost.kt`, `features.yaml`.
+`cmd/server/modules.go` (one sorted line), `sqlc.yaml` (one block, alphabetical), web `registry.ts` / `messages.d.ts` / `test/render.tsx` / `bundle-budget.json`, Android `settings.gradle.kts` / `AppNavHost.kt`, `features.yaml`.
 
 ## 4. Done when
 
