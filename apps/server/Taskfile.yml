@@ -1,11 +1,9 @@
 version: "3"
 
 vars:
-  # platform first: the shared idempotency table (platform schema) must exist before
-  # any module migration that references it. Rollback runs in reverse.
-  MODULES: platform auth tasks notifications search media admin integrity appattest webhooks
+  # The migration schemas are not listed here: scripts/migration-modules.sh derives them from
+  # migrations/ (platform first, then alphabetical; --reverse for rollback).
   RIVER_VERSION: v0.51.2 # == github.com/riverqueue/river in go.mod and Dockerfile.migrate (architecturetest)
-  MODULES_REVERSE: webhooks appattest integrity admin media search notifications tasks auth platform
 
 tasks:
   default:
@@ -349,6 +347,11 @@ tasks:
 
   # --- database ----------------------------------------------------------
 
+  # Schemas come from scripts/migration-modules.sh (platform first, then every other
+  # migrations/<module> alphabetically). -allow-missing: new migrations carry goose timestamp
+  # versions, and two branches can merge in the opposite order of their timestamps; goose then
+  # applies the older, not yet applied file instead of refusing ("found missing migrations").
+  # Migrations of one module that depend on each other must therefore land in order (one PR).
   migrate:
     desc: Apply all pending migrations for every module schema.
     vars:
@@ -358,19 +361,39 @@ tasks:
         set -eu
         # River's own schema first (deployed servers only verify it at startup).
         go run github.com/riverqueue/river/cmd/river@{{.RIVER_VERSION}} migrate-up --database-url "{{.DB_URL}}"
-        for m in {{.MODULES}}; do
-          PGOPTIONS="-c lock_timeout=5s" goose -dir migrations/$m -table goose_$m postgres "{{.DB_URL}}" up
+        for m in $(bash scripts/migration-modules.sh); do
+          PGOPTIONS="-c lock_timeout=5s" goose -dir migrations/$m -table goose_$m -allow-missing postgres "{{.DB_URL}}" up
         done
         go run ./scripts/check-invalid-indexes "{{.DB_URL}}"
 
+  # goose down undoes the highest applied version of the module, which after an
+  # -allow-missing apply is not necessarily the most recently applied file.
   migrate:down:
-    desc: Roll back the latest migration for every module schema.
+    desc: "Roll back one module's latest migration (task migrate:down MODULE=tasks); every schema's latest only with ALL=1."
     vars:
       DB_URL: '{{.DB_URL | default "postgres://aedst:aedst@localhost:5432/aedst?sslmode=disable"}}'
+      MODULE: '{{.MODULE | default ""}}'
+      ALL: '{{.ALL | default ""}}'
     cmds:
       - |
         set -eu
-        for m in {{.MODULES_REVERSE}}; do
+        if [ -n "{{.MODULE}}" ] && [ -n "{{.ALL}}" ]; then
+          echo "migrate:down: set MODULE=<name> or ALL=1, not both" >&2; exit 2
+        fi
+        if [ -n "{{.MODULE}}" ]; then
+          modules="{{.MODULE}}"
+          if [ ! -d "migrations/$modules" ]; then
+            echo "migrate:down: no migrations/$modules (known: $(bash scripts/migration-modules.sh | tr '\n' ' '))" >&2; exit 2
+          fi
+        elif [ "{{.ALL}}" = "1" ]; then
+          modules="$(bash scripts/migration-modules.sh --reverse)"
+        else
+          echo "migrate:down: name the schema to roll back: task migrate:down MODULE=<name>" >&2
+          echo "  (ALL=1 rolls back the latest migration of EVERY schema, in reverse order)" >&2
+          exit 2
+        fi
+        for m in $modules; do
+          echo "rolling back the latest migration of $m"
           PGOPTIONS="-c lock_timeout=5s" goose -dir migrations/$m -table goose_$m postgres "{{.DB_URL}}" down
         done
 

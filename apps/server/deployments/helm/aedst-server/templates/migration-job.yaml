@@ -44,9 +44,16 @@ spec:
               set -eu
               # River first: it owns river_job and friends; idempotent, tracked in river_migration.
               river migrate-up --database-url "$GOOSE_DBSTRING"
+              # No explicit list: every schema directory in the image, platform first, then
+              # alphabetically (scripts/migration-modules.sh computes the same order).
+              if [ "$#" -eq 0 ]; then
+                set -- $( [ -d /migrations/platform ] && echo platform; ls -1 /migrations | grep -vx platform | LC_ALL=C sort )
+              fi
+              # -allow-missing: timestamped migrations from branches merged out of timestamp
+              # order are applied instead of failing the Job (see the migrate task in Taskfile.yml).
               for m in "$@"; do
                 echo "migrating module $m"
-                goose -dir "/migrations/$m" -table "goose_$m" up
+                goose -dir "/migrations/$m" -table "goose_$m" -allow-missing up
               done
               # A failed CREATE INDEX CONCURRENTLY leaves an INVALID index: fail the Job.
               check-invalid-indexes
