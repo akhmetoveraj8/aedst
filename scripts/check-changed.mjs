@@ -70,9 +70,11 @@ export function plan(files) {
   if (has(files, /^(features\.yaml|apps\/server\/internal\/modules\/|apps\/web\/app\/src\/modules\/)/)) add('features', 'node', ['scripts/check-features.mjs']);
   if (has(files, /(^packages\/i18n\/|\/locales?\/|\/messages\/|\.strings$|strings\.xml$)/)) {
     add('i18n', 'node', ['scripts/check-i18n-parity.mjs']);
+    add('i18n-untranslated', 'node', ['scripts/check-i18n-untranslated.mjs']);
     add('i18n-catalogs', 'node', ['packages/i18n/build.mjs', '--check']);
   }
   if (has(files, /\.(md|mdx)$|^scripts\/|^\.github\//)) add('docs', 'node', ['scripts/check-docs.mjs']);
+  if (has(files, /^docs\/content\/decisions\//)) add('decisions-digest', 'node', ['scripts/decisions-digest.mjs', '--check']);
   if (has(files, /^(docs\/agent\/status\.json|CLAUDE\.md|AGENTS\.md|docs\/agent\/(rules|INDEX)\.md|docs\/content\/status\.md|\.claude\/hooks\/session-start\.sh)$/)) {
     add('status', 'node', ['scripts/status-sync.mjs', '--check']);
   }

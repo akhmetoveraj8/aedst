@@ -16,6 +16,8 @@ New to the repo? [Start here](../content/start-here.md) is the 15-minute map of 
 
 ## By platform (open only yours)
 
+Decision pages are long (server.md is ~70 KB): scan your section of the generated [decisions digest](decisions-digest.md) and open only the matching rows by line.
+
 | Platform | Naming rules | Approved stack | Decisions (why, revisit when) | App rules |
 |---|---|---|---|---|
 | Web (router: which project owns what) | [conventions/web.md](conventions/web.md) | [library-first/web](../content/library-first/web.md) | [decisions/web](../content/decisions/web.md) | [`apps/web/AGENTS.md`](../../apps/web/AGENTS.md), [web/projects](../content/web/projects.md) |
@@ -36,7 +38,7 @@ Web is a workspace of four directories (`shared`, `app`, `admin`, `marketing`): 
 | Task | Read |
 |---|---|
 | Adding a dependency or writing a new utility | [library-first/general](../content/library-first/general.md) (order of preference, version policy, rejections, Definition of Done), then the platform stack page |
-| Proposing an architectural change | [decisions index](../content/decisions.md), then the platform decision page; do not re-propose recorded items |
+| Proposing an architectural change | [decisions digest](decisions-digest.md) (one line per decision, with file:line), then only the matching rows; do not re-propose recorded items |
 | Naming a file/type/resource | The platform file in `conventions/`; linter shapes in [conventions/tooling.md](conventions/tooling.md) |
 | UI component or color | [ui-kit](../content/ui-kit.md) (parity matrix, generated tokens) and `ui-kit.yaml` (the component manifest: add a component there first; `task check:ui-kit`); never hand-edit generated token files. Component reference: one generated page per component under `docs/content/ui-kit/components/` (API and example per platform); a new component = manifest entry first, then implement, then `task docs:ui-kit` |
 | User-facing strings | [i18n](../content/i18n.md) (one shared JSON format on every platform, locales en/ru/tg/uz/ar, key mapping, parity script) |

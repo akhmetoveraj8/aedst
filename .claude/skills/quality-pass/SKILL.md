@@ -33,8 +33,10 @@ report, not into a silent workaround.
 
 ## 3. Run the gates
 
-`task check`, then the commands `task verify:<platform>` prints for each touched platform that this
-machine can run (`task doctor`). Frozen platforms (Android, Apple, Desktop) get static review only.
+`task check:changed` (only the checks your changed files touch, seconds; the Stop hook runs the same on
+the files this session changed), then the commands `task verify:<platform>` prints for each touched
+platform that this machine can run (`task doctor`). Run the whole-tree `task check` once, before the
+change is reported done or opened as a PR, not after every edit. Frozen platforms (Android, Apple, Desktop) get static review only.
 
 ## 4. Independent review
 

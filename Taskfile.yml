@@ -187,6 +187,7 @@ tasks:
     desc: i18n key and placeholder parity across web, android, apple and desktop (en, ru, tg, uz, ar). Pass --cross for the cross-platform report.
     cmds:
       - node scripts/check-i18n-parity.mjs {{.CLI_ARGS}}
+      - node scripts/check-i18n-untranslated.mjs
       - node packages/i18n/build.mjs --check
 
   check:boundaries:
@@ -204,6 +205,7 @@ tasks:
     cmds:
       - node --test scripts/check-docs.test.mjs
       - node scripts/check-docs.mjs
+      - node scripts/decisions-digest.mjs --check
 
   check:features:
     desc: features.yaml parity matrix (feature x platform x status) and the per-feature shape (layers, locales, tests, navigation, ids, flagged, outbox) match the tree. Pass --require-complete for the release gate (no `missing`).

@@ -44,7 +44,7 @@ For the same feature on the clients, continue with the `client-recipe` skill (ei
 
 ## 4. Done when
 
-- [ ] `task check` is green (naming, file size, colors, i18n parity, boundaries, features, docs).
+- [ ] `task check:changed` is green during the work and `task check` once at the end (naming, file size, colors, i18n parity, boundaries, features, docs).
 - [ ] The server `architecturetest` suite passes (`task server:check` runs it).
 - [ ] The i18n parity check passes for all five locales.
 - [ ] The spec is `Status: Implemented`.

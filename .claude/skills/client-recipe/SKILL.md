@@ -30,7 +30,7 @@ Source of truth: [`docs/content/client-recipe.md`](../../../docs/content/client-
 task check:features    # shape: same flagged set, same outbox types, every layer present
 task check:behavior    # shared scenarios replay
 task check:i18n        # five locales in parity
-task check
+task check:changed     # everything else the change touches; `task check` once before the PR
 ```
 
 A platform may not claim more in `features.yaml` than its verification level (`implemented`, never `verified`, for Apple and Desktop).

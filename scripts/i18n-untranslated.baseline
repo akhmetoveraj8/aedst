@@ -1,0 +1,15 @@
+# Strings still identical to English (scripts/check-i18n-untranslated.mjs). A ratchet: translate and delete lines; never add.
+admin-common/ru:appName
+admin-common/tg:appName
+admin-common/uz:appName
+admin-common/ar:appName
+app/uz:nav.admin
+marketing/ru:pricing.tiers.pro.name
+marketing/tg:pricing.tiers.pro.name
+marketing/uz:pricing.tiers.pro.name
+marketing/ar:pricing.tiers.pro.name
+media/uz:media
+media/uz:video
+media/uz:audio
+ui/uz:a11y.avatar
+ui/uz:a11y.avatarNamed

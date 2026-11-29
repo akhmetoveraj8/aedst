@@ -35,7 +35,8 @@ If the choice is a decision (not just a use of an approved pattern), add a row t
 ## 5. Verify
 
 ```bash
-task check                 # boundaries, docs links, naming, knip
+task check:changed         # the gates the changed files touch (boundaries, docs links, naming, ...)
+task check                 # once before the PR: whole tree, incl. knip
 task <platform>:lint       # or task server:check for the server
 ```
 

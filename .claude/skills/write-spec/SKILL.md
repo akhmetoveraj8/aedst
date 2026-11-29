@@ -33,7 +33,7 @@ The spec template lives in exactly one place. Do not copy it into this skill, th
    - [ ] If the spec adds strings: all five locales are present; `task check:i18n` passes.
    - [ ] New dependency? The `add-dependency` skill was followed (allowlist and Library-First page in the same change).
    - [ ] `features.yaml` row updated if a feature or behaviour was added; `task check:features` passes.
-   - [ ] `task check` passes, plus the app's own gate (`task verify:<platform>` prints it). Run the `verify-status` skill before claiming anything about what was built or run.
+   - [ ] `task check:changed` and then `task check` pass, plus the app's own gate (`task verify:<platform>` prints it). Run the `verify-status` skill before claiming anything about what was built or run.
    - [ ] The spec is `Status: Implemented` and still matches the code (edit the spec if the code legitimately diverged).
 4. Finish with a report: DoD checklist with evidence (command and result), anything not run and why.
 

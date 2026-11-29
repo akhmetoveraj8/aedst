@@ -93,7 +93,7 @@ signed-in Lighthouse run, the Firefox, WebKit and phone projects of the e2e suit
 |---|---|---|
 | Server | build, vet, unit tests, lint | Docker-based integration tests, libvips tests, image job, cluster manifests |
 | Web | typecheck, lint, unit and browser tests, build | Real IdP, Playwright e2e and Storybook (not re-run), visual baselines |
-| Android | policy scripts only (Gradle blocked by a lock this round) | Compile of the Room 3 migration, device runs |
+| Android | `compileDebugKotlin` of every module and most JVM unit tests (2026-11-25, see the table above) | `assembleDebug` (compileSdk 37.1), R8, `lintDebug`, device runs |
 | Apple | static scripts only | Everything Xcode-based |
 | Desktop | fmt, clippy, tests, deny on Windows | Linux build, packaging, real server |
 
@@ -236,7 +236,7 @@ Not done (recorded honestly, not hidden):
 - Compile Android (Kotlin 2.5.0-RC, Room 3, AGP 9.5.2) and regenerate the Room schema if the identity hash changed.
 - Apple and Desktop-on-Linux have never been compiled/built; no on-device run of Keystore/Tink/AppAuth/Play Integrity/App Attest/Keychain on any platform.
 - Desktop: four `zip` advisories (RUSTSEC-2026-0367/0368/0369/0429) arrive through `velopack` and are ignored in `deny.toml` with a written reason; whether Velopack reaches the affected code is UNVERIFIED. Four transitive crates behind Slint are marked unmaintained.
-- Desktop: no `aedst-feature-auth` crate (auth lives in `aedst-oidc`, declared exception; it has no views and no catalogue, the sign-in strings are in the shell catalogue `aedst-desktop.po`, see [desktop/i18n](/desktop/i18n)); `crates/aedst-spike` is still on disk, excluded from the workspace and from every gate; `client-identification` and `forced-upgrade-ux` have no replay test of `client-version-gate.json`; the Slint Royalty-free licence terms need the owner's confirmation before release.
+- Desktop: no `aedst-feature-auth` crate (auth lives in `aedst-oidc`, declared exception; it has no views and no catalogue, the sign-in strings are in the shell catalogue `aedst-desktop.po`, see [desktop/i18n](/desktop/i18n)); `client-identification` and `forced-upgrade-ux` have no replay test of `client-version-gate.json`; the Slint Royalty-free licence terms need the owner's confirmation before release.
 - Admin (Vite + Hono BFF): the Docker image has not been built, a real ZITADEL sign-in has not been run, multi-replica refresh behaviour is untested, `admin-ci.yml` has not run on GitHub, Trusted Types is report-only, and `admin-ci.yml` now runs `check:feature-boundaries`.
 - Web import graph (all three projects): the gate is `apps/web/app/scripts/check-feature-boundaries.sh`; import cycles are caught by Biome `noImportCycles` and orphan files by knip. dependency-cruiser was removed on 2026-11-25 because it cannot load TypeScript 7.0 ([decisions/web](/decisions/web)).
 - Web bundle: first load is now 299-400 KB per route; run the Playwright e2e and check Sentry delivery in a browser after the lazy-SDK change.
