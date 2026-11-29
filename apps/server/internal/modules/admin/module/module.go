@@ -120,8 +120,6 @@ func (m *adminModule) setup(_ context.Context, env *modulekit.Env) error {
 		Tx:           repo,
 		Clock:        env.Clock,
 	})
-	// An owner's own operator RPC runs its command through admin too.
-	commands.UseAuditor(svc)
 	m.svc = svc
 	return nil
 }

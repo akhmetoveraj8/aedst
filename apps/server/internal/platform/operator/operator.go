@@ -4,7 +4,7 @@
 // An owning module offers each operator mutation as a Command from its own
 // module/ package (modulekit.Env.OfferOperatorCommand in Setup, and in its
 // Remote hook for a process that reaches it over the network). The auditor
-// (admin) installs itself with UseAuditor and runs every invocation through it:
+// (admin) looks the command up (Registry.Lookup) and runs every invocation:
 //
 //   - the owner shares the auditor's database: the audit entry and the effect
 //     commit in ONE transaction (Command.InTx gets that transaction);
@@ -21,8 +21,6 @@ package operator
 import (
 	"context"
 	"fmt"
-	"maps"
-	"slices"
 	"sync"
 
 	"github.com/jackc/pgx/v5"
@@ -34,13 +32,35 @@ import (
 
 // Args are an invocation's arguments: JSON-safe values (strings, numbers,
 // booleans), because a pending audit entry stores them and hands them back to
-// Apply after a restart.
+// Apply after a restart. After that round trip a number is a float64 and a
+// boolean a bool: read them with Int and Bool, never with a type assertion.
 type Args map[string]any
 
 // String returns the string argument key ("" when absent or not a string).
 func (a Args) String(key string) string {
 	s, _ := a[key].(string)
 	return s
+}
+
+// Int returns the integer argument key (0 when absent or not a number), also
+// after a JSON round trip turned it into a float64.
+func (a Args) Int(key string) int64 {
+	switch v := a[key].(type) {
+	case int:
+		return int64(v)
+	case int64:
+		return v
+	case float64:
+		return int64(v)
+	default:
+		return 0
+	}
+}
+
+// Bool returns the boolean argument key (false when absent or not a bool).
+func (a Args) Bool(key string) bool {
+	b, _ := a[key].(bool)
+	return b
 }
 
 // Result is what the effect reports for the audit entry (merged into its
@@ -86,22 +106,25 @@ type Command struct {
 	// Apply performs the effect idempotently on key (the audit entry id): the
 	// audit-first path. Required.
 	Apply func(ctx context.Context, key string, inv Invocation) (Result, error)
+	// AuditOmit names arguments kept out of the audit entry of an invocation
+	// applied in the audit's own transaction (message bodies, links): data
+	// minimization for rows kept for AEDST_RETENTION_AUDIT_DAYS. The audit-first
+	// path still stores them in the pending entry, because its job needs them to
+	// apply the effect.
+	AuditOmit []string
 	// Available, when set, reports whether Apply can run at all (a remote owner
 	// needs a service identity); checked before a pending entry is written.
 	Available func() error
 }
 
-// Auditor runs an invocation with its audit entry (implemented by admin).
-type Auditor interface {
-	Run(ctx context.Context, actor Actor, c Command, inv Invocation, reason string) (Result, error)
-}
-
-// Registry holds the commands of every unit this process knows and the auditor.
+// Registry holds the operator commands of every unit this process knows. The
+// auditor (admin) looks a command up by action and runs it; nothing else runs a
+// command, so an owner's own operator RPC (the audit-first job's target) is
+// never audited twice.
 // One lives on modulekit.Platform.
 type Registry struct {
 	mu       sync.RWMutex
 	commands map[string]Command
-	auditor  Auditor
 }
 
 // NewRegistry returns an empty registry.
@@ -127,41 +150,6 @@ func (r *Registry) Lookup(action string) (Command, bool) {
 	defer r.mu.RUnlock()
 	c, ok := r.commands[action]
 	return c, ok
-}
-
-// Actions returns the registered action names, sorted.
-func (r *Registry) Actions() []string {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return slices.Sorted(maps.Keys(r.commands))
-}
-
-// UseAuditor installs the auditor (admin's Setup).
-func (r *Registry) UseAuditor(a Auditor) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.auditor = a
-}
-
-// Run prepares and runs action through the auditor. Without an auditor in this
-// process (admin is not hosted here) nothing is performed: an unaudited operator
-// mutation does not exist.
-func (r *Registry) Run(ctx context.Context, actor Actor, action string, args Args, reason string) (Result, error) {
-	r.mu.RLock()
-	c, ok := r.commands[action]
-	auditor := r.auditor
-	r.mu.RUnlock()
-	if !ok {
-		return nil, sharederrors.FailedPrecondition("operator.Run", fmt.Sprintf("no module offers the operator command %q in this process", action))
-	}
-	if auditor == nil {
-		return nil, sharederrors.FailedPrecondition("operator.Run", "operator commands need the admin module in this process")
-	}
-	inv, err := c.Prepare(args)
-	if err != nil {
-		return nil, err
-	}
-	return auditor.Run(ctx, actor, c, inv, reason) //nolint:wrapcheck // the auditor's errors are already classified sharederrors values
 }
 
 // TokenSource returns a bearer token for a call that has no operator behind it

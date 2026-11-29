@@ -50,7 +50,7 @@ func (s *Service) Run(ctx context.Context, actor operator.Actor, c operator.Comm
 			return err
 		}
 		result = r
-		entry.Metadata = merged(inv.Args, r)
+		entry.Metadata = merged(inv.Args, r, c.AuditOmit)
 		return s.d.Audit.InsertTx(ctx, tx, entry)
 	})
 	if err != nil {
@@ -59,11 +59,14 @@ func (s *Service) Run(ctx context.Context, actor operator.Actor, c operator.Comm
 	return result, nil
 }
 
-// merged is the audit metadata of an applied invocation: its arguments and what
-// the effect reported.
-func merged(args operator.Args, result operator.Result) map[string]any {
+// merged is the audit metadata of an applied invocation: its arguments except
+// the ones the command keeps out of the audit, and what the effect reported.
+func merged(args operator.Args, result operator.Result, omit []string) map[string]any {
 	out := make(map[string]any, len(args)+len(result))
 	maps.Copy(out, args)
+	for _, k := range omit {
+		delete(out, k)
+	}
 	maps.Copy(out, result)
 	return out
 }

@@ -84,8 +84,6 @@ type Service struct{ d Deps }
 
 func NewService(d Deps) *Service { return &Service{d: d} }
 
-var _ operator.Auditor = (*Service)(nil)
-
 // Overview aggregates counts from every module.
 type Overview struct {
 	TasksTotal    int64
@@ -150,8 +148,7 @@ func (s *Service) BroadcastNotification(ctx context.Context, actor domain.Actor,
 	if err != nil {
 		return 0, err
 	}
-	n, _ := res["recipients"].(int64)
-	return n, nil
+	return operator.Args(res).Int("recipients"), nil
 }
 
 func (s *Service) ListAuditLog(ctx context.Context, pageSize int32, token string) ([]domain.AuditEntry, *pagination.Cursor, error) {

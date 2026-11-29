@@ -17,6 +17,11 @@ var Max = pgtype.UUID{Bytes: [16]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 
 // UUID is id as a column value; the nil id is SQL NULL.
 func UUID(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: !id.IsNil()} }
 
+// Key is id as a NOT NULL value even when it is the nil id (the all-zero
+// UUID): for a keyset cursor position, where NULL would compare as unknown and
+// silently return an empty page.
+func Key(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
+
 // UUIDPtr is *id as a column value; nil (or the nil id) is SQL NULL.
 func UUIDPtr(id *ids.ID) pgtype.UUID {
 	if id == nil {

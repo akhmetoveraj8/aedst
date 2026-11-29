@@ -21,8 +21,10 @@ import (
 // targetTask is the audit target kind of a task.
 const targetTask = "task"
 
-// deleteTaskCommand is "task.delete". inTx (in-process, same database) and apply
-// (idempotent on the audit entry id) delete any owner's task and return the owner.
+// deleteTaskCommand is "task.delete". inTx runs in the audit entry's transaction
+// (tasks shares admin's database); apply is idempotent on the audit entry id and
+// runs in-process (tasks on its own database) or over the network (remote tasks).
+// Both delete any owner's task and return the owner.
 func deleteTaskCommand(
 	inTx func(ctx context.Context, tx pgx.Tx, id ids.ID) (ids.ID, error),
 	apply func(ctx context.Context, key string, id ids.ID) (ids.ID, error),

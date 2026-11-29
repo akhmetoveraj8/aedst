@@ -111,7 +111,7 @@ func (o *owner) commands(unit string) *operator.Registry {
 		Available: func() error { return o.unavailable },
 	})
 	r.Register(operator.Command{
-		Action: notificationsapi.OperatorBroadcast, Unit: unit,
+		Action: notificationsapi.OperatorBroadcast, Unit: unit, AuditOmit: []string{"body", "link"},
 		Prepare: func(a operator.Args) (operator.Invocation, error) {
 			b := notificationsapi.Broadcast{Title: a.String("title"), Body: a.String("body"), Link: a.String("link")}
 			if err := b.Validate(); err != nil {
@@ -160,7 +160,6 @@ func setup(sameDB bool) fixture {
 		Commands: reg, SameDatabase: func(unit string) bool { return unit == "owner" && o.sameDB },
 		Clock: sharedtime.Fixed{At: time.Now()},
 	})
-	reg.UseAuditor(svc)
 	return fixture{svc: svc, audit: a, tx: t, queue: q, owner: o, reg: reg}
 }
 
@@ -197,29 +196,11 @@ func TestBroadcast_GoesThroughTheOwnersCommandAndIsAudited(t *testing.T) {
 		t.Fatalf("Broadcast = %d, %v (owner saw %+v)", got, err, f.owner.inTx)
 	}
 	e := f.audit.entries[0]
-	if len(f.audit.entries) != 1 || e.TargetKind != "user" || e.TargetID != user.String() || e.Metadata["recipients"] != int64(3) || e.Metadata["title"] != "Maintenance" {
+	if len(f.audit.entries) != 1 || e.TargetKind != "user" || e.TargetID != user.String() || e.Metadata["recipients"] != int64(3) || e.Metadata["title"] != "Maintenance" || e.Metadata["body"] != nil || e.Metadata["link"] != nil {
 		t.Errorf("audit = %+v", f.audit.entries)
 	}
 	if _, err := f.svc.BroadcastNotification(context.Background(), domain.Actor{}, nil, "", "", ""); err == nil || len(f.audit.entries) != 1 {
 		t.Errorf("an invalid broadcast must fail and leave no entry")
-	}
-}
-
-// An owner's own operator RPC runs its command through the registry: admin audits
-// it exactly like its own RPCs, without knowing the command.
-func TestRegistryRun_AuditsAnOwnersCommandThroughAdmin(t *testing.T) {
-	f := setup(true)
-	if _, err := f.reg.Run(context.Background(), operator.Actor{UserID: ids.New()}, tasksapi.OperatorDeleteTask, operator.Args{"task_id": ids.New().String()}, "duplicate of #12"); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.audit.entries) != 1 || len(f.owner.inTx) != 1 {
-		t.Fatalf("entries %d, effects %d: want both", len(f.audit.entries), len(f.owner.inTx))
-	}
-	if _, err := f.reg.Run(context.Background(), operator.Actor{}, "nobody.offers_this", nil, ""); sharederrors.KindOf(err) != sharederrors.KindFailedPrecondition {
-		t.Fatalf("an unknown command: %v, want FailedPrecondition", err)
-	}
-	if _, err := operator.NewRegistry().Run(context.Background(), operator.Actor{}, "x", nil, ""); err == nil {
-		t.Fatal("without a registered command or an auditor nothing may run")
 	}
 }
 

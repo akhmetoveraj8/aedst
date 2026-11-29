@@ -2,6 +2,7 @@ package operator_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	platformauth "github.com/aedst/server/internal/platform/auth"
@@ -35,16 +36,25 @@ func TestRegister_RejectsIncompleteAndDuplicateCommands(t *testing.T) {
 			r.Register(c)
 		}()
 	}
-	if got := r.Actions(); len(got) != 1 || got[0] != "thing.do" {
-		t.Fatalf("Actions = %v", got)
+	if _, ok := r.Lookup("thing.do"); !ok {
+		t.Fatal("the first registration must stay")
 	}
 }
 
-func TestRun_NeedsAnAuditor(t *testing.T) {
-	r := operator.NewRegistry()
-	r.Register(command("thing.do"))
-	if _, err := r.Run(context.Background(), operator.Actor{}, "thing.do", nil, ""); sharederrors.KindOf(err) != sharederrors.KindFailedPrecondition {
-		t.Fatalf("an unaudited operator mutation must not run: %v", err)
+func TestArgs_ReadValuesBackAfterAJSONRoundTrip(t *testing.T) {
+	raw, err := json.Marshal(operator.Args{"n": int64(42), "on": true, "s": "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back operator.Args
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.Int("n") != 42 || !back.Bool("on") || back.String("s") != "x" {
+		t.Fatalf("Int=%d Bool=%v String=%q", back.Int("n"), back.Bool("on"), back.String("s"))
+	}
+	if back.Int("s") != 0 || back.Bool("n") || back.String("n") != "" {
+		t.Fatal("a value of another type must read as the zero value")
 	}
 }
 

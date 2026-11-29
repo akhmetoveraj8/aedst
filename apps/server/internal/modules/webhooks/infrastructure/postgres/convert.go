@@ -57,13 +57,9 @@ func timestamptz(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Tim
 // open cursor (infinity, max uuid) that every row sorts before (DESC).
 func cursor(after *pagination.Cursor) (pgtype.Timestamptz, pgtype.UUID) {
 	if after == nil {
-		open := pgtype.UUID{Valid: true}
-		for i := range open.Bytes {
-			open.Bytes[i] = 0xff
-		}
-		return pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}, open
+		return pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}, pgids.Max
 	}
-	return timestamptz(after.Key), pgids.UUID(after.ID)
+	return timestamptz(after.Key), pgids.Key(after.ID)
 }
 
 // notFoundOr maps "no row" to NotFound and wraps anything else.

@@ -39,6 +39,9 @@ func broadcastCommand(
 	}
 	c := operator.Command{
 		Action: notificationsapi.OperatorBroadcast,
+		// The applied audit entry keeps the title and the recipient count, as before
+		// the operator-command contract; the text itself is the notification's.
+		AuditOmit: []string{"body", "link"},
 		// Validate now so a message the owner would refuse is never audited or queued.
 		// Validate normalizes in place; the normalized text is stored and later sent.
 		Prepare: func(args operator.Args) (operator.Invocation, error) {
