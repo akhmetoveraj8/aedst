@@ -4,8 +4,10 @@
 //   default       fail when
 //                   (a) an entry marked `implemented` has no file,
 //                   (b) a kit file exists on any platform that the manifest does not list,
-//                   (c) an entry is `missing` on any platform, or the reference platform (web) is not
-//                       `implemented` for every entry (or aliased),
+//                   (c) an entry is `missing` on a platform that is not frozen (docs/agent/status.json:
+//                       frozen and experimental platforms may lag; the report lists their gaps as backlog;
+//                       PROFILE=full or --require-complete makes every `missing` fail), or the reference
+//                       platform (web) is not `implemented` for every entry (or aliased),
 //                   (d) a declared variant/size differs from the web component's `cva` definition, or
 //                       from the enums of an Android (.kt), Apple (.swift) or Desktop (.slint) kit file
 //                       (names compared case-insensitively, separators ignored) without a matching
@@ -30,6 +32,18 @@ import { enumAxis, enumDeclarations, normalise } from './ui-kit/enums.mjs';
 
 const { parse } = createRequire(import.meta.url)('yaml');
 const STATUSES = new Set(['implemented', 'missing', 'native']);
+// Core first: a new kit component lands on web (and the verified platforms) without forcing ports into
+// platforms no compiler has seen. Frozen platforms come from the one status source.
+const requireCompleteByDefault = process.argv.includes('--require-complete') || process.env.PROFILE === 'full';
+/** Frozen and experimental platforms of the tree at root (docs/agent/status.json); none when absent. */
+export function frozenPlatformsAt(root) {
+  try {
+    const status = JSON.parse(readFileSync(path.join(root, 'docs/agent/status.json'), 'utf8'));
+    return new Set(Object.entries(status.platforms ?? {}).filter(([, v]) => ['frozen', 'experimental'].includes(v?.state)).map(([k]) => k));
+  } catch {
+    return new Set();
+  }
+}
 const sameSet = (a, b) => a.length === b.length && a.every((v) => b.includes(v));
 const names = (values) => [...new Set(values.map(normalise))];
 
@@ -80,7 +94,8 @@ function hasStory(abs) {
   return existsSync(abs.replace(/\.tsx$/, '.stories.tsx'));
 }
 
-export function checkUiKit(root) {
+export function checkUiKit(root, { requireComplete = requireCompleteByDefault } = {}) {
+  const frozenPlatforms = frozenPlatformsAt(root);
   const doc = parse(readFileSync(path.join(root, 'ui-kit.yaml'), 'utf8'));
   const errors = [];
   const fail = (m) => errors.push(m);
@@ -119,7 +134,7 @@ export function checkUiKit(root) {
       if (e.status === 'missing') report[p].missingNames.push(name);
       if (e.status !== 'implemented' && e.file) fail(`${where}: ${e.status} must not carry a file`);
       if (e.status === 'native' && !e.note) fail(`${where}: native needs note`);
-      if (e.status === 'missing') fail(`${where}: missing (every platform implements the whole kit; use native with a note when the SDK provides it)`); // (c)
+      if (e.status === 'missing' && (requireComplete || !frozenPlatforms.has(p))) fail(`${where}: missing (every verified platform implements the whole kit; use native with a note when the SDK provides it)`); // (c)
       if (e.status === 'native' && p === reference) fail(`${where}: the reference platform must implement every component`); // (c)
       if (e.status !== 'implemented') continue;
       if (!e.file) { fail(`${where}: implemented needs file`); continue; }

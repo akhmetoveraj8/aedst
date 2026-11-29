@@ -12,7 +12,9 @@
 #
 # Status vocabulary:
 #   implemented  the component file exists (`file`, relative to the platform `root`; a directory on web)
-#   missing      not implemented on that platform; fails the check on every platform (the kit is complete)
+#   missing      not implemented on that platform; fails the check on verified platforms (web); allowed on
+#                frozen and experimental platforms (docs/agent/status.json) and listed in the parity report as
+#                backlog; PROFILE=full or --require-complete makes it fail everywhere (Core first)
 #   native       the platform SDK provides it and the kit adds nothing; must carry `note:`
 # `alias: <name>` means the entry is served by another entry on every platform and counts with it.
 # `axes` lists further `cva` axes of the web component (checked like variants when declared).

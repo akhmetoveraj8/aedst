@@ -110,9 +110,13 @@ test('enumDeclarations reads Slint enums; enumAxis unions the enums that end wit
 });
 
 /** A tree with one web component (no cva axes) and one Android file; returns the checker's errors. */
-function nativeErrors(kotlin, component) {
+function nativeErrors(kotlin, component, { frozen = [], requireComplete = false } = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'ui-kit-'));
   try {
+    if (frozen.length) {
+      mkdirSync(path.join(root, 'docs', 'agent'), { recursive: true });
+      writeFileSync(path.join(root, 'docs', 'agent', 'status.json'), JSON.stringify({ platforms: Object.fromEntries(frozen.map((p) => [p, { state: 'frozen' }])) }));
+    }
     for (const dir of ['web', 'android']) mkdirSync(path.join(root, dir));
     writeFileSync(path.join(root, 'web', 'avatar.tsx'), 'export function Avatar() {}');
     writeFileSync(path.join(root, 'android', 'AedstAvatar.kt'), kotlin);
@@ -124,7 +128,7 @@ function nativeErrors(kotlin, component) {
       },
     };
     writeFileSync(path.join(root, 'ui-kit.yaml'), JSON.stringify(manifest)); // JSON is YAML
-    return checkUiKit(root).errors.filter((e) => !e.includes('differs from cva')); // the web stub has no cva
+    return checkUiKit(root, { requireComplete }).errors.filter((e) => !e.includes('differs from cva')); // the web stub has no cva
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -207,4 +211,11 @@ test('props contract: every listed name must be a parameter on every platform, s
   const props = { props: ['fallbackText', 'on-loading-status-change'] };
   assert.deepEqual(treeErrors({ web, kotlin, component: props }), []);
   assert.match(treeErrors({ web, component: props }).join('\n'), /avatar on android: props contract not met, AedstAvatar\.kt has no fallbackText, on-loading-status-change/);
+});
+
+test('a frozen platform may lag behind the kit; --require-complete (PROFILE=full) still demands every entry', () => {
+  const kotlin = 'enum class AedstAvatarSize { DEFAULT }';
+  const missing = { android: { status: 'missing' } };
+  assert.doesNotMatch(nativeErrors(kotlin, missing, { frozen: ['android'] }).join('\n'), /avatar on android: missing/);
+  assert.match(nativeErrors(kotlin, missing, { frozen: ['android'], requireComplete: true }).join('\n'), /avatar on android: missing/);
 });

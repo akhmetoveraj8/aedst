@@ -16,6 +16,7 @@
 DROP TABLE IF EXISTS auth.sessions;
 -- squawk-ignore ban-drop-table
 DROP TABLE IF EXISTS auth.credentials;
+-- squawk-ignore ban-drop-schema
 DROP SCHEMA IF EXISTS auth;
 
 -- +goose Down
