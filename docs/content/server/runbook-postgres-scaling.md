@@ -150,8 +150,8 @@ becomes the primary pool again within one rollout. No data or schema is involved
 
 ### Adding a module to the read pool
 
-Only for reads that tolerate stale data: use `env.ReadPool` in that module's `Setup` for the read
-repository, keep writes on `env.Pool`. A read that must see the caller's own write (create then
+Only for reads that tolerate stale data: use `env.Self().ReadPool()` in that module's `Setup` for
+the read repository, keep writes on `env.Self().Pool()`. A read that must see the caller's own write (create then
 list) must not; do not route it, fix the query or cache it instead.
 
 ## 4. Database-per-module
@@ -169,9 +169,9 @@ without changes** (see "Blockers"). It exists as a path because the data model w
 
 | Blocker | Why | What it needs |
 |---|---|---|
-| One pool | `modulekit.Env` has a single `Pool` and `JobsPool`, and `cmd/server` opens one `AEDST_DATABASE_URL` | A per-module DSN override (for example `AEDST_DATABASE_URL_<MODULE>` and `Env.PoolFor(module)`), including a jobs pool for that module's retention. Not implemented |
+| One pool | Resolved: `AEDST_DATABASE_URL_<MODULE>[_JOBS]` and `env.Self()` give a module its own pools and River client | Apply the module's migrations to its database (runbook-extract-service.md) |
 | Events are River jobs inserted in the producer's transaction | `river_job` must be in the same database as the producer's tables; a River client reads one database | A River client per database, and consumers' pools must be that database's. Modules that publish or consume events (`tasks`, `media`, `notifications`, `search`) are therefore **not** first candidates |
-| Admin transactions | `admin` opens one transaction and passes it to `tasks` and `notifications` (`DeleteTaskTx`, `BroadcastTx`) | `admin`, `tasks`, `notifications` stay in one database, or the pattern is replaced by an event |
+| Admin transactions | Resolved: operator commands (`internal/platform/operator`) take one transaction only when the owner shares admin's database, the audit-first path otherwise | Nothing; a service identity for a remote owner (`AEDST_SERVICE_IDENTITY_*`) |
 | Shared infrastructure | `platform.idempotency_keys` and River's tables are per database | Run the `platform` migrations and River migrations in each new database (`task migrate` does the former; the server runs the latter on start) |
 
 **First candidates:** `integrity` and `appattest`. They own only their own tables, use no events and no

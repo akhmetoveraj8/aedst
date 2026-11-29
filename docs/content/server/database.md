@@ -30,14 +30,22 @@ Rules (see [ADR-0003](/decisions/0003-postgresql) and
   database roles: the server uses one database role today. Per-module roles
   (privileges on its own schema only) are a prerequisite for
   database-per-module and do not exist yet.
-- Database-per-module is configuration for modules that ask for `env.PoolFor(name)` /
-  `env.JobsPoolFor(name)` (integrity and appattest today): `AEDST_DATABASE_URL_<MODULE>` and
+- Database-per-module is configuration: every module reaches its data through `env.Self()`
+  (`Pool`, `JobsPool`, `ReadPool`, `Jobs`, `Publisher`), never by name: `AEDST_DATABASE_URL_<MODULE>` and
   `_JOBS` point the module at its own database; an unknown module name fails startup. The
   module's migrations must then be applied to that database, see the
   [extraction runbook](/server/runbook-extract-service#step-4-give-the-module-its-own-database-supported-for-integrity-appattest).
 - Migrations live under `migrations/<module>/` and are namespaced per module so
   they can be split into their own repo/pipeline at extraction time without
-  touching other modules' migration history.
+  touching other modules' migration history. The set of schemas is derived from
+  those directories (`scripts/migration-modules.sh`: `platform` first, then
+  alphabetical; the Helm Job computes the same order), which is safe because no
+  schema references another. New files use goose timestamp versions
+  (`goose -dir migrations/<module> create <what> sql`), so two branches never
+  pick the same number; `up` runs with `-allow-missing`, so a branch merged after
+  a newer timestamp still gets applied. The 5-digit files are legacy and frozen
+  (`architecturetest/migration_modules_test.go`). `task migrate:down MODULE=<m>`
+  rolls back one schema's latest version; all schemas only with `ALL=1`.
 - `sql/<module>/*.sql` + `sqlc.yaml` generate typed query code into
   `gen/<module>/db`; only `infrastructure/postgres` in that module imports it.
 - No ORM. Explicit SQL, explicit transactions (`platform/database` provides a

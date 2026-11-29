@@ -61,13 +61,13 @@ deployable.
 
 ## Step 4 - give the module its own database (supported for integrity, appattest, search)
 
-Modules ask for `env.PoolFor("<module>")` / `env.JobsPoolFor("<module>")`;
+Modules reach their data only through `env.Self()` (`Pool`, `JobsPool`, `ReadPool`);
 `AEDST_DATABASE_URL_<MODULE>` (and `_JOBS` for the direct connection) points the module
 at its own database, and an unknown module name fails startup. Apply the module's migrations to
 that database (add it to a separate migration Job; the chart's list is per release),
 create `pg_trgm` or other extensions it uses, and move its tables (`pg_dump` of the
-schema, then drop it from the old database in a later release). **Every unit** now asks for its pools, River client and publisher by name
-(`PoolFor`, `JobsPoolFor`, `JobsFor`, `PublisherFor`), so `tasks`, `notifications`,
+schema, then drop it from the old database in a later release). **Every unit** reaches its pools, River client and publisher through its own handle
+(`env.Self()`: `Pool`, `JobsPool`, `Jobs`, `Publisher`), so `tasks`, `notifications`,
 `media` and `admin` move the same way. `cmd/server` builds one extra River client per
 module database (same workers and queues, no periodic jobs) and migrates or verifies the
 River schema there, so the jobs and events a module inserts in its own transactions are

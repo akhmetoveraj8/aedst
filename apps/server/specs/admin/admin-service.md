@@ -17,10 +17,12 @@ for every RPC: the built-in default policy
 
 **Happy path**
 
-- `DeleteTask{id, reason}` → in ONE transaction: `tasks/api.AdminService.DeleteTaskTx`
-  (deletion + delivery of `tasks.v1.TaskDeleted` to consumers as River jobs in the same transaction) and an audit record.
-- `BroadcastNotification{user_id?, title, body, link}` → in one transaction
-  `notifications/api.Broadcaster.BroadcastTx` (notifications + push jobs) and an audit record.
+- `DeleteTask{id, reason}` → tasks' operator command `task.delete` (internal/platform/operator): when tasks
+  shares admin's database, in ONE transaction its `InTx` (deletion + delivery of `tasks.v1.TaskDeleted` to
+  consumers as River jobs in the same transaction) and an audit record; otherwise a pending audit record plus
+  `admin.apply`, which calls the command's idempotent `Apply`.
+- `BroadcastNotification{user_id?, title, body, link}` → notifications' operator command
+  `notification.broadcast` (notifications + push jobs), audited the same way.
 - `GetOverview` → module counters + the age of the oldest ready River job (`outbox_lag_seconds` on the wire, name kept) + pending River jobs.
 
 **Edge cases**

@@ -37,7 +37,8 @@ Producer, in the module's repository, inside the transaction that changes state
 ```go
 err := database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
     // ... guarded UPDATE ...
-    _, err := r.events.Publish(ctx, tx, api.TaskCompletedEventType, api.TaskCompletedEventVersion, task.ID, api.TaskCompletedEvent{...})
+    // The payload type declares its event type and version (events.Payload).
+    _, err := events.Publish(ctx, r.publisher, tx, task.ID, api.TaskCompletedEvent{...})
     return err
 })
 ```
@@ -46,9 +47,18 @@ Consumer, in `infrastructure/events` of the consuming module
 (`internal/modules/notifications/infrastructure/events` is the reference):
 
 ```go
-registry.Subscribe(tasksapi.TaskCompletedEventType, "notifications.task_completed",
-    func(ctx context.Context, e events.Event) error { /* idempotent effect on the jobs pool */ })
+// The ONE declaration: Consumes() (the module's static catalog) and Subscribe read it.
+var bindings = events.Bindings[deps]{
+    {EventType: tasksapi.TaskCompletedEventType, Consumer: "notifications.task_completed",
+        Handle: inTx(taskCompleted)}, // idempotent effect on the jobs pool
+}
+func Consumes() []events.Subscription { return bindings.Subscriptions() }
+func Subscribe(r *events.Registry, pool *pgxpool.Pool, repo Inserter) { bindings.Subscribe(r, deps{pool, repo}) }
 ```
+
+The module passes `Consumes: events.Consumes()` to `modulekit.Register`; a hand-written catalog or a
+direct `registry.Subscribe` fails `architecturetest/consumes_test.go`, and startup fails when a hosted
+unit runs a consumer it did not declare (`Plan.VerifySubscriptions`).
 
 `cmd/server` creates the `events.Registry` and the `events.Publisher` (over the
 River client), registers the delivery worker in **every** process (River
@@ -73,8 +83,10 @@ and passes the registry to each module's `Subscribe`.
   never call back into the producer. If a consumer would need to, the payload
   is wrong.
 - **Identity**: every event has an `event_id` (UUIDv7 minted by `Publish`),
-  stable across retries and shared by all of its deliveries. Consumers dedupe on
-  it.
+  stable across delivery retries and shared by all of its deliveries. Consumers dedupe on
+  it. Each `Publish` call mints a new one: a retried *command* that runs its producing path
+  again publishes a second event, so the producer guards the transition in SQL or makes the
+  command idempotent.
 - **Consumer names** (`notifications.task_completed`) are stored in the job
   arguments: keep them stable, never rename one while jobs are queued.
 - **Delivery**: at-least-once. River retries a failing handler with its default
@@ -88,7 +100,9 @@ and passes the registry to each module's `Subscribe`.
   A handler that writes to the database opens one transaction on the **jobs
   pool** so the effect and any follow-up job commit together.
 - **Uniqueness**: `(consumer, event_id)` is unique per delivery job
-  (`river:"unique"`), so the same event cannot be queued twice for a consumer.
+  (`river:"unique"`), so the same event id cannot be queued twice for a consumer (a
+  redelivered forward job, a repeated ingest call, a replay). It does not merge two events a
+  retried command published: they have two ids.
 - **Ordering**: jobs run concurrently and are retried independently; there is
   **no ordering guarantee**. Consumers that care compare a version/timestamp
   carried in the payload; `partition_key` (the aggregate id) is recorded on every

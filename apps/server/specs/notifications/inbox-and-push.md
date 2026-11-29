@@ -67,7 +67,7 @@ synchronous write point is `api.Broadcaster` for the admin module.
 
 ## Cross-module dependencies
 
-Only through `tasks/api` and `media/api` (event types). Admin calls `api.Broadcaster.BroadcastTx` in its audit transaction.
+Only through `tasks/api` and `media/api` (event types). Broadcasts are the operator command `notification.broadcast` (`module/operator.go`); admin audits it and hands the command its transaction when both share a database.
 
 ## NFR
 
