@@ -50,15 +50,15 @@ tasks:
     desc: Lint the Core profile (server, web); PROFILE=full adds android, apple, desktop (only where the toolchain exists).
     cmds:
       - task: server:lint
-      - task: gateway:lint
       - task: web:lint
       - task: lint:frozen
 
   lint:frozen:
-    desc: Lint the frozen platforms (android, apple, desktop). Runs only with PROFILE=full.
+    desc: Lint the frozen and experimental platforms (android, apple, desktop, gateway). Runs only with PROFILE=full.
     status:
       - '{{if eq (.PROFILE | default "core") "full"}}false{{else}}true{{end}}'
     cmds:
+      - task: gateway:lint
       - task: android:lint
       - task: apple:lint
       - task: desktop:lint
@@ -67,15 +67,15 @@ tasks:
     desc: Unit tests of the Core profile (server, web); PROFILE=full adds android, apple, desktop.
     cmds:
       - task: server:test
-      - task: gateway:test
       - task: web:test
       - task: test:frozen
 
   test:frozen:
-    desc: Unit tests of the frozen platforms (android, apple, desktop). Runs only with PROFILE=full.
+    desc: Unit tests of the frozen and experimental platforms (android, apple, desktop, gateway). Runs only with PROFILE=full.
     status:
       - '{{if eq (.PROFILE | default "core") "full"}}false{{else}}true{{end}}'
     cmds:
+      - task: gateway:test
       - task: android:test
       - task: apple:test
       - task: desktop:test
@@ -84,15 +84,15 @@ tasks:
     desc: Build the Core profile (server, web); PROFILE=full adds android, apple, desktop (only where the toolchain exists).
     cmds:
       - task: server:build
-      - task: gateway:build
       - task: web:build
       - task: build:frozen
 
   build:frozen:
-    desc: Build the frozen platforms (android, apple, desktop). Runs only with PROFILE=full.
+    desc: Build the frozen and experimental platforms (android, apple, desktop, gateway). Runs only with PROFILE=full.
     status:
       - '{{if eq (.PROFILE | default "core") "full"}}false{{else}}true{{end}}'
     cmds:
+      - task: gateway:build
       - task: android:build
       - task: apple:build
       - task: desktop:build
@@ -128,6 +128,11 @@ tasks:
       - task: tokens:check
       - task: infra:fmt
 
+  check:changed:
+    desc: "The fast inner-loop gate: only the checks whose area the changed files touch (vs the merge base with main, plus uncommitted and untracked files), scoped to those files. `task check:changed -- --files a b` for an exact list, `-- --dry-run` for the plan. `task check` stays the whole-tree CI gate."
+    cmds:
+      - node scripts/check-changed.mjs {{.CLI_ARGS}}
+
   check:gates:
     desc: Library-First gates for the Core profile (web forms/selftest, server lint selftest), each with its negative self-test.
     cmds:
@@ -159,9 +164,9 @@ tasks:
       - bash scripts/check-file-size.sh {{.CLI_ARGS}}
 
   check:status:
-    desc: Measured numbers in docs/content/status.md match the tree (regenerate with `node scripts/status-metrics.mjs`).
+    desc: The verification status copies in CLAUDE.md, AGENTS.md and docs/agent/rules.md match docs/agent/status.json, the one source (render with `node scripts/status-sync.mjs`).
     cmds:
-      - node scripts/status-metrics.mjs --check
+      - node scripts/status-sync.mjs --check
 
   check:template-profiles:
     desc: Generate the core and mobile profiles with template-new and run the repo-wide checks inside them (proves that removing a platform works).
@@ -185,9 +190,9 @@ tasks:
       - node packages/i18n/build.mjs --check
 
   check:boundaries:
-    desc: Feature module boundary checks for all platforms (web, android, apple, desktop scripts + server architecturetest).
+    desc: Feature module boundary checks (Core profile - web scripts + server architecturetest; PROFILE=full adds android, apple, desktop). Name platforms to pick them, e.g. `task check:boundaries -- apple`.
     cmds:
-      - bash scripts/check-boundaries.sh {{.CLI_ARGS}}
+      - bash scripts/check-boundaries.sh {{if .CLI_ARGS}}{{.CLI_ARGS}}{{else if eq (.PROFILE | default "core") "full"}}{{else}}web server{{end}}
 
   check:agpl:
     desc: ZITADEL (AGPL-3.0) stays unmodified and separate - official pinned images only, no FROM/COPY/clone/patch/Go-module link; includes a negative self-test (docs/content/server/licensing-agpl.md).
@@ -361,7 +366,8 @@ tasks:
     status:
       - test ! -d packages/design-tokens
     cmds:
-      - pnpm --dir packages/design-tokens install --frozen-lockfile
+      # Install only on a fresh clone: an install on every `task check` cost seconds and the network.
+      - test -d packages/design-tokens/node_modules || pnpm --dir packages/design-tokens install --frozen-lockfile
       - pnpm --dir packages/design-tokens check
 
   # --- docs site (docs/, Fumadocs) ---------------------------------------------

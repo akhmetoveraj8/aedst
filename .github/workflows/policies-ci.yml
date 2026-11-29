@@ -36,7 +36,7 @@ jobs:
       # Fails on any hand-written file over 500 lines; prints yellow/orange offenders (CONVENTIONS.md, "File size").
       - run: bash scripts/check-file-size.sh
 
-  status-metrics:
+  status-sync:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -44,8 +44,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      # The measured numbers in docs/content/status.md are generated; a stale block fails here.
-      - run: node scripts/status-metrics.mjs --check
+      # The verification status is written once (docs/agent/status.json); a drifted copy fails here.
+      - run: node scripts/status-sync.mjs --check
 
   template-profiles:
     runs-on: ubuntu-latest

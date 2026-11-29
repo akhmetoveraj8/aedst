@@ -1,11 +1,14 @@
 name: android-ci (experimental, non-blocking until first green run)
 
+# Frozen platform (docs/content/status.md): this workflow runs on changes to its own app only, never
+# on a Core change (proto edits included), and pr-gate reports but does not enforce it until the
+# platform's first green run is recorded. Run it on demand with workflow_dispatch.
 on:
   push:
     branches: [main]
-    paths: ["apps/android/**", "apps/server/api/proto/**", ".github/workflows/android-ci.yml"]
+    paths: ["apps/android/**", ".github/workflows/android-ci.yml"]
   pull_request:
-    paths: ["apps/android/**", "apps/server/api/proto/**", ".github/workflows/android-ci.yml"]
+    paths: ["apps/android/**", ".github/workflows/android-ci.yml"]
   workflow_dispatch:
 
 permissions:

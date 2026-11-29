@@ -19,7 +19,7 @@ sqlc = "1.31.1"       # latest stable, verified 2026-10-28 (GitHub releases)
 "go:github.com/pressly/goose/v3/cmd/goose" = "3.30.1"   # task migrate; v3.30.1 = latest, verified 2026-11-18 (git ls-remote)
 "go:github.com/go-gremlins/gremlins/cmd/gremlins" = "0.6.0"   # task mutation; v0.6.0 = latest, verified 2026-11-18 (go list -m -versions)
 golangci-lint = "2.15.0"  # latest stable v2.15.0 verified via GitHub releases 2026-10-28
-lefthook = "2.2.2"        # latest stable verified via GitHub releases 2026-10-28
+lefthook = "2.2.4"        # latest stable, verified 2026-11-29 (winget evilmartians.lefthook downloads the v2.2.4 GitHub release)
 gitleaks = "8.30.1"       # secret scanning (.gitleaks.toml); latest v8.30.1 re-verified via GitHub releases 2026-10-28
 opentofu = "1.13.9"      # IaC (decisions.md); latest stable verified 2026-11-18 (git ls-remote)
 # squawk has no mise registry entry; scripts/lint-migrations.sh uses the npm package.

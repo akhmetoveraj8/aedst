@@ -7,7 +7,8 @@ name: pr-gate
 # touch them. This job runs on every PR, waits for every other workflow run GitHub started for
 # the same head commit, and fails when any of them failed, was cancelled or timed out. No path
 # list is repeated here: whatever the filters started must pass, whatever they skipped is not
-# waited for.
+# waited for. Workflows of frozen platforms (FROZEN below) are reported but not enforced until the
+# platform's first green run is recorded in docs/content/status.md; remove a name to enforce it.
 
 on:
   pull_request:
@@ -31,21 +32,26 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha }}
           SELF: ${{ github.workflow }}
+          FROZEN: android-ci,apple-ci,desktop-ci,gateway-ci
         run: |
           set -euo pipefail
           # Workflows started by the same event are created within seconds; give them time to appear.
           sleep 45
+          frozen=$(jq -Rc 'split(",")' <<<"$FROZEN")
           while :; do
             runs=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" \
               --jq "[.workflow_runs[] | select(.name != \"$SELF\" and (.name | startswith(\"ai-review\") | not))]
                     | group_by(.name) | map(max_by(.run_attempt)) | map({name, status, conclusion})")
-            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
-            if [ "$pending" -eq 0 ]; then break; fi
-            echo "waiting for $pending run(s): $(jq -r '[.[] | select(.status != "completed") | .name] | join(", ")' <<<"$runs")"
+            # Frozen workflows are not waited for: they are advisory and may queue on macOS for long.
+            waiting=$(jq -r --argjson frozen "$frozen" '[.[] | select(.status != "completed") | select(.name as $n | $frozen | index($n) | not) | .name] | join(", ")' <<<"$runs")
+            if [ -z "$waiting" ]; then break; fi
+            echo "waiting for: $waiting"
             sleep 30
           done
-          jq -r '.[] | "\(.conclusion)\t\(.name)"' <<<"$runs"
-          failed=$(jq -r '[.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name] | join(", ")' <<<"$runs")
+          jq -r '.[] | "\(.conclusion // .status)\t\(.name)"' <<<"$runs"
+          failed=$(jq -r --argjson frozen "$frozen" '[.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | select(.name as $n | $frozen | index($n) | not) | .name] | join(", ")' <<<"$runs")
+          advisory=$(jq -r --argjson frozen "$frozen" '[.[] | select(.conclusion != "success" and .conclusion != "skipped") | select(.name as $n | $frozen | index($n)) | .name] | join(", ")' <<<"$runs")
+          if [ -n "$advisory" ]; then echo "::warning::frozen platform workflows not green (not enforced): $advisory"; fi
           if [ -n "$failed" ]; then
             echo "::error::failed workflows: $failed"
             exit 1

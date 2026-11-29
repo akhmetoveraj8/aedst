@@ -6,9 +6,9 @@ name: android-nightly
 # unpinned range, or drift between what's cached and what a clean
 # checkout actually resolves. Not a substitute for android-ci.yml; a
 # safety net alongside it.
+# Frozen platform: scheduled runs are off until Android has a first green CI run
+# (docs/content/status.md); re-add the schedule when it is unfrozen.
 on:
-  schedule:
-    - cron: "0 3 * * *"
   workflow_dispatch:
 
 permissions:

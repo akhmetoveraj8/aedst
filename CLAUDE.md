@@ -30,7 +30,9 @@ Agent map: `docs/agent/INDEX.md` (read only the rows for your platform and task)
 
 ## Verification status (be honest)
 
-Server and Web (profile Core) build and test and are the default working mode; `task` aggregates run Core only (`PROFILE=full` adds the rest). Android, Apple and Desktop are frozen: Android compiles (2026-11-25) but `assembleDebug`, part of the tests and device runs are UNVERIFIED, Apple was never compiled, Desktop is verified on Windows only. Gateway is EXPERIMENTAL (off by default; compiled and tested on Windows only, 2026-11-28; CI never green). Do not claim they build. Details and exit criteria: `docs/content/status.md`.
+<!-- status:start (generated from docs/agent/status.json by scripts/status-sync.mjs; do not edit) -->
+Server and Web (profile Core) build and test locally and are the default working mode; `task` aggregates run Core only (`PROFILE=full` adds the rest). GitHub CI has never run green, and the server's integration tests (Postgres, River) have not run. Android, Apple and Desktop are frozen: Android compiles (2026-11-25) but `assembleDebug`, part of the tests and device runs are UNVERIFIED, Apple was never compiled, Desktop passes its gates on Windows only. Gateway is EXPERIMENTAL (off by default; compiled and tested on Windows only, 2026-11-28). Do not claim the frozen platforms build. Details and exit criteria: `docs/content/status.md`.
+<!-- status:end -->
 
 ## Working rules
 

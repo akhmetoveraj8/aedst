@@ -10,10 +10,10 @@ name: android-baseline-profile
 # The PR is created with GITHUB_TOKEN, which does not start other workflows on it: close and reopen the PR (or push an
 # empty commit) to run android-ci.yml on it. Needs "Allow GitHub Actions to create and approve pull requests" in the
 # repository settings (Settings, Actions, General).
+# Frozen platform: scheduled runs are off until Android has a first green CI run
+# (docs/content/status.md); re-add the schedule when it is unfrozen.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 4 * * 1"
 
 permissions:
   contents: write

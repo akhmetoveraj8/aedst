@@ -1,12 +1,15 @@
 name: gateway-ci (experimental, non-blocking until first green run)
 
 # Rust realtime gateway (ADR-0021, apps/server/docs/adr). Nothing here has run on GitHub yet.
+# Frozen platform (docs/content/status.md): this workflow runs on changes to its own app only, never
+# on a Core change (proto edits included), and pr-gate reports but does not enforce it until the
+# platform's first green run is recorded. Run it on demand with workflow_dispatch.
 on:
   push:
     branches: [main]
-    paths: ["apps/gateway/**", "apps/*/Cargo.toml", "scripts/rust/**", "docs/content/library-first/gateway.md", "apps/server/internal/platform/natsbridge/**", "apps/server/internal/platform/realtime/**", "apps/server/api/proto/aedst/events/**", "apps/server/api/proto/aedst/realtime/**", ".github/workflows/gateway-ci.yml"]
+    paths: ["apps/gateway/**", "apps/*/Cargo.toml", "scripts/rust/**", "docs/content/library-first/gateway.md", ".github/workflows/gateway-ci.yml"]
   pull_request:
-    paths: ["apps/gateway/**", "apps/*/Cargo.toml", "scripts/rust/**", "docs/content/library-first/gateway.md", "apps/server/internal/platform/natsbridge/**", "apps/server/internal/platform/realtime/**", "apps/server/api/proto/aedst/events/**", "apps/server/api/proto/aedst/realtime/**", ".github/workflows/gateway-ci.yml"]
+    paths: ["apps/gateway/**", "apps/*/Cargo.toml", "scripts/rust/**", "docs/content/library-first/gateway.md", ".github/workflows/gateway-ci.yml"]
   workflow_dispatch:
 
 permissions:

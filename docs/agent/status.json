@@ -1,0 +1,15 @@
+{
+  "$comment": "The one source of the verification status. scripts/status-sync.mjs renders `summary` into CLAUDE.md, AGENTS.md and docs/agent/rules.md between the status markers, and the SessionStart hook prints `session_start`. Edit this file, then run `node scripts/status-sync.mjs`; `task check:status` fails when a copy drifts. Evidence and exit criteria stay in docs/content/status.md.",
+  "updated": "2026-11-29",
+  "ci_green_on_github": false,
+  "platforms": {
+    "server": { "state": "verified-locally", "note": "build, vet, unit and architecture tests, golangci-lint on Windows; integration tests (Postgres, River) not run: no Docker on the authoring machine" },
+    "web": { "state": "verified-locally", "note": "typecheck, Biome, knip, unit and browser tests, builds; real IdP, Storybook and visual baselines not run" },
+    "android": { "state": "frozen", "note": "compiles (2026-11-25); assembleDebug, part of the tests and device runs UNVERIFIED" },
+    "apple": { "state": "frozen", "note": "never compiled" },
+    "desktop": { "state": "frozen", "note": "fmt, clippy, tests and cargo-deny pass on Windows only" },
+    "gateway": { "state": "experimental", "note": "off by default; compiled and tested on Windows only (2026-11-28)" }
+  },
+  "summary": "Server and Web (profile Core) build and test locally and are the default working mode; `task` aggregates run Core only (`PROFILE=full` adds the rest). GitHub CI has never run green, and the server's integration tests (Postgres, River) have not run. Android, Apple and Desktop are frozen: Android compiles (2026-11-25) but `assembleDebug`, part of the tests and device runs are UNVERIFIED, Apple was never compiled, Desktop passes its gates on Windows only. Gateway is EXPERIMENTAL (off by default; compiled and tested on Windows only, 2026-11-28). Do not claim the frozen platforms build. Details and exit criteria: `docs/content/status.md`.",
+  "session_start": "Verification status (docs/agent/status.json): Server and Web build and test locally; GitHub CI has never run green and the server integration tests have not run. Android compiles but assembleDebug and device runs are UNVERIFIED; Apple was never compiled; Desktop passes its gates on Windows only; Gateway is EXPERIMENTAL. Android, Apple, Desktop and Gateway are frozen: do not claim they build."
+}

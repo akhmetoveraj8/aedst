@@ -27,7 +27,7 @@ snake='^[a-z0-9]+(_[a-z0-9]+)*$'
 while IFS= read -r f; do
   [[ -z "$f" ]] && continue
   [[ -f "$f" ]] || continue  # skip files deleted-but-not-yet-committed
-  base=$(basename -- "$f")
+  base="${f##*/}" # parameter expansion: a $(basename) subshell per file costs ~15 ms on Windows
   name="${base%.*}"
   name="${name%.d}" # `foo.d.ts` declaration files: the stem is `foo`
   case "$f" in apps/web/*) name="${name%.test}"; name="${name%.spec}"; name="${name%.contract}" ;; esac # `foo.contract.test.ts`: the stem is `foo`

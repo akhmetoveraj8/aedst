@@ -38,6 +38,29 @@
       "commitMessagePrefix": "chore(ci):"
     },
     {
+      "description": "Fallback group for Go minor/patch updates outside apps/server. Listed BEFORE the per-app rules: in Renovate a later matching rule wins, so the per-app groupName must come after it.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "groupName": "Go modules (minor/patch)"
+    },
+    {
+      "description": "Fallback group for npm minor/patch updates outside apps/web, docs and packages. Listed BEFORE the per-app rules (a later matching rule wins).",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "npm (minor/patch)"
+    },
+    {
       "matchFileNames": [
         "apps/server/**"
       ],
@@ -56,18 +79,6 @@
         "pinDigest"
       ],
       "groupName": "server (Go)"
-    },
-    {
-      "description": "Group Go minor/patch updates; majors stay separate PRs.",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "groupName": "Go modules (minor/patch)"
     },
     {
       "description": "Web workspace (shared, app, admin, marketing): versions live in apps/web/pnpm-workspace.yaml catalog (Renovate's pnpm manager reads catalogs), so one PR bumps all three projects.",
@@ -93,17 +104,6 @@
         "pinDigest"
       ],
       "groupName": "web (Next.js)"
-    },
-    {
-      "description": "Group npm minor/patch updates; majors stay separate PRs.",
-      "matchManagers": [
-        "npm"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "npm (minor/patch)"
     },
     {
       "matchFileNames": [
@@ -330,6 +330,16 @@
       ],
       "automerge": false,
       "commitMessagePrefix": "chore(pins):"
+    },
+    {
+      "description": "Frozen and experimental platforms (docs/content/status.md, Core first): no update PRs for apps/android, apps/apple, apps/desktop and apps/gateway until each has its first green CI run. Each PR would trigger CI that cannot pass and an AI review that costs money. Last rule, so it wins; delete the matching entry when a platform is unfrozen.",
+      "matchFileNames": [
+        "apps/android/**",
+        "apps/apple/**",
+        "apps/desktop/**",
+        "apps/gateway/**"
+      ],
+      "enabled": false
     }
   ],
   "gradle": {

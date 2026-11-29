@@ -9,6 +9,7 @@
 # Usage:
 #   scripts/check-file-size.sh                 # every non-ignored file in the repo
 #   scripts/check-file-size.sh --staged        # only staged files (pre-commit)
+#   scripts/check-file-size.sh --stdin         # only the paths on stdin (task check:changed)
 #   scripts/check-file-size.sh --platform web  # restrict to apps/<platform> (server|web|android|apple|desktop|root)
 #   scripts/check-file-size.sh --summary       # per-platform counts only
 #   scripts/check-file-size.sh --warn-only     # never exit 1 (reporting mode)
@@ -17,14 +18,15 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 config="scripts/file-size.config"
-staged=0 summary=0 warn_only=0 only=""
+staged=0 from_stdin=0 summary=0 warn_only=0 only=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --staged) staged=1 ;;
+    --stdin) from_stdin=1 ;;
     --summary) summary=1 ;;
     --warn-only) warn_only=1 ;;
     --platform) only="${2:?--platform needs a value}"; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -52,14 +54,16 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   esac
 done <"$config"
 
+# Sets P instead of printing: a $(...) per file forks a subshell, which costs ~15 ms each in
+# Git Bash on Windows (about a minute for the whole tree).
 platform_of() {
   case "$1" in
-    apps/server/*) echo server ;;
-    apps/web/*) echo web ;;
-    apps/android/*) echo android ;;
-    apps/apple/*) echo apple ;;
-    apps/desktop/*) echo desktop ;;
-    *) echo root ;;
+    apps/server/*) P=server ;;
+    apps/web/*) P=web ;;
+    apps/android/*) P=android ;;
+    apps/apple/*) P=apple ;;
+    apps/desktop/*) P=desktop ;;
+    *) P=root ;;
   esac
 }
 
@@ -75,7 +79,9 @@ is_measured() {
   return 0
 }
 
-if [[ $staged -eq 1 ]]; then
+if [[ $from_stdin -eq 1 ]]; then
+  list=$(cat)
+elif [[ $staged -eq 1 ]]; then
   list=$(git diff --cached --name-only --diff-filter=ACMR)
 else
   list=$(git ls-files -co --exclude-standard)
@@ -85,8 +91,8 @@ files=()
 while IFS= read -r f; do
   [[ -z "$f" || ! -f "$f" ]] && continue
   is_measured "$f" || continue
-  p=$(platform_of "$f")
-  [[ -n "$only" && "$p" != "$only" ]] && continue
+  platform_of "$f"
+  [[ -n "$only" && "$P" != "$only" ]] && continue
   files+=("$f")
 done <<<"$list"
 
@@ -100,7 +106,8 @@ for p in server web android apple desktop root; do n_y[$p]=0 n_o[$p]=0 n_r[$p]=0
 rows=()
 while read -r count path; do
   [[ "$path" == "total" ]] && continue
-  p=$(platform_of "$path")
+  platform_of "$path"
+  p="$P"
   n_all[$p]=$((n_all[$p] + 1))
   if (( count > red )); then n_r[$p]=$((n_r[$p] + 1)); rows+=("r $count $path")
   elif (( count > orange )); then n_o[$p]=$((n_o[$p] + 1)); rows+=("o $count $path")
