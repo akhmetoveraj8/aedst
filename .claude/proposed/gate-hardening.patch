@@ -328,7 +328,7 @@ index 99584561bbd516b66d99232a710b3bb83e824e5f..da8eaf4c6531019b307854ef890facf5
    .env | .env.*)
      node "$IO" deny "Refusing to edit '$rel': real .env files hold secrets and are never written by the agent. Edit the committed .env.example template and tell the user which values to set."
 diff --git a/.claude/hooks/session-start.sh b/.claude/hooks/session-start.sh
-index 488c97f92a0fa8b4149c7167a4a80a0166d1229f..4494258dc658ec2fc10e7eb8cac149b046bcc4ce 100644
+index 488c97f92a0fa8b4149c7167a4a80a0166d1229f..be82859125b1424e2c237e621a7d52b406230588 100644
 --- a/.claude/hooks/session-start.sh
 +++ b/.claude/hooks/session-start.sh
 @@ -1,9 +1,12 @@
@@ -346,7 +346,16 @@ index 488c97f92a0fa8b4149c7167a4a80a0166d1229f..4494258dc658ec2fc10e7eb8cac149b0
  #
  # Contract (Claude Code hooks): stdout JSON {"hookSpecificOutput":{"hookEventName":"SessionStart",
  # "additionalContext":"..."}} and exit 0. This hook never fails a session: any problem prints nothing.
-@@ -25,7 +28,18 @@ if command -v git >/dev/null 2>&1; then
+@@ -20,12 +23,27 @@ ROOT="$(cd "$HOOK_DIR/../.." && pwd)"
+ command -v node >/dev/null 2>&1 || exit 0
+ cat >/dev/null # the hook input is not needed
+ 
++# The per-session marker and touched-file lists of the other hooks live in the temp directory; drop the
++# ones older than a week so they do not pile up.
++find "${TMPDIR:-/tmp}" -maxdepth 1 -type f -name 'aedst-claude-*' -mtime +7 -delete 2>/dev/null || true
++
+ dirty=0
+ if command -v git >/dev/null 2>&1; then
    dirty="$(cd "$ROOT" && git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
  fi
  
