@@ -30,6 +30,8 @@
     { "globs": ["AGENTS.md", "docs/agent/rules.md"], "op": "dropLines", "pattern": "^\\s*[-*]\\s+\\**${P}\\**:" },
     { "globs": ["docs/**/meta.json"], "op": "dropLines", "pattern": "^\\s*\"(\\d+-)?${p}(-[\\w-]*)?\",\\s*$" },
     { "globs": [".github/workflows/*.yml"], "op": "dropLines", "pattern": "^\\s*-\\s*[\"']?(\\./)?apps/${p}\\b" },
+    { "globs": [".github/workflows/*.yml"], "op": "dropLines", "pattern": "^\\s*--exclude\\s+[\"']?apps/${p}/" },
+    { "globs": [".github/workflows/*.yml"], "op": "dropLines", "pattern": "^\\s+${p}-ci\\s*$" },
     { "globs": ["@markdown"], "op": "dropLines", "pattern": "^\\|\\s*(\\*\\*)?\\[?${P}\\]?(\\*\\*)?(\\s*\\([^|]*\\))?\\s*\\|" },
     { "file": ".github/PULL_REQUEST_TEMPLATE.md", "op": "dropMarkdownSections", "heading": "\\b${P}\\b" },
     { "file": "scripts/check-docs.allowlist", "op": "appendLines", "lines": ["", "# template:new removed ${p}: scripts and docs still mention its paths in branches and comments.", "paths apps/${p}", "paths apps/${p}/**", "prompts apps/${p}/**", "links apps/${p}/**"] }

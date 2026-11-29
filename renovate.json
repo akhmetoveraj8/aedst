@@ -332,7 +332,7 @@
       "commitMessagePrefix": "chore(pins):"
     },
     {
-      "description": "Frozen and experimental platforms (docs/content/status.md, Core first): no update PRs for apps/android, apps/apple, apps/desktop and apps/gateway until each has its first green CI run. Each PR would trigger CI that cannot pass and an AI review that costs money. Last rule, so it wins; delete the matching entry when a platform is unfrozen.",
+      "description": "Frozen and experimental platforms (docs/content/status.md, Core first): no update PRs for the apps listed in matchFileNames until each has its first green CI run. Each PR would trigger CI that cannot pass and an AI review that costs money. Last rule, so it wins; delete the matching entry when a platform is unfrozen.",
       "matchFileNames": [
         "apps/android/**",
         "apps/apple/**",

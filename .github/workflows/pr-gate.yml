@@ -32,12 +32,17 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha }}
           SELF: ${{ github.workflow }}
-          FROZEN: android-ci,apple-ci,desktop-ci,gateway-ci
+          # Advisory workflows, one per line (template:new drops a removed platform's line).
+          FROZEN: >-
+            android-ci
+            apple-ci
+            desktop-ci
+            gateway-ci
         run: |
           set -euo pipefail
           # Workflows started by the same event are created within seconds; give them time to appear.
           sleep 45
-          frozen=$(jq -Rc 'split(",")' <<<"$FROZEN")
+          frozen=$(jq -Rc 'split(" ") | map(select(length > 0))' <<<"$FROZEN")
           while :; do
             runs=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" \
               --jq "[.workflow_runs[] | select(.name != \"$SELF\" and (.name | startswith(\"ai-review\") | not))]

@@ -212,7 +212,8 @@ jobs:
           --config p/owasp-top-ten --config p/golang --config p/typescript --config p/react --config p/secrets
           --config .semgrep
           --exclude node_modules --exclude 'apps/server/gen' --exclude 'apps/web/shared/api/*/generated'
-          --exclude 'apps/apple/Core/*/Generated' --exclude 'apps/android/core/network/src/main/kotlin-gen'
+          --exclude 'apps/apple/Core/*/Generated'
+          --exclude 'apps/android/core/network/src/main/kotlin-gen'
           --exclude '*.test.*' --exclude '*_test.go'
           apps packages scripts
 

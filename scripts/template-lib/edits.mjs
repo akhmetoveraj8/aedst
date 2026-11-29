@@ -151,6 +151,17 @@ export function renovateJson(text, spec) {
       if (!files.length && !mgrs.length && pkgs.length && pkgs.every(ownPkg)) return false;
       return true;
     });
+    // A rule shared by several platforms (the frozen-platforms rule) loses only the removed paths.
+    // Every path of it removed: drop the rule, because a rule with no matchFileNames matches every
+    // file (an `enabled: false` one would switch Renovate off for the whole repository).
+    j.packageRules = j.packageRules.filter((r) => {
+      if (!Array.isArray(r.matchFileNames)) return true;
+      const kept = r.matchFileNames.filter((f) => !underPrefix(f));
+      if (kept.length === r.matchFileNames.length) return true;
+      n++;
+      r.matchFileNames = kept;
+      return kept.length > 0;
+    });
     n += before - j.packageRules.length;
   }
   for (const k of spec.topLevelKeys) if (k in j) { delete j[k]; n++; }
