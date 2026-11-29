@@ -36,6 +36,7 @@ No canonical variant or size axis.
 import {
   DataTable,
   type DataTableColumn,
+  type DataTablePager,
   type DataTableProps,
   dataTableFeatures,
 } from "@/shared/ui/data-table";
@@ -45,6 +46,17 @@ type DataTableColumn<TData extends RowData, TValue = unknown> = ColumnDef<
   TData,
   TValue
 >;
+
+interface DataTablePager {
+  /** Accessible name of the pagination landmark. */
+  label: string;
+  previousLabel: string;
+  nextLabel: string;
+  hasPrevious: boolean;
+  hasNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+}
 
 interface DataTableProps<TData extends RowData> {
   /** Accessible name of the table and of its scrollable region. */
@@ -57,6 +69,13 @@ interface DataTableProps<TData extends RowData> {
   isLoading?: boolean;
   /** Replaces `emptyText` while `isLoading` and there are no rows. */
   loadingText?: string;
+  /**
+   * `false` for server-ordered rows (a page of a keyset list): sorting one
+   * page on the client would misrepresent the order of the whole list.
+   */
+  sortable?: boolean;
+  /** Renders previous/next controls under the table (see `DataTablePager`). */
+  pager?: DataTablePager;
   className?: string;
 }
 
@@ -67,6 +86,8 @@ function DataTable<TData extends RowData>({
   emptyText,
   isLoading = false,
   loadingText,
+  sortable = true,
+  pager,
   className,
 }: DataTableProps<TData>)
 ```
@@ -77,6 +98,8 @@ function DataTable<TData extends RowData>({
 function PaymentsTable(props: {
   data: Payment[] | undefined;
   isLoading?: boolean;
+  sortable?: boolean;
+  pager?: DataTablePager;
 }) {
   return (
     <DataTable

@@ -6,10 +6,11 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useCursorPages } from "@/modules/admin/lib/use-cursor-pages";
-import { type AdminColumn, DataTable } from "@/modules/admin/ui/data-table";
+import { useKeysetTable } from "@/modules/admin/lib/use-keyset-table";
 import { AdminService } from "@/shared/api/connect/client";
 import type { AuditEntry } from "@/shared/api/connect/generated/aedst/admin/v1/admin_pb";
 import { formatDateTime, useDateLocale } from "@/shared/date/format-date";
+import { DataTable, type DataTableColumn } from "@/shared/ui/data-table";
 
 const PAGE_SIZE = 50;
 
@@ -25,7 +26,9 @@ export function AuditLog() {
     { placeholderData: keepPreviousData, meta: { feature: "admin" } },
   );
 
-  const columns = useMemo<AdminColumn<AuditEntry>[]>(
+  const keyset = useKeysetTable(pages, log.data?.nextPageToken);
+
+  const columns = useMemo<DataTableColumn<AuditEntry>[]>(
     () => [
       {
         id: "createdAt",
@@ -61,10 +64,7 @@ export function AuditLog() {
       data={log.data?.entries}
       isLoading={log.isFetching}
       emptyText={log.isError ? t("loadError") : t("empty")}
-      hasPrevious={pages.hasPrevious}
-      hasNext={Boolean(log.data?.nextPageToken)}
-      onPrevious={pages.previous}
-      onNext={() => pages.next(log.data?.nextPageToken ?? "")}
+      {...keyset}
     />
   );
 }

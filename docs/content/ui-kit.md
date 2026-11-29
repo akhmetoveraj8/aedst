@@ -275,7 +275,7 @@ Notes:
   an a11y gate; see [decisions](/decisions/web). `code-block` ships without a
   syntax highlighter: it has a `highlight` render prop, and the choice of a
   highlighter library is an open decision (none is approved for web yet).
-- `data-table` is built on TanStack Table, `date-picker` composes `calendar`
+- `data-table` is built on TanStack Table (web: `sortable={false}` keeps a server order, `pager` adds keyset previous/next controls; the admin lists use it), `date-picker` composes `calendar`
   and `popover`, `sonner` wraps the `sonner` package's `Toaster`.
 
 ## Full detail per platform

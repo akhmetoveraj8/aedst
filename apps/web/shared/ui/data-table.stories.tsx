@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
-import { DataTable, type DataTableColumn } from "@/shared/ui/data-table";
+import { fn } from "storybook/test";
+
+import {
+  DataTable,
+  type DataTableColumn,
+  type DataTablePager,
+} from "@/shared/ui/data-table";
 
 interface Payment {
   id: string;
@@ -24,6 +30,8 @@ const columns: DataTableColumn<Payment>[] = [
 function PaymentsTable(props: {
   data: Payment[] | undefined;
   isLoading?: boolean;
+  sortable?: boolean;
+  pager?: DataTablePager;
 }) {
   return (
     <DataTable
@@ -50,3 +58,19 @@ export const Default: Story = {};
 export const Empty: Story = { args: { data: [] } };
 
 export const Loading: Story = { args: { data: undefined, isLoading: true } };
+
+/** A server-ordered keyset page: no client sorting, previous/next controls. */
+export const KeysetPaged: Story = {
+  args: {
+    sortable: false,
+    pager: {
+      label: "Pages",
+      previousLabel: "Previous",
+      nextLabel: "Next",
+      hasPrevious: true,
+      hasNext: true,
+      onPrevious: fn(),
+      onNext: fn(),
+    },
+  },
+};

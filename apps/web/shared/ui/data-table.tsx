@@ -27,7 +27,7 @@ import {
   TableRow,
 } from "@/shared/ui/table";
 
-/** Client-side sorting only; filtering and paging stay with the caller. */
+/** Client-side sorting only; filtering and fetching pages stay with the caller. */
 const dataTableFeatures = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
@@ -52,6 +52,22 @@ const ARIA_SORT = {
   none: "none",
 } as const;
 
+/**
+ * Previous/next controls for keyset (cursor) paging, where the server returns
+ * only a "next" token. The kit never hardcodes text: every label comes from
+ * the caller's message catalogue.
+ */
+interface DataTablePager {
+  /** Accessible name of the pagination landmark. */
+  label: string;
+  previousLabel: string;
+  nextLabel: string;
+  hasPrevious: boolean;
+  hasNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+}
+
 interface DataTableProps<TData extends RowData> {
   /** Accessible name of the table and of its scrollable region. */
   label: string;
@@ -63,13 +79,21 @@ interface DataTableProps<TData extends RowData> {
   isLoading?: boolean;
   /** Replaces `emptyText` while `isLoading` and there are no rows. */
   loadingText?: string;
+  /**
+   * `false` for server-ordered rows (a page of a keyset list): sorting one
+   * page on the client would misrepresent the order of the whole list.
+   */
+  sortable?: boolean;
+  /** Renders previous/next controls under the table (see `DataTablePager`). */
+  pager?: DataTablePager;
   className?: string;
 }
 
 /**
  * shadcn/ui data table: TanStack Table (headless) rendered with the kit's
  * `Table` primitives. Sortable columns get a header button and `aria-sort`;
- * set `enableSorting: false` on a column to opt out.
+ * set `enableSorting: false` on a column, or `sortable={false}` on the
+ * table, to opt out. `pager` adds keyset previous/next controls.
  */
 function DataTable<TData extends RowData>({
   label,
@@ -78,16 +102,19 @@ function DataTable<TData extends RowData>({
   emptyText,
   isLoading = false,
   loadingText,
+  sortable = true,
+  pager,
   className,
 }: DataTableProps<TData>) {
   const table = useTable({
     features: dataTableFeatures,
     columns,
     data: data ?? (EMPTY as TData[]),
+    enableSorting: sortable,
   });
   const rows = table.getRowModel().rows;
 
-  return (
+  const region = (
     <section
       data-slot="data-table"
       aria-label={label}
@@ -159,11 +186,38 @@ function DataTable<TData extends RowData>({
       </Table>
     </section>
   );
+  if (!pager) {
+    return region;
+  }
+  return (
+    <div data-slot="data-table-with-pager" className="flex flex-col gap-3">
+      {region}
+      <nav aria-label={pager.label} className="flex justify-end gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!pager.hasPrevious}
+          onClick={pager.onPrevious}
+        >
+          {pager.previousLabel}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!pager.hasNext}
+          onClick={pager.onNext}
+        >
+          {pager.nextLabel}
+        </Button>
+      </nav>
+    </div>
+  );
 }
 
 export {
   DataTable,
   type DataTableColumn,
+  type DataTablePager,
   type DataTableProps,
   dataTableFeatures,
 };
