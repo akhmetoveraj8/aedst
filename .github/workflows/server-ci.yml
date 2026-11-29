@@ -182,9 +182,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # check-migration-order compares with the base branch
       - uses: ./.github/actions/server-setup
         with:
           tools: go task
+      - name: New migrations sort after the base branch
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-migration-order.mjs --base "origin/${{ github.base_ref }}"
       - run: task lint:migrations
 
   breaking:

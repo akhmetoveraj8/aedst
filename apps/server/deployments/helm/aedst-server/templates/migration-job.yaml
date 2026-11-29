@@ -49,11 +49,12 @@ spec:
               if [ "$#" -eq 0 ]; then
                 set -- $( [ -d /migrations/platform ] && echo platform; ls -1 /migrations | grep -vx platform | LC_ALL=C sort )
               fi
-              # -allow-missing: timestamped migrations from branches merged out of timestamp
-              # order are applied instead of failing the Job (see the migrate task in Taskfile.yml).
+              # No -allow-missing here: a migration older than one already applied fails the Job
+              # loudly instead of running out of order. scripts/check-migration-order.mjs (CI and
+              # task check:changed) refuses such a file in the pull request.
               for m in "$@"; do
                 echo "migrating module $m"
-                goose -dir "/migrations/$m" -table "goose_$m" -allow-missing up
+                goose -dir "/migrations/$m" -table "goose_$m" up
               done
               # A failed CREATE INDEX CONCURRENTLY leaves an INVALID index: fail the Job.
               check-invalid-indexes

@@ -78,6 +78,7 @@ export function plan(files) {
   if (has(files, /^(docs\/agent\/status\.json|CLAUDE\.md|AGENTS\.md|docs\/agent\/(rules|INDEX)\.md|docs\/content\/status\.md|\.claude\/hooks\/session-start\.sh)$/)) {
     add('status', 'node', ['scripts/status-sync.mjs', '--check']);
   }
+  if (has(files, /^apps\/server\/migrations\//)) add('migration-order', 'node', ['scripts/check-migration-order.mjs']);
   if (has(files, /^\.claude\/hooks\//)) add('hooks', 'bash', ['scripts/check-hooks.sh']);
 
   // Server: vet and short tests of the touched packages; the architecture tests whenever Go code,

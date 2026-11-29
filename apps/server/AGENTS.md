@@ -235,9 +235,10 @@ Run `task gen` after touching `sql/` or `api/proto/`.
 
 Create it with `goose -dir migrations/<module> create <what> sql`: a **timestamp version**
 (`20261129120000_<what>.sql`), never the next `0000N` (the 5-digit files are legacy and frozen;
-two branches picked the same number). `up` runs with `-allow-missing`, so a migration merged
-after a newer timestamp is still applied; migrations of one module that depend on each other
-land in one PR. No list of schemas exists: `task migrate`, `task lint:migrations` and the Helm
+two branches picked the same number). A new file must sort after every migration of its module
+on main (`scripts/check-migration-order.mjs`, in CI and `task check:changed`; rename it to a fresh
+timestamp when it fails): the Helm migration Job runs `goose up` without `-allow-missing`, only
+local `task migrate` allows missing versions. No list of schemas exists: `task migrate`, `task lint:migrations` and the Helm
 migration Job derive them from `migrations/` (`scripts/migration-modules.sh`: `platform` first,
 then alphabetical), which only works because a schema never references another
 (`TestUnitsOnlyTouchTheirOwnSchema`). Roll back with `task migrate:down MODULE=<module>` (that

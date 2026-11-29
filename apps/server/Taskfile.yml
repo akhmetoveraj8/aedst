@@ -348,10 +348,11 @@ tasks:
   # --- database ----------------------------------------------------------
 
   # Schemas come from scripts/migration-modules.sh (platform first, then every other
-  # migrations/<module> alphabetically). -allow-missing: new migrations carry goose timestamp
-  # versions, and two branches can merge in the opposite order of their timestamps; goose then
-  # applies the older, not yet applied file instead of refusing ("found missing migrations").
-  # Migrations of one module that depend on each other must therefore land in order (one PR).
+  # migrations/<module> alphabetically). -allow-missing is for LOCAL databases only: a developer
+  # database may hold a migration from another branch, and new migrations carry goose timestamp
+  # versions. Deployed databases (the Helm migration Job) run without it, and
+  # scripts/check-migration-order.mjs fails a pull request that adds a migration older than one
+  # already on main, so out-of-order files never reach them.
   migrate:
     desc: Apply all pending migrations for every module schema.
     vars:

@@ -42,8 +42,9 @@ Rules (see [ADR-0003](/decisions/0003-postgresql) and
   alphabetical; the Helm Job computes the same order), which is safe because no
   schema references another. New files use goose timestamp versions
   (`goose -dir migrations/<module> create <what> sql`), so two branches never
-  pick the same number; `up` runs with `-allow-missing`, so a branch merged after
-  a newer timestamp still gets applied. The 5-digit files are legacy and frozen
+  pick the same number; a new file must sort after every migration of its module on
+  main (`scripts/check-migration-order.mjs`), because the Helm Job runs `goose up`
+  without `-allow-missing` (only local `task migrate` allows missing versions). The 5-digit files are legacy and frozen
   (`architecturetest/migration_modules_test.go`). `task migrate:down MODULE=<m>`
   rolls back one schema's latest version; all schemas only with `ALL=1`.
 - `sql/<module>/*.sql` + `sqlc.yaml` generate typed query code into
