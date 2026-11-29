@@ -1,5 +1,5 @@
 name: "apps/apple: AI task"
-description: A task for the AI agent to pick up against the iOS app — triggers the write-spec -> ... -> create-pr pipeline via @claude.
+description: A task for the AI agent against apps/apple. The agent writes a spec first; a maintainer approves it with the spec-approved label. Frozen platform: needs frozen-exception.
 title: "[apple] "
 labels:
   - apps/apple
@@ -8,18 +8,18 @@ body:
   - type: markdown
     attributes:
       value: |
-        Mentioning `@claude` in a comment on this Issue starts the pipeline
-        in `apps/apple/AGENTS.md`: a spec gets posted as the first comment
-        for you to approve, then scaffold/tests/implementation/review/PR
-        follow automatically. The spec follows `.claude/skills/write-spec/SKILL.md`.
+        Opening this Issue runs `.github/workflows/ai-task.yml`: the agent posts a spec
+        (`.claude/skills/write-spec/SKILL.md`) as a comment and writes no code.
+        A maintainer approves it by adding the **spec-approved** label; only then does the
+        implementation phase run and open a pull request. Comment `@claude` to ask for a revised spec.
+
+        **apps/apple is frozen** (`docs/content/status.md`, Core first): the workflow refuses to run
+        unless a maintainer also adds the **frozen-exception** label.
   - type: textarea
     id: task
     attributes:
       label: What should exist when this is done?
-      description: A few lines is enough — the agent turns this into a full spec for you to approve before writing any code.
-      placeholder: |
-        e.g. "Readers should be able to bookmark an article while offline,
-        and see it in Bookmarks once back online."
+      description: A few lines is enough; the agent turns this into a full spec for you to approve before writing any code.
     validations:
       required: true
   - type: dropdown
@@ -29,8 +29,8 @@ body:
       options:
         - New feature / capability
         - Bug fix
-        - Screen/addition to an existing feature
-        - Build from a design/screenshot
+        - Addition to an existing feature
+        - New module
         - Dependency update
         - Other (say more below)
     validations:

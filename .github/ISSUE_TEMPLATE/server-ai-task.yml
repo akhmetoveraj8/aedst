@@ -1,0 +1,41 @@
+name: "apps/server: AI task"
+description: A task for the AI agent against apps/server. The agent writes a spec first; a maintainer approves it with the spec-approved label.
+title: "[server] "
+labels:
+  - apps/server
+  - ai-task
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Opening this Issue runs `.github/workflows/ai-task.yml`: the agent posts a spec
+        (`.claude/skills/write-spec/SKILL.md`) as a comment and writes no code.
+        A maintainer approves it by adding the **spec-approved** label; only then does the
+        implementation phase run and open a pull request. Comment `@claude` to ask for a revised spec.
+  - type: textarea
+    id: task
+    attributes:
+      label: What should exist when this is done?
+      description: A few lines is enough; the agent turns this into a full spec for you to approve before writing any code.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of task is this?
+      options:
+        - New feature / capability
+        - Bug fix
+        - Addition to an existing feature
+        - New module
+        - Dependency update
+        - Other (say more below)
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything the agent shouldn't have to guess?
+      description: Related spec/ADR, a screenshot, an existing PR/Issue, a constraint not obvious from the code.
+    validations:
+      required: false

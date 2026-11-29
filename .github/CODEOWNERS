@@ -1,33 +1,55 @@
 # GitHub CODEOWNERS matches the LAST matching pattern, so put broad rules first and specific
-# ones after. Owner handle: akhmetov-eraj (git user of the repository owner). Replace it with
-# per-area teams (e.g. @org/server-reviewers) when more people join; an unresolvable owner is
-# silently ignored, not an error.
+# ones after. Owner handle: akhmetoveraj8, the owner of the GitHub repository (origin), so it
+# always resolves. Replace it with per-area teams (e.g. @org/server-reviewers) when more people
+# join. GitHub silently IGNORES an owner who has no write access to the repository, so after
+# editing check Settings > Branches or the CODEOWNERS view of a PR for "unknown owner" warnings.
+# CODEOWNERS only gates merges when the ruleset requires code-owner review
+# (scripts/github/apply-protection.sh).
 
 # Default owner for anything not listed below.
-*                      @akhmetov-eraj
+*                      @akhmetoveraj8
 
 # Apps
-/apps/server/          @akhmetov-eraj
-/apps/web/             @akhmetov-eraj
-/apps/android/         @akhmetov-eraj
-/apps/apple/           @akhmetov-eraj
-/apps/desktop/      @akhmetov-eraj
+/apps/server/          @akhmetoveraj8
+/apps/web/             @akhmetoveraj8
+/apps/android/         @akhmetoveraj8
+/apps/apple/           @akhmetoveraj8
+/apps/desktop/          @akhmetoveraj8
+/apps/gateway/          @akhmetoveraj8
 
 # Shared packages and tooling
-/packages/             @akhmetov-eraj
-/scripts/              @akhmetov-eraj
-/docs/                 @akhmetov-eraj
+/packages/             @akhmetoveraj8
+/scripts/              @akhmetoveraj8
+/docs/                 @akhmetoveraj8
 
 # Rules and process: changes here alter how every agent and CI behaves.
-/.github/              @akhmetov-eraj
-/.claude/              @akhmetov-eraj
-/AGENTS.md             @akhmetov-eraj
-/CLAUDE.md             @akhmetov-eraj
-/CONVENTIONS.md        @akhmetov-eraj
-/docs/content/decisions/    @akhmetov-eraj
-/docs/content/library-first/ @akhmetov-eraj
-/renovate.json         @akhmetov-eraj
-/Taskfile.yml          @akhmetov-eraj
-/mise.toml             @akhmetov-eraj
-/lefthook.yml          @akhmetov-eraj
-/features.yaml         @akhmetov-eraj
+/.github/              @akhmetoveraj8
+/.claude/              @akhmetoveraj8
+/AGENTS.md             @akhmetoveraj8
+/CLAUDE.md             @akhmetoveraj8
+/CONVENTIONS.md        @akhmetoveraj8
+/docs/content/decisions/    @akhmetoveraj8
+/docs/content/library-first/ @akhmetoveraj8
+/renovate.json         @akhmetoveraj8
+/Taskfile.yml          @akhmetoveraj8
+/mise.toml             @akhmetoveraj8
+/lefthook.yml          @akhmetoveraj8
+/features.yaml         @akhmetoveraj8
+
+# Security gate: the agent hooks refuse edits to these, but only this file plus the ruleset stop
+# a pushed change. Keep this block last so nothing above can override it.
+/.claude/settings.json              @akhmetoveraj8
+/.claude/hooks/                     @akhmetoveraj8
+/apps/server/.claude/               @akhmetoveraj8
+/lefthook.yml                       @akhmetoveraj8
+/.semgrep/                          @akhmetoveraj8
+/.gitleaks.toml                     @akhmetoveraj8
+/scripts/check-dangerous-code.mjs   @akhmetoveraj8
+/scripts/dangerous-code/            @akhmetoveraj8
+/scripts/dangerous-code.allowlist   @akhmetoveraj8
+/scripts/github/                    @akhmetoveraj8
+/apps/server/architecturetest/      @akhmetoveraj8
+/apps/server/.golangci.yml          @akhmetoveraj8
+/docs/agent/review/                 @akhmetoveraj8
+/.github/workflows/                 @akhmetoveraj8
+/.github/CODEOWNERS                 @akhmetoveraj8

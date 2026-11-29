@@ -7,16 +7,17 @@ These settings live on GitHub, not in the tree, so no check can enforce them. Do
 | Default branch `main` | `git branch -m master main` before the first push | Workflows and `task breaking` (`apps/server/Taskfile.yml`) expect `main` |
 | Template repository | Settings > General > Template repository | Lets `gh repo create <name> --template <owner>/aedst` work; then run `task template:new` |
 | Dependency graph | Settings > Security > Code security | `dependency-review` job in `web-ci.yml` fails without it |
-| Environment `ai-task` | Settings > Environments, add required reviewers | `android-ai-task.yml` and `apple-ai-task.yml` run only after approval |
-| Secret `ANTHROPIC_API_KEY` | Settings > Secrets and variables > Actions | `ai-review.yml`, `*-ai-task.yml` |
+| Environment `ai-task` | Settings > Environments, add required reviewers | `ai-task.yml` runs (spec and implement phases) only after approval |
+| Secret `ANTHROPIC_API_KEY` | Settings > Secrets and variables > Actions | `ai-review.yml`, `ai-task.yml` |
 | Secret `AEDST_CERT_PINS` | Actions secrets, format `sha256/<live>,sha256/<backup>` | `android-release.yml` fails without pins on purpose |
 | Secrets `ANDROID_KEYSTORE_*` | Actions secrets | Without them the release bundle is built unsigned |
 | Secret `GITLEAKS_LICENSE` | Actions secrets | Only if the repository belongs to an organization (gitleaks-action v2) |
-| Branch protection on `main` | Settings > Branches | Require the aggregate `ci` check of each workflow and CODEOWNERS review |
+| Ruleset on `main`, labels, `ai-task` environment | `bash scripts/github/apply-protection.sh` | PRs only, CODEOWNERS review, the required `pr-gate` check (waits for every workflow its path filters started), no force-push; labels `spec-approved` / `frozen-exception` gate `ai-task.yml`. This, not the agent hooks, is what actually protects `main`, `.claude/`, `lefthook.yml` and the gate scripts |
 
 CLI equivalents (run from a clone with a remote, `gh` authenticated):
 
 ```bash
+bash scripts/github/apply-protection.sh   # ruleset, labels, ai-task environment
 gh api -X PUT repos/{owner}/{repo}/environments/ai-task
 gh secret set ANTHROPIC_API_KEY
 gh secret set AEDST_CERT_PINS

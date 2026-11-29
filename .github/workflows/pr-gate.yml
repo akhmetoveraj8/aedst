@@ -1,0 +1,52 @@
+name: pr-gate
+
+# The one required status check for main (scripts/github/apply-protection.sh).
+#
+# Workflows here are path-filtered, and a required check whose workflow did not run stays
+# "pending" forever, so requiring server-ci / web-ci directly would block every PR that does not
+# touch them. This job runs on every PR, waits for every other workflow run GitHub started for
+# the same head commit, and fails when any of them failed, was cancelled or timed out. No path
+# list is repeated here: whatever the filters started must pass, whatever they skipped is not
+# waited for.
+
+on:
+  pull_request:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: pr-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Wait for every workflow of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          SELF: ${{ github.workflow }}
+        run: |
+          set -euo pipefail
+          # Workflows started by the same event are created within seconds; give them time to appear.
+          sleep 45
+          while :; do
+            runs=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" \
+              --jq "[.workflow_runs[] | select(.name != \"$SELF\" and (.name | startswith(\"ai-review\") | not))]
+                    | group_by(.name) | map(max_by(.run_attempt)) | map({name, status, conclusion})")
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            if [ "$pending" -eq 0 ]; then break; fi
+            echo "waiting for $pending run(s): $(jq -r '[.[] | select(.status != "completed") | .name] | join(", ")' <<<"$runs")"
+            sleep 30
+          done
+          jq -r '.[] | "\(.conclusion)\t\(.name)"' <<<"$runs"
+          failed=$(jq -r '[.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name] | join(", ")' <<<"$runs")
+          if [ -n "$failed" ]; then
+            echo "::error::failed workflows: $failed"
+            exit 1
+          fi
