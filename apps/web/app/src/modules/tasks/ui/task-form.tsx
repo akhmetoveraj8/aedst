@@ -4,7 +4,12 @@ import { useTranslations } from "next-intl";
 import { useId } from "react";
 import { Controller, useForm } from "react-hook-form";
 
-import { PRIORITY_KEYS } from "@/modules/tasks/lib/labels";
+import {
+  ALL_PRIORITIES,
+  isSettablePriority,
+  PRIORITY_KEYS,
+  type SettablePriority,
+} from "@/modules/tasks/lib/labels";
 import {
   CreateTaskRequestSchema,
   TaskPriority,
@@ -27,12 +32,6 @@ import {
   SelectValue,
 } from "@/shared/ui/select";
 import { Textarea } from "@/shared/ui/textarea";
-
-export type SettablePriority =
-  | TaskPriority.LOW
-  | TaskPriority.MEDIUM
-  | TaskPriority.HIGH
-  | TaskPriority.URGENT;
 
 export type TaskFormValues = {
   title: string;
@@ -59,13 +58,6 @@ const taskFormResolver = protovalidateResolver<
 function titleErrorKey(ruleId: string) {
   return ruleId === "string.max_len" ? "titleTooLong" : "titleRequired";
 }
-
-const PRIORITY_OPTIONS: SettablePriority[] = [
-  TaskPriority.LOW,
-  TaskPriority.MEDIUM,
-  TaskPriority.HIGH,
-  TaskPriority.URGENT,
-];
 
 export function TaskForm({
   mode,
@@ -164,20 +156,23 @@ export function TaskForm({
           name="priority"
           render={({ field }) => (
             <Select
-              items={PRIORITY_OPTIONS.map((value) => ({
+              items={ALL_PRIORITIES.map((value) => ({
                 value: String(value),
                 label: priorityLabel(value),
               }))}
               value={String(field.value)}
-              onValueChange={(value) =>
-                field.onChange(Number(value) as SettablePriority)
-              }
+              onValueChange={(value) => {
+                const priority = Number(value);
+                if (isSettablePriority(priority)) {
+                  field.onChange(priority);
+                }
+              }}
             >
               <SelectTrigger id={priorityId} onBlur={field.onBlur}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {PRIORITY_OPTIONS.map((value) => (
+                {ALL_PRIORITIES.map((value) => (
                   <SelectItem key={value} value={String(value)}>
                     {priorityLabel(value)}
                   </SelectItem>

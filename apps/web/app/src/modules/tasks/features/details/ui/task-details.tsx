@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { isSettablePriority } from "@/modules/tasks/lib/labels";
 import { tasksQueryKey } from "@/modules/tasks/lib/task-query-keys";
 import {
   useQueuedTasks,
@@ -14,10 +15,7 @@ import {
 } from "@/modules/tasks/lib/use-task-writes";
 import { PriorityBadge } from "@/modules/tasks/ui/priority-badge";
 import { StatusBadge } from "@/modules/tasks/ui/status-badge";
-import type {
-  SettablePriority,
-  TaskFormValues,
-} from "@/modules/tasks/ui/task-form";
+import type { TaskFormValues } from "@/modules/tasks/ui/task-form";
 import { TasksService } from "@/shared/api/connect/client";
 import { TaskStatus } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import { mutationKeyFor } from "@/shared/api/connect/mutation-key";
@@ -159,7 +157,10 @@ export function TaskDetails({ taskId }: { taskId: string }) {
         defaultValues={{
           title: task.title,
           description: task.description,
-          priority: task.priority as SettablePriority,
+          // UNSPECIFIED (never written by the server) keeps the form default.
+          ...(isSettablePriority(task.priority)
+            ? { priority: task.priority }
+            : {}),
           dueDate: toDateInputValue(
             task.dueDate ? timestampDate(task.dueDate) : undefined,
           ),

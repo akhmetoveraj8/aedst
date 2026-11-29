@@ -1,23 +1,35 @@
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { Client } from "@connectrpc/connect";
 
+import { isSettablePriority } from "@/modules/tasks/lib/labels";
 import type { TasksService } from "@/shared/api/connect/client";
+import type {
+  CreateTaskRequest,
+  UpdateTaskRequest,
+} from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import { parseDateInputValue } from "@/shared/date/format-date";
 
 /**
  * The task writes that can be queued offline. Payloads are plain JSON of the
  * user's own form input - no tokens, no identity (they sit unencrypted in
  * IndexedDB until delivered).
+ *
+ * The fields are the generated request message's own (`CreateTaskRequest`,
+ * so `priority` is the `TaskPriority` enum and a proto change breaks this
+ * type, not a runtime call). The one exception is the due date: a protobuf
+ * `Timestamp` is not JSON, so the queue keeps the date input's value.
  */
-export type TaskCreatePayload = {
-  title: string;
-  description: string;
-  priority: number;
+export type TaskCreatePayload = Pick<
+  CreateTaskRequest,
+  "title" | "description" | "priority"
+> & {
   /** `yyyy-mm-dd` from the date input, or absent. */
   dueDate?: string | undefined;
 };
 
-export type TaskUpdatePayload = TaskCreatePayload & { taskId: string };
+export type TaskUpdatePayload = TaskCreatePayload & {
+  taskId: UpdateTaskRequest["id"];
+};
 
 type TasksClient = Client<typeof TasksService>;
 
@@ -85,7 +97,7 @@ function toCreate(
   const { title, description, priority, dueDate } = value;
   return typeof title === "string" &&
     typeof description === "string" &&
-    typeof priority === "number" &&
+    isSettablePriority(priority) &&
     (dueDate === undefined || typeof dueDate === "string")
     ? {
         title,
