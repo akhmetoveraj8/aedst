@@ -16,6 +16,8 @@ import (
 	tasksdb "github.com/aedst/server/gen/db/tasks"
 	"github.com/aedst/server/internal/modules/tasks/api"
 	"github.com/aedst/server/internal/modules/tasks/domain"
+	"github.com/aedst/server/internal/platform/database/pgids"
+	"github.com/aedst/server/internal/platform/events"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 	sharedtime "github.com/aedst/server/internal/shared/time"
@@ -41,12 +43,13 @@ func NewEvents(writer EventWriter, clock sharedtime.Clock) Events {
 }
 
 // Write records an integration event inside tx (transactional outbox via a
-// River job per consumer, inserted with the caller's transaction).
-func (e Events) Write(ctx context.Context, tx pgx.Tx, eventType string, version uint32, key ids.ID, payload any) error {
+// River job per consumer, inserted with the caller's transaction). The payload
+// type names its own event type and version (events.Payload).
+func (e Events) Write(ctx context.Context, tx pgx.Tx, key ids.ID, payload events.Payload) error {
 	if e.writer == nil {
 		return sharederrors.Wrap("tasks.writeEvent", errors.New("repository has no event publisher"))
 	}
-	if _, err := e.writer.Publish(ctx, tx, eventType, version, key, payload); err != nil {
+	if _, err := events.Publish(ctx, e.writer, tx, key, payload); err != nil {
 		return sharederrors.Wrap("tasks.writeEvent", err)
 	}
 	return nil
@@ -56,7 +59,7 @@ func (e Events) Write(ctx context.Context, tx pgx.Tx, eventType string, version 
 // deleted. The owner delete (features/core) and the operator delete
 // (features/operator) publish the same event through it.
 func (e Events) WriteDeleted(ctx context.Context, tx pgx.Tx, id, userID ids.ID, version int) error {
-	return e.Write(ctx, tx, api.TaskDeletedEventType, api.TaskDeletedEventVersion, id, api.TaskDeletedEvent{
+	return e.Write(ctx, tx, id, api.TaskDeletedEvent{
 		TaskID:    id.String(),
 		UserID:    userID.String(),
 		DeletedAt: e.clock.Now(),
@@ -67,8 +70,8 @@ func (e Events) WriteDeleted(ctx context.Context, tx pgx.Tx, id, userID ids.ID, 
 // TaskFromRow maps a tasks.tasks row to the domain entity.
 func TaskFromRow(row tasksdb.TasksTask) domain.Task {
 	return domain.Task{
-		ID:          IDFromUUID(row.ID),
-		UserID:      IDFromUUID(row.UserID),
+		ID:          pgids.ID(row.ID),
+		UserID:      pgids.ID(row.UserID),
 		Title:       row.Title,
 		Description: row.Description,
 		Status:      domain.Status(row.Status),
@@ -89,10 +92,6 @@ func TasksFromRows(rows []tasksdb.TasksTask) []domain.Task {
 	}
 	return tasks
 }
-
-func UUID(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: !id.IsNil()} }
-
-func IDFromUUID(u pgtype.UUID) ids.ID { return ids.ID(u.Bytes) }
 
 func Timestamptz(t time.Time) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: t, Valid: !t.IsZero()}
@@ -119,5 +118,5 @@ func OpenCursor(asc bool) (pgtype.Timestamptz, pgtype.UUID) {
 	if asc {
 		return pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true}, pgtype.UUID{Valid: true}
 	}
-	return pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}, pgtype.UUID{Bytes: [16]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, Valid: true}
+	return pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}, pgids.Max
 }

@@ -15,11 +15,9 @@ import (
 	tasksv1 "github.com/aedst/server/gen/go/aedst/tasks/v1"
 	tasksv1connect "github.com/aedst/server/gen/go/aedst/tasks/v1/tasksv1connect"
 	"github.com/aedst/server/internal/modules/admin/infrastructure/remote"
-	notificationsapi "github.com/aedst/server/internal/modules/notifications/api"
 	tasksapi "github.com/aedst/server/internal/modules/tasks/api"
 	platformauth "github.com/aedst/server/internal/platform/auth"
 	"github.com/aedst/server/internal/platform/modulekit"
-	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 	"github.com/aedst/server/internal/shared/pagination"
 )
@@ -27,10 +25,7 @@ import (
 // seen records what the owner received: the credential and the request.
 type seen struct {
 	authorization string
-	deleteKey     string
-	deleteTask    string
 	listToken     string
-	broadcast     *notificationsv1.OperatorBroadcastRequest
 }
 
 type tasksOwner struct {
@@ -58,13 +53,6 @@ func (o *tasksOwner) GetAllTaskStats(context.Context, *tasksv1.GetAllTaskStatsRe
 	return &tasksv1.GetAllTaskStatsResponse{Total: 10, Done: 4, Overdue: 1}, nil
 }
 
-func (o *tasksOwner) OperatorDeleteTask(ctx context.Context, req *tasksv1.OperatorDeleteTaskRequest) (*tasksv1.OperatorDeleteTaskResponse, error) {
-	o.seen.deleteKey, o.seen.deleteTask = req.GetIdempotencyKey(), req.GetTaskId()
-	info, _ := connect.CallInfoForServerContext(ctx)
-	o.seen.authorization = info.RequestHeader().Get("Authorization")
-	return &tasksv1.OperatorDeleteTaskResponse{OwnerId: o.owner.String()}, nil
-}
-
 func serve(t *testing.T, register func(*modulekit.Mounter)) modulekit.RemoteTarget {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -80,14 +68,10 @@ func serveTasks(t *testing.T, o *tasksOwner) modulekit.RemoteTarget {
 	})
 }
 
-func serviceToken(string) remote.TokenSource {
-	return func(context.Context) (string, error) { return "service-token", nil }
-}
-
 func TestTasks_ReadsForwardTheOperatorsToken(t *testing.T) {
 	s, owner := &seen{}, ids.New()
 	next := pagination.Cursor{Sort: tasksapi.AdminSortToken, Key: time.Now().UTC(), ID: ids.New()}
-	c := remote.NewTasks(serveTasks(t, &tasksOwner{seen: s, owner: owner, next: next.Encode()}), nil)
+	c := remote.NewTasks(serveTasks(t, &tasksOwner{seen: s, owner: owner, next: next.Encode()}))
 
 	ctx := platformauth.WithBearer(context.Background(), "operator-token")
 	res, err := c.ListAllTasks(ctx, nil, "", 20, &next)
@@ -113,59 +97,13 @@ func TestTasks_ReadsForwardTheOperatorsToken(t *testing.T) {
 	}
 }
 
-func TestTasks_MutationUsesTheServiceIdentityAndTheEntryKey(t *testing.T) {
-	s, owner, task := &seen{}, ids.New(), ids.New()
-	c := remote.NewTasks(serveTasks(t, &tasksOwner{seen: s, owner: owner}), serviceToken(""))
-
-	if err := c.Available(); err != nil {
-		t.Fatal(err)
-	}
-	// An operator token on the context must NOT be what the mutation presents.
-	ctx := platformauth.WithBearer(context.Background(), "operator-token")
-	got, err := c.DeleteTask(ctx, "audit-1", task)
-	if err != nil || got != owner {
-		t.Fatalf("DeleteTask = %v, %v", got, err)
-	}
-	if s.authorization != "Bearer service-token" || s.deleteKey != "audit-1" || s.deleteTask != task.String() {
-		t.Errorf("owner saw %+v", s)
-	}
-}
-
-func TestTasks_WithoutAServiceIdentityMutationsAreRefused(t *testing.T) {
-	c := remote.NewTasks(serveTasks(t, &tasksOwner{seen: &seen{}, owner: ids.New()}), nil)
-	if sharederrors.KindOf(c.Available()) != sharederrors.KindFailedPrecondition {
-		t.Errorf("Available = %v, want FailedPrecondition", c.Available())
-	}
-	if _, err := c.DeleteTask(context.Background(), "k", ids.New()); sharederrors.KindOf(err) != sharederrors.KindFailedPrecondition {
-		t.Errorf("DeleteTask = %v, want FailedPrecondition and no call", err)
-	}
-}
-
-func TestTasks_TransactionsDoNotCrossProcesses(t *testing.T) {
-	c := remote.NewTasks(serveTasks(t, &tasksOwner{seen: &seen{}, owner: ids.New()}), nil)
-	if _, err := c.DeleteTaskTx(context.Background(), nil, ids.New()); sharederrors.KindOf(err) != sharederrors.KindFailedPrecondition {
-		t.Errorf("DeleteTaskTx = %v, want FailedPrecondition", err)
-	}
-}
-
 type notificationsOwner struct {
 	notificationsv1connect.UnimplementedNotificationsOperatorServiceHandler
 	seen *seen
-	err  error
 }
 
 func (o *notificationsOwner) CountAllActiveDevices(context.Context, *notificationsv1.CountAllActiveDevicesRequest) (*notificationsv1.CountAllActiveDevicesResponse, error) {
 	return &notificationsv1.CountAllActiveDevicesResponse{Devices: 5}, nil
-}
-
-func (o *notificationsOwner) OperatorBroadcast(ctx context.Context, req *notificationsv1.OperatorBroadcastRequest) (*notificationsv1.OperatorBroadcastResponse, error) {
-	o.seen.broadcast = req
-	info, _ := connect.CallInfoForServerContext(ctx)
-	o.seen.authorization = info.RequestHeader().Get("Authorization")
-	if o.err != nil {
-		return nil, o.err
-	}
-	return &notificationsv1.OperatorBroadcastResponse{Recipients: 7}, nil
 }
 
 func serveNotifications(t *testing.T, o *notificationsOwner) modulekit.RemoteTarget {
@@ -174,35 +112,10 @@ func serveNotifications(t *testing.T, o *notificationsOwner) modulekit.RemoteTar
 	})
 }
 
-func TestNotifications_BroadcastAndCount(t *testing.T) {
-	s := &seen{}
-	c := remote.NewNotifications(serveNotifications(t, &notificationsOwner{seen: s}), serviceToken(""))
-	user := ids.New()
-
-	n, err := c.BroadcastIdempotent(context.Background(), "audit-2", &user, notificationsapi.Broadcast{Title: "T", Body: "B", Link: "/x"})
-	if err != nil || n != 7 {
-		t.Fatalf("BroadcastIdempotent = %d, %v", n, err)
-	}
-	b := s.broadcast
-	if s.authorization != "Bearer service-token" || b.GetIdempotencyKey() != "audit-2" || b.GetUserId() != user.String() || b.GetTitle() != "T" || b.GetBody() != "B" || b.GetLink() != "/x" {
-		t.Errorf("owner saw %+v with %q", b, s.authorization)
-	}
-
+func TestNotifications_CountForwardsTheOperatorsToken(t *testing.T) {
+	c := remote.NewNotifications(serveNotifications(t, &notificationsOwner{seen: &seen{}}))
 	devices, err := c.CountActiveDevices(platformauth.WithBearer(context.Background(), "operator-token"))
 	if err != nil || devices != 5 {
 		t.Errorf("CountActiveDevices = %d, %v", devices, err)
-	}
-}
-
-func TestNotifications_OwnerErrorsKeepTheirKind(t *testing.T) {
-	owner := &notificationsOwner{seen: &seen{}, err: connect.NewError(connect.CodeInvalidArgument, "title must not be empty")}
-	c := remote.NewNotifications(serveNotifications(t, owner), serviceToken(""))
-	_, err := c.BroadcastIdempotent(context.Background(), "k", nil, notificationsapi.Broadcast{})
-	if sharederrors.KindOf(err) != sharederrors.KindValidation {
-		t.Fatalf("err = %v, want Validation (so the apply job fails the entry for good)", err)
-	}
-
-	if _, err := remote.NewNotifications(serveNotifications(t, owner), nil).BroadcastIdempotent(context.Background(), "k", nil, notificationsapi.Broadcast{}); sharederrors.KindOf(err) != sharederrors.KindFailedPrecondition {
-		t.Fatalf("without a service identity: %v", err)
 	}
 }

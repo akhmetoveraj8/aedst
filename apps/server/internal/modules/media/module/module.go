@@ -34,10 +34,11 @@ func init() {
 		Files:    []protoreflect.FileDescriptor{mediav1.File_aedst_media_v1_media_proto, mediav1.File_aedst_media_v1_media_operator_proto},
 		Roles:    modulekit.Roles(modulekit.AnyUser(mediav1connect.MediaServiceName), operatorRoles()),
 		Remote:   remote,
+		Config:   &Config{},
 		Retention: func(env *modulekit.Env) []retention.Policy {
 			return []retention.Policy{{
 				Name:      "media.pending_uploads",
-				Retention: time.Duration(env.Config.Media.PendingUploadTTLHours) * time.Hour,
+				Retention: time.Duration(modulekit.ConfigOf[Config](env).PendingUploadTTLHours) * time.Hour,
 				// m.jobsRepo is bound in Setup, after the River client exists
 				// (it enqueues object cleanup); retention first runs after that.
 				Purge: func(ctx context.Context, cutoff time.Time, limit int) (int64, error) {
@@ -57,7 +58,7 @@ type mediaModule struct {
 }
 
 func (m *mediaModule) setup(ctx context.Context, env *modulekit.Env) error {
-	cfg := env.Config
+	cfg, mc, self := env.Config, modulekit.ConfigOf[Config](env), env.Self()
 	tasks, err := modulekit.Require[tasksapi.Ownership](env)
 	if err != nil {
 		return err
@@ -66,22 +67,22 @@ func (m *mediaModule) setup(ctx context.Context, env *modulekit.Env) error {
 	if err != nil {
 		return err
 	}
-	repo := postgres.NewRepository(env.PoolFor("media"), env.JobsFor("media"), env.PublisherFor("media"), env.Clock)
-	m.jobsRepo = postgres.NewRepository(env.JobsPoolFor("media"), env.JobsFor("media"), env.PublisherFor("media"), env.Clock)
+	repo := postgres.NewRepository(self.Pool(), self.Jobs(), self.Publisher(), env.Clock)
+	m.jobsRepo = postgres.NewRepository(self.JobsPool(), self.Jobs(), self.Publisher(), env.Clock)
 	river.AddWorker(env.Workers, processing.NewWorker(m.jobsRepo, d.objects, processing.Config{
-		MaxImagePixels: cfg.Media.MaxImagePixels,
-		MaxImageBytes:  cfg.Media.MaxImageBytes,
+		MaxImagePixels: mc.MaxImagePixels,
+		MaxImageBytes:  mc.MaxImageBytes,
 		FFmpeg: processing.FFmpeg{
-			FFmpegPath:  cfg.Media.FFmpegPath,
-			FFprobePath: cfg.Media.FFprobePath,
-			Timeout:     time.Duration(cfg.Media.ProcessTimeoutSeconds) * time.Second,
+			FFmpegPath:  mc.FFmpegPath,
+			FFprobePath: mc.FFprobePath,
+			Timeout:     time.Duration(mc.ProcessTimeoutSeconds) * time.Second,
 		},
 	}, env.Logger))
 	river.AddWorker(env.Workers, processing.NewDeleteWorker(d.objects))
 	svc := application.NewService(repo, d.objects, tasks, env.Clock, application.Config{
 		Limits: domain.Limits{
-			MaxImageBytes: cfg.Media.MaxImageBytes, MaxVideoBytes: cfg.Media.MaxVideoBytes,
-			MaxAudioBytes: cfg.Media.MaxAudioBytes, MaxDocumentBytes: cfg.Media.MaxDocumentBytes,
+			MaxImageBytes: mc.MaxImageBytes, MaxVideoBytes: mc.MaxVideoBytes,
+			MaxAudioBytes: mc.MaxAudioBytes, MaxDocumentBytes: mc.MaxDocumentBytes,
 		},
 		UploadURLTTL:   time.Duration(cfg.Storage.UploadURLTTLSeconds) * time.Second,
 		DownloadURLTTL: time.Duration(cfg.Storage.DownloadURLTTLSeconds) * time.Second,

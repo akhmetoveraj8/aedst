@@ -47,7 +47,7 @@ func init() {
 type capabilitiesModule struct{ svc capabilitiesapi.Service }
 
 func (m *capabilitiesModule) setup(_ context.Context, env *modulekit.Env) error {
-	policy, err := buildPolicy(env.Config, buildinfo.Get(), modulekit.Names())
+	policy, err := buildPolicy(env.Config, buildinfo.Get(), modulekit.Names(), modulekit.ModuleFeatures(env))
 	if err != nil {
 		return err
 	}

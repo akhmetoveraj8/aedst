@@ -99,7 +99,7 @@ func (a *app) buildHTTP(ctx context.Context, tel *observability.Telemetry) (*htt
 	}
 
 	checks := []httpserver.Check{
-		{Name: "database", Fn: a.env.Pool.Ping},
+		{Name: "database", Fn: a.pool.Ping},
 		// Optional: a Dragonfly outage degrades rate limiting (which fails open); it
 		// must not pull every replica out of rotation.
 		{Name: "cache", Optional: true, Fn: a.cachePing},
@@ -108,10 +108,10 @@ func (a *app) buildHTTP(ctx context.Context, tel *observability.Telemetry) (*htt
 		// Optional like the cache: search is a projection; lookups fall back to pg_trgm.
 		checks = append(checks, httpserver.Check{Name: "search", Optional: true, Fn: a.env.Search.Ping})
 	}
-	if a.env.ReadPool != a.env.Pool {
+	if a.readPool != a.pool {
 		// A lagging or dead replica degrades lag-tolerant reads only; the primary
 		// check above is what takes an instance out of rotation.
-		checks = append(checks, httpserver.Check{Name: "database_read", Optional: true, Fn: a.env.ReadPool.Ping})
+		checks = append(checks, httpserver.Check{Name: "database_read", Optional: true, Fn: a.readPool.Ping})
 	}
 	readiness := httpserver.NewReadiness(checks...)
 	if err := readiness.RegisterMetrics(); err != nil {

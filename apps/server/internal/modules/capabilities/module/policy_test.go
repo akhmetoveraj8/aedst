@@ -16,7 +16,7 @@ func TestBuildPolicy(t *testing.T) {
 		FeaturesJSON:        `{"new_search":{"enabled":true,"required_client_version":"v2.0.0","params":{"rollout_percent":"25"}},"beta_ui":{"enabled":false},"search":{"enabled":false}}`,
 	}
 
-	p, err := buildPolicy(cfg, "1.9.0", []string{"tasks", "search", "capabilities"})
+	p, err := buildPolicy(cfg, "1.9.0", []string{"tasks", "search", "capabilities"}, map[string]bool{"attest.play_integrity": false, "attest.app_attest": true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,8 @@ func TestBuildPolicy(t *testing.T) {
 		"auth.oidc":             false, // no issuer configured
 		"media.image_delivery":  false, // imgproxy off
 		"push.fcm":              false,
-		"attest.play_integrity": false,
+		"attest.play_integrity": false, // from the modules (modulekit.ModuleFeatures)
+		"attest.app_attest":     true,
 		"new_search":            true,
 		"beta_ui":               false,
 		"tasks":                 true,  // coarse id: module registered
@@ -53,7 +54,7 @@ func TestBuildPolicy(t *testing.T) {
 func TestBuildPolicy_MalformedFeatures(t *testing.T) {
 	var cfg config.Config
 	cfg.Client.FeaturesJSON = `{"x":`
-	if _, err := buildPolicy(cfg, "dev", nil); err == nil {
+	if _, err := buildPolicy(cfg, "dev", nil, nil); err == nil {
 		t.Fatal("malformed AEDST_FEATURES must fail")
 	}
 }
@@ -61,7 +62,7 @@ func TestBuildPolicy_MalformedFeatures(t *testing.T) {
 func TestBuildPolicy_CoarseIdsAndRequiredVersion(t *testing.T) {
 	var cfg config.Config
 	cfg.Client.FeaturesJSON = `{"new_search":{"enabled":true,"required_client_version":"v2.0.0"}}`
-	p, err := buildPolicy(cfg, "dev", []string{"tasks", "capabilities"})
+	p, err := buildPolicy(cfg, "dev", []string{"tasks", "capabilities"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

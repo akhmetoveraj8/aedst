@@ -10,6 +10,7 @@ import (
 	webhooksdb "github.com/aedst/server/gen/db/webhooks"
 	"github.com/aedst/server/internal/modules/webhooks/domain"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	platformwebhooks "github.com/aedst/server/internal/platform/webhooks"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
@@ -23,7 +24,7 @@ const maxFanOutEndpoints = 1000
 func (r *Repository) ListDeliveries(ctx context.Context, endpointID ids.ID, limit int, after *pagination.Cursor) (domain.DeliveryPage, error) {
 	key, id := cursor(after)
 	rows, err := webhooksdb.New(r.pool).ListDeliveries(ctx, webhooksdb.ListDeliveriesParams{
-		EndpointID: uuid(endpointID), CursorKey: key, CursorID: id, PageLimit: int32(limit) + 1,
+		EndpointID: pgids.UUID(endpointID), CursorKey: key, CursorID: id, PageLimit: int32(limit) + 1,
 	})
 	if err != nil {
 		return domain.DeliveryPage{}, sharederrors.Wrap("webhooks.ListDeliveries", err)
@@ -52,7 +53,7 @@ func (r *Repository) RequeueDelivery(ctx context.Context, id ids.ID, now time.Ti
 	)
 	err := database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
 		q := webhooksdb.New(tx)
-		row, err := q.RequeueDelivery(ctx, webhooksdb.RequeueDeliveryParams{ID: uuid(id), UpdatedAt: timestamptz(now)})
+		row, err := q.RequeueDelivery(ctx, webhooksdb.RequeueDeliveryParams{ID: pgids.UUID(id), UpdatedAt: timestamptz(now)})
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			// Missing, not redeliverable, or its endpoint is disabled: the caller decides.
@@ -68,7 +69,7 @@ func (r *Repository) RequeueDelivery(ctx context.Context, id ids.ID, now time.Ti
 				return sharederrors.Wrap(op, err)
 			}
 		}
-		current, err := q.GetDelivery(ctx, uuid(id))
+		current, err := q.GetDelivery(ctx, pgids.UUID(id))
 		if err != nil {
 			return notFoundOr(op, "delivery", err)
 		}
@@ -89,7 +90,7 @@ func (r *Repository) SubscribedEndpointIDs(ctx context.Context, tx pgx.Tx, event
 	if err != nil {
 		return nil, sharederrors.Wrap("webhooks.SubscribedEndpointIDs", err)
 	}
-	return fromUUIDs(rows), nil
+	return pgids.IDs(rows), nil
 }
 
 // InsertDeliveries writes one pending delivery per endpoint in one statement and
@@ -101,13 +102,13 @@ func (r *Repository) InsertDeliveries(ctx context.Context, tx pgx.Tx, eventID id
 		deliveryIDs[i] = ids.New()
 	}
 	rows, err := webhooksdb.New(tx).InsertDeliveries(ctx, webhooksdb.InsertDeliveriesParams{
-		EventID: uuid(eventID), EventType: eventType, Payload: payload, CreatedAt: timestamptz(now),
-		Ids: toUUIDs(deliveryIDs), EndpointIds: toUUIDs(endpointIDs),
+		EventID: pgids.UUID(eventID), EventType: eventType, Payload: payload, CreatedAt: timestamptz(now),
+		Ids: pgids.UUIDs(deliveryIDs), EndpointIds: pgids.UUIDs(endpointIDs),
 	})
 	if err != nil {
 		return nil, sharederrors.Wrap("webhooks.InsertDeliveries", err)
 	}
-	return fromUUIDs(rows), nil
+	return pgids.IDs(rows), nil
 }
 
 // RecordOutcome writes what one attempt changed, in one transaction: the
@@ -124,18 +125,18 @@ func (r *Repository) RecordOutcome(ctx context.Context, o domain.Outcome, thresh
 		}
 		if _, err := q.RecordDeliveryAttempt(ctx, webhooksdb.RecordDeliveryAttemptParams{
 			Status: string(o.Status), AttemptsDelta: delta, LastStatusCode: int32(o.StatusCode), LastError: o.Error,
-			UpdatedAt: timestamptz(now), EndpointID: uuid(o.EndpointID), EventID: uuid(o.EventID),
+			UpdatedAt: timestamptz(now), EndpointID: pgids.UUID(o.EndpointID), EventID: pgids.UUID(o.EventID),
 		}); err != nil {
 			return sharederrors.Wrap(op, err)
 		}
 		switch {
 		case o.EndpointSucceeded:
-			if err := q.ResetEndpointFailures(ctx, uuid(o.EndpointID)); err != nil {
+			if err := q.ResetEndpointFailures(ctx, pgids.UUID(o.EndpointID)); err != nil {
 				return sharederrors.Wrap(op, err)
 			}
 		case o.EndpointFailed:
 			if err := q.RecordEndpointFailure(ctx, webhooksdb.RecordEndpointFailureParams{
-				Threshold: int32(threshold), UpdatedAt: timestamptz(now), ID: uuid(o.EndpointID),
+				Threshold: int32(threshold), UpdatedAt: timestamptz(now), ID: pgids.UUID(o.EndpointID),
 			}); err != nil {
 				return sharederrors.Wrap(op, err)
 			}

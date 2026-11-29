@@ -1,7 +1,9 @@
 // Package module registers the admin module with the composition root
-// (internal/platform/modulekit). Admin composes the other modules through their
-// api/ packages, so it requires them and is set up last. Operator RPCs stay
-// closed without any configuration: the module's built-in role policy.
+// (internal/platform/modulekit). Admin reads the other modules through their
+// api/ packages (overview, task list), so it requires them and is set up last.
+// It performs no other module's mutation itself: it is the auditor of the
+// operator commands the owners offer (internal/platform/operator). Operator RPCs
+// stay closed without any configuration: the module's built-in role policy.
 package module
 
 import (
@@ -42,7 +44,7 @@ func init() {
 			return []retention.Policy{{
 				Name:      "admin.audit_log",
 				Retention: time.Duration(env.Config.Retention.AuditDays) * 24 * time.Hour,
-				Purge:     postgres.NewRepository(env.JobsPoolFor("admin"), env.JobStats, env.Clock).Purge, // background work: jobs pool
+				Purge:     postgres.NewRepository(env.Self().JobsPool(), env.JobStats, env.Clock).Purge, // background work: jobs pool
 			}}
 		},
 		Setup: m.setup,
@@ -59,80 +61,78 @@ type adminModule struct {
 // and the transaction runner. Built once; retention and Setup share it.
 func (m *adminModule) repo(env *modulekit.Env) *postgres.Repository {
 	if m.r == nil {
-		m.r = postgres.NewRepository(env.PoolFor("admin"), env.JobStats, env.Clock)
+		m.r = postgres.NewRepository(env.Self().Pool(), env.JobStats, env.Clock)
 	}
 	return m.r
 }
 
-// setup picks, per module it composes, between the two ways of reaching it:
+// setup wires the two halves of admin:
 //
-//   - hosted in this process (modulekit.Lookup finds its api): the in-process
-//     transactional path, unchanged: the module's *Tx method runs in the audit
-//     entry's own transaction;
-//   - hosted elsewhere (AEDST_MODULE_<NAME>_URL): the module's operator client, and
-//     the audit-first path (pending entry + admin.apply job) for mutations.
-//
-// Media is optional either way: without it the overview omits media.
-func (m *adminModule) setup(ctx context.Context, env *modulekit.Env) error {
+//   - reads: each composed module's read interface in process (modulekit.Lookup),
+//     or admin's network client of it (AEDST_MODULE_<NAME>_URL). Media is
+//     optional: without it the overview omits media;
+//   - mutations: admin is the auditor of every operator command the owners offered
+//     (env.OperatorCommands). Per invocation it takes the same-transaction path
+//     when the owner shares this database (Self().SharesDatabaseWith) and the
+//     audit-first path (pending entry + admin.apply job) otherwise.
+func (m *adminModule) setup(_ context.Context, env *modulekit.Env) error {
+	self := env.Self()
 	repo := m.repo(env)
-	repo.UseJobs(env.JobsFor("admin"))
-	token := serviceToken(ctx, env)
+	repo.UseJobs(self.Jobs())
 
-	var tasksOps tasksapi.OperatorService
-	tasks, ok := modulekit.Lookup[tasksapi.AdminService](env)
-	if ok && env.PoolFor("tasks") != env.PoolFor("admin") {
-		// Hosted here but on another database: no transaction can span the audit row
-		// and the task, so take the audit-first path through the in-process operator API.
-		if tasksOps, ok = modulekit.Lookup[tasksapi.OperatorService](env); !ok {
-			return errors.New("admin: tasks runs on its own database but provides no operator service")
+	var tasks application.TaskReader
+	if t, ok := modulekit.Lookup[tasksapi.AdminService](env); ok {
+		tasks = t
+	} else {
+		target, err := remoteTarget(env, "tasks")
+		if err != nil {
+			return err
 		}
-		ok = true
+		tasks = remote.NewTasks(target)
 	}
-	if !ok {
-		url := env.Config.Topology.Remote["tasks"]
-		if url == "" {
-			return errors.New("admin: tasks is neither hosted here nor reachable (set AEDST_MODULE_TASKS_URL)")
+	var devices application.DeviceCounter
+	if n, ok := modulekit.Lookup[notificationsapi.Broadcaster](env); ok {
+		devices = n
+	} else {
+		target, err := remoteTarget(env, "notifications")
+		if err != nil {
+			return err
 		}
-		rt := remote.NewTasks(modulekit.RemoteTarget{Name: "tasks", BaseURL: url}, token)
-		tasks, tasksOps = rt, rt
-	}
-	var notificationsOps notificationsapi.Operator
-	notifications, ok := modulekit.Lookup[notificationsapi.Broadcaster](env)
-	if ok && env.PoolFor("notifications") != env.PoolFor("admin") {
-		if notificationsOps, ok = modulekit.Lookup[notificationsapi.Operator](env); !ok {
-			return errors.New("admin: notifications runs on its own database but provides no operator service")
-		}
-		ok = true
-	}
-	if !ok {
-		url := env.Config.Topology.Remote["notifications"]
-		if url == "" {
-			return errors.New("admin: notifications is neither hosted here nor reachable (set AEDST_MODULE_NOTIFICATIONS_URL)")
-		}
-		rn := remote.NewNotifications(modulekit.RemoteTarget{Name: "notifications", BaseURL: url}, token)
-		notifications, notificationsOps = rn, rn
+		devices = remote.NewNotifications(target)
 	}
 	media, _ := modulekit.Lookup[mediaapi.Stats](env)
 
 	// Every process registers every worker (River validates job kinds on insert).
 	// It runs on the jobs pool, like every background worker.
-	jobsRepo := postgres.NewRepository(env.JobsPoolFor("admin"), env.JobStats, env.Clock)
-	applier := application.NewApplier(jobsRepo, tasksOps, notificationsOps, env.Clock)
-	river.AddWorker(env.Workers, adminjobs.NewApplyWorker(applier))
+	commands := env.OperatorCommands()
+	jobsRepo := postgres.NewRepository(self.JobsPool(), env.JobStats, env.Clock)
+	river.AddWorker(env.Workers, adminjobs.NewApplyWorker(application.NewApplier(jobsRepo, commands, env.Clock)))
 
-	m.svc = application.NewService(application.Deps{
-		Tasks:            tasks,
-		Notifications:    notifications,
-		TasksOps:         tasksOps,
-		NotificationsOps: notificationsOps,
-		Queue:            repo,
-		Media:            media,
-		Platform:         repo,
-		Audit:            repo,
-		Tx:               repo,
-		Clock:            env.Clock,
+	svc := application.NewService(application.Deps{
+		Tasks:        tasks,
+		Devices:      devices,
+		Media:        media,
+		Commands:     commands,
+		SameDatabase: self.SharesDatabaseWith,
+		Queue:        repo,
+		Platform:     repo,
+		Audit:        repo,
+		Tx:           repo,
+		Clock:        env.Clock,
 	})
+	// An owner's own operator RPC runs its command through admin too.
+	commands.UseAuditor(svc)
+	m.svc = svc
 	return nil
+}
+
+// remoteTarget is where a composed module that this process does not host lives.
+func remoteTarget(env *modulekit.Env, unit string) (modulekit.RemoteTarget, error) {
+	url := env.Config.Topology.Remote[unit]
+	if url == "" {
+		return modulekit.RemoteTarget{}, errors.New("admin: " + unit + " is neither hosted here nor reachable (set its AEDST_MODULE_<NAME>_URL)")
+	}
+	return modulekit.RemoteTarget{Name: unit, BaseURL: url}, nil
 }
 
 func (m *adminModule) mount(_ *modulekit.Env, mt *modulekit.Mounter) error {

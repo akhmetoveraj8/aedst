@@ -11,18 +11,9 @@ import (
 	"github.com/aedst/server/internal/shared/ids"
 )
 
-// Audited actions.
-const (
-	ActionDeleteTask            = "task.delete"
-	ActionBroadcastNotification = "notification.broadcast"
-)
-
-// Target kinds.
-const (
-	TargetTask = "task"
-	TargetUser = "user"
-	TargetAll  = "all_users"
-)
+// Audited actions and target kinds belong to the module that offers the operator
+// command (tasksapi.OperatorDeleteTask, "task"; internal/platform/operator): the
+// audit log stores them as it receives them.
 
 // Actor is the operator performing an action.
 type Actor struct {

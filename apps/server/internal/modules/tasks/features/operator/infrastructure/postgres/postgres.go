@@ -17,6 +17,7 @@ import (
 	"github.com/aedst/server/internal/modules/tasks/features/operator/application"
 	"github.com/aedst/server/internal/modules/tasks/infrastructure/store"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	"github.com/aedst/server/internal/platform/idempotency"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
@@ -42,11 +43,11 @@ func (r *Repository) AdminList(ctx context.Context, params application.AdminList
 	cursorKey, cursorID := store.OpenCursor(false)
 	if params.After != nil {
 		cursorKey = pgtype.Timestamptz{Time: params.After.Key, Valid: true}
-		cursorID = store.UUID(params.After.ID)
+		cursorID = pgids.UUID(params.After.ID)
 	}
 	var owner pgtype.UUID
 	if params.OwnerID != nil {
-		owner = store.UUID(*params.OwnerID)
+		owner = pgids.UUID(*params.OwnerID)
 	}
 	rows, err := tasksdb.New(r.pool).AdminListTasks(ctx, tasksdb.AdminListTasksParams{
 		OwnerID:   owner,
@@ -68,14 +69,14 @@ func (r *Repository) AdminList(ctx context.Context, params application.AdminList
 // module's audit transaction) and publishes TaskDeleted in it. It returns the
 // deleted task's owner.
 func (r *Repository) AdminDeleteTx(ctx context.Context, tx pgx.Tx, id ids.ID) (ids.ID, error) {
-	row, err := tasksdb.New(tx).AdminDeleteTask(ctx, store.UUID(id))
+	row, err := tasksdb.New(tx).AdminDeleteTask(ctx, pgids.UUID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ids.Nil, sharederrors.NotFound("tasks.AdminDelete", "task not found")
 	}
 	if err != nil {
 		return ids.Nil, sharederrors.Wrap("tasks.AdminDelete", err)
 	}
-	owner := store.IDFromUUID(row.UserID)
+	owner := pgids.ID(row.UserID)
 	return owner, r.events.WriteDeleted(ctx, tx, id, owner, int(row.Version))
 }
 
@@ -137,7 +138,7 @@ func (r *Repository) AdminStats(ctx context.Context) (domain.AdminStats, error) 
 func (r *Repository) CountByOwners(ctx context.Context, owners []ids.ID) (map[ids.ID]int64, error) {
 	pg := make([]pgtype.UUID, len(owners))
 	for i, o := range owners {
-		pg[i] = store.UUID(o)
+		pg[i] = pgids.UUID(o)
 	}
 	rows, err := tasksdb.New(r.pool).CountTasksByOwners(ctx, pg)
 	if err != nil {
@@ -145,7 +146,7 @@ func (r *Repository) CountByOwners(ctx context.Context, owners []ids.ID) (map[id
 	}
 	out := make(map[ids.ID]int64, len(rows))
 	for _, row := range rows {
-		out[store.IDFromUUID(row.UserID)] = row.TaskCount
+		out[pgids.ID(row.UserID)] = row.TaskCount
 	}
 	return out, nil
 }

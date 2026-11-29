@@ -129,24 +129,6 @@ func (p PushConfig) APNsEnabled() bool {
 	return p.APNsKeyID != "" && (p.APNsPrivateKey != "" || p.APNsPrivateKeyFile != "")
 }
 
-// MediaConfig bounds uploads and processing.
-type MediaConfig struct {
-	MaxImageBytes    int64 `env:"AEDST_MEDIA_MAX_IMAGE_BYTES" envDefault:"20971520"`
-	MaxVideoBytes    int64 `env:"AEDST_MEDIA_MAX_VIDEO_BYTES" envDefault:"524288000"`
-	MaxAudioBytes    int64 `env:"AEDST_MEDIA_MAX_AUDIO_BYTES" envDefault:"104857600"`
-	MaxDocumentBytes int64 `env:"AEDST_MEDIA_MAX_DOCUMENT_BYTES" envDefault:"52428800"`
-	// MaxImagePixels guards against decompression bombs.
-	MaxImagePixels int64 `env:"AEDST_MEDIA_MAX_IMAGE_PIXELS" envDefault:"50000000"`
-	// FFmpegPath / FFprobePath enable video posters and audio/video metadata.
-	FFmpegPath  string `env:"AEDST_MEDIA_FFMPEG_PATH" envDefault:""`
-	FFprobePath string `env:"AEDST_MEDIA_FFPROBE_PATH" envDefault:""`
-	// ProcessTimeoutSeconds bounds one external ffmpeg/ffprobe invocation.
-	ProcessTimeoutSeconds int `env:"AEDST_MEDIA_PROCESS_TIMEOUT_SECONDS" envDefault:"120"`
-	// PendingUploadTTLHours is how long a PENDING_UPLOAD row (and any object
-	// uploaded for it) lives before the retention job removes it.
-	PendingUploadTTLHours int `env:"AEDST_MEDIA_PENDING_UPLOAD_TTL_HOURS" envDefault:"24"`
-}
-
 // ImgproxyConfig enables signed imgproxy delivery URLs for image renditions
 // (ADR-0015). Disabled by default: clients then use the original URL. The
 // key and salt are the same hex values imgproxy runs with (IMGPROXY_KEY /
@@ -159,44 +141,6 @@ type ImgproxyConfig struct {
 	// URLTTLSeconds is how long a signed URL stays valid (rounded to a window
 	// so CDNs can cache); 0 = never expires.
 	URLTTLSeconds int `env:"AEDST_IMGPROXY_URL_TTL_SECONDS" envDefault:"3600"`
-}
-
-// IntegrityConfig configures Google Play Integrity verification (STANDARD API,
-// modules/integrity). Disabled by default: IntegrityService answers
-// FAILED_PRECONDITION and nothing is contacted.
-type IntegrityConfig struct {
-	Enabled bool `env:"AEDST_INTEGRITY_ENABLED" envDefault:"false"`
-	// AllowedPackages are the accepted applicationIds (release, debug, ...).
-	AllowedPackages []string `env:"AEDST_INTEGRITY_ALLOWED_PACKAGES" envSeparator:"," envDefault:""`
-	// CredentialsJSON / CredentialsFile: a service-account key for the Cloud
-	// project linked in Play Console. Both empty = Application Default Credentials.
-	CredentialsJSON string `env:"AEDST_INTEGRITY_CREDENTIALS_JSON" envDefault:""`
-	CredentialsFile string `env:"AEDST_INTEGRITY_CREDENTIALS_FILE" envDefault:""`
-	// MaxTokenAgeSeconds is the freshness window; MaxFutureSkewSeconds how far
-	// ahead of the server clock a token timestamp may be.
-	MaxTokenAgeSeconds   int `env:"AEDST_INTEGRITY_MAX_TOKEN_AGE_SECONDS" envDefault:"300"`
-	MaxFutureSkewSeconds int `env:"AEDST_INTEGRITY_MAX_FUTURE_SKEW_SECONDS" envDefault:"30"`
-	// MinDeviceLevel: basic | device | strong.
-	MinDeviceLevel string `env:"AEDST_INTEGRITY_MIN_DEVICE_LEVEL" envDefault:"device"`
-	// RequirePlayRecognized demands appRecognitionVerdict PLAY_RECOGNIZED
-	// (set false for sideloaded or internal builds).
-	RequirePlayRecognized bool `env:"AEDST_INTEGRITY_REQUIRE_PLAY_RECOGNIZED" envDefault:"true"`
-	// RequireLicensed demands appLicensingVerdict LICENSED (paid apps).
-	RequireLicensed bool `env:"AEDST_INTEGRITY_REQUIRE_LICENSED" envDefault:"false"`
-	// AllowTestingResponses accepts Play Console tester responses. Rejected in
-	// production and staging.
-	AllowTestingResponses bool `env:"AEDST_INTEGRITY_ALLOW_TESTING_RESPONSES" envDefault:"false"`
-	// RateLimitPerMinute is the per-user verification budget (Google's decode
-	// quota is shared by every user). 0 disables.
-	RateLimitPerMinute int `env:"AEDST_INTEGRITY_RATE_LIMIT_PER_MINUTE" envDefault:"10"`
-	// TimeoutSeconds bounds one call to Google.
-	TimeoutSeconds int `env:"AEDST_INTEGRITY_TIMEOUT_SECONDS" envDefault:"10"`
-}
-
-// TasksConfig tunes the tasks module.
-type TasksConfig struct {
-	// DueSoonLeadMinutes is how long before a task's due date TASK_DUE_SOON fires.
-	DueSoonLeadMinutes int `env:"AEDST_TASKS_DUE_SOON_LEAD_MINUTES" envDefault:"60"`
 }
 
 func (c Config) validateFeatures(bad func(string, ...any)) {
@@ -272,29 +216,6 @@ func (c Config) validateFeatures(bad func(string, ...any)) {
 		if im.URLTTLSeconds < 0 {
 			bad("AEDST_IMGPROXY_URL_TTL_SECONDS must not be negative")
 		}
-	}
-	m := c.Media
-	if m.MaxImageBytes < 0 || m.MaxVideoBytes < 0 || m.MaxAudioBytes < 0 || m.MaxDocumentBytes < 0 || m.MaxImagePixels < 0 || m.ProcessTimeoutSeconds < 0 || m.PendingUploadTTLHours < 0 {
-		bad("AEDST_MEDIA_* limits must not be negative")
-	}
-	if in := c.Integrity; in.Enabled {
-		if len(in.AllowedPackages) == 0 {
-			bad("AEDST_INTEGRITY_ENABLED requires AEDST_INTEGRITY_ALLOWED_PACKAGES")
-		}
-		if in.MaxTokenAgeSeconds <= 0 || in.MaxFutureSkewSeconds < 0 || in.RateLimitPerMinute < 0 || in.TimeoutSeconds <= 0 {
-			bad("AEDST_INTEGRITY_*_SECONDS must be positive (skew and rate limit may be 0) and the rate limit must not be negative")
-		}
-		switch strings.ToLower(in.MinDeviceLevel) {
-		case "basic", "device", "strong":
-		default:
-			bad("AEDST_INTEGRITY_MIN_DEVICE_LEVEL %q must be basic, device or strong", in.MinDeviceLevel)
-		}
-		if c.Env.IsDeployed() && in.AllowTestingResponses {
-			bad("AEDST_INTEGRITY_ALLOW_TESTING_RESPONSES must be false in %s", c.Env)
-		}
-	}
-	if c.Tasks.DueSoonLeadMinutes < 0 {
-		bad("AEDST_TASKS_DUE_SOON_LEAD_MINUTES must not be negative")
 	}
 	if c.Retention.AuditDays < 0 {
 		bad("AEDST_RETENTION_AUDIT_DAYS must not be negative")

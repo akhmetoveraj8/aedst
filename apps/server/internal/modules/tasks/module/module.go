@@ -34,6 +34,7 @@ func init() {
 		Name:   "tasks",
 		Files:  []protoreflect.FileDescriptor{tasksv1.File_aedst_tasks_v1_tasks_proto, tasksv1.File_aedst_tasks_v1_tasks_operator_proto},
 		Roles:  modulekit.Roles(modulekit.AnyUser(tasksv1connect.TasksServiceName), operatorRoles()),
+		Config: &Config{},
 		Setup:  m.setup,
 		Mount:  m.mount,
 		Remote: remote,
@@ -47,11 +48,12 @@ type tasksModule struct {
 }
 
 func (m *tasksModule) setup(_ context.Context, env *modulekit.Env) error {
-	// A unit asks for its pools, River client and publisher by name, never Env.Pool /
-	// Env.Jobs: with AEDST_DATABASE_URL_TASKS they are its own database's, and the
-	// transaction a reminder or an event is inserted in is the one that holds its row.
-	scheduler := remindersjobs.NewScheduler(env.JobsFor("tasks"), time.Duration(env.Config.Tasks.DueSoonLeadMinutes)*time.Minute)
-	repos := newRepositories(env.PoolFor("tasks"), env.JobsPoolFor("tasks"), env.PublisherFor("tasks"), env.Clock, corepg.WithReminders(scheduler))
+	// A unit reaches its pools, River client and publisher only through env.Self():
+	// with AEDST_DATABASE_URL_TASKS they are its own database's, and the transaction
+	// a reminder or an event is inserted in is the one that holds its row.
+	self := env.Self()
+	scheduler := remindersjobs.NewScheduler(self.Jobs(), time.Duration(modulekit.ConfigOf[Config](env).DueSoonLeadMinutes)*time.Minute)
+	repos := newRepositories(self.Pool(), self.JobsPool(), self.Publisher(), env.Clock, corepg.WithReminders(scheduler))
 	stats := newStatsCache(env.Cache, env.Logger)
 	m.svc = cachedService{Service: newService(repos, env.Clock), stats: stats}
 	modulekit.Provide[tasksapi.Service](env, m.svc)
@@ -60,6 +62,9 @@ func (m *tasksModule) setup(_ context.Context, env *modulekit.Env) error {
 	m.admin, m.ops = adminSvc, adminSvc
 	modulekit.Provide[tasksapi.AdminService](env, adminSvc)
 	modulekit.Provide[tasksapi.OperatorService](env, adminSvc)
+	// The operator mutations admin audits: the in-transaction path when admin shares
+	// this database, the idempotent one otherwise (internal/platform/operator).
+	env.OfferOperatorCommand(deleteTaskCommand(adminSvc.DeleteTaskTx, adminSvc.DeleteTask, nil))
 	// The reminder worker runs on the jobs pool and publishes TaskDueSoon
 	// through the same publisher.
 	river.AddWorker(env.Workers, remindersjobs.NewDueReminderWorker(repos.remindersRepo, env.Logger))

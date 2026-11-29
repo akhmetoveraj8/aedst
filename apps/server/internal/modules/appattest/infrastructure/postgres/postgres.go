@@ -17,6 +17,7 @@ import (
 	appattestdb "github.com/aedst/server/gen/db/appattest"
 	"github.com/aedst/server/internal/modules/appattest/application"
 	"github.com/aedst/server/internal/modules/appattest/domain"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 )
@@ -42,14 +43,12 @@ var (
 	_ application.KeyStore       = (*KeyRepository)(nil)
 )
 
-func uuidOf(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: !id.IsNil()} }
-
 func ts(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
 
 // Create stores a new challenge.
 func (r *ChallengeRepository) Create(ctx context.Context, userID ids.ID, challenge []byte, expiresAt time.Time) error {
 	err := appattestdb.New(r.pool).CreateChallenge(ctx, appattestdb.CreateChallengeParams{
-		ID: uuidOf(ids.New()), UserID: uuidOf(userID), Challenge: challenge, ExpiresAt: ts(expiresAt),
+		ID: pgids.UUID(ids.New()), UserID: pgids.UUID(userID), Challenge: challenge, ExpiresAt: ts(expiresAt),
 	})
 	if err != nil {
 		return sharederrors.Wrap("appattest.CreateChallenge", err)
@@ -60,7 +59,7 @@ func (r *ChallengeRepository) Create(ctx context.Context, userID ids.ID, challen
 // Consume spends a challenge: true only for the first call, by the user it was issued to, before expiry.
 func (r *ChallengeRepository) Consume(ctx context.Context, userID ids.ID, challenge []byte, now time.Time) (bool, error) {
 	n, err := appattestdb.New(r.pool).ConsumeChallenge(ctx, appattestdb.ConsumeChallengeParams{
-		Now: ts(now), UserID: uuidOf(userID), Challenge: challenge,
+		Now: ts(now), UserID: pgids.UUID(userID), Challenge: challenge,
 	})
 	if err != nil {
 		return false, sharederrors.Wrap("appattest.ConsumeChallenge", err)
@@ -84,7 +83,7 @@ func (k *KeyRepository) Create(ctx context.Context, key domain.Key) (bool, error
 		return false, sharederrors.Wrap("appattest.CreateKey", err)
 	}
 	n, err := appattestdb.New(k.pool).InsertKey(ctx, appattestdb.InsertKeyParams{
-		KeyID: key.ID, UserID: uuidOf(key.UserID), BundleID: key.BundleID, PublicKey: der,
+		KeyID: key.ID, UserID: pgids.UUID(key.UserID), BundleID: key.BundleID, PublicKey: der,
 		Environment: string(key.Environment), CreatedAt: ts(key.CreatedAt),
 	})
 	if err != nil {
@@ -95,7 +94,7 @@ func (k *KeyRepository) Create(ctx context.Context, key domain.Key) (bool, error
 
 // Get returns the key when it is enrolled for userID and not revoked.
 func (k *KeyRepository) Get(ctx context.Context, keyID []byte, userID ids.ID) (domain.Key, bool, error) {
-	row, err := appattestdb.New(k.pool).GetKey(ctx, appattestdb.GetKeyParams{KeyID: keyID, UserID: uuidOf(userID)})
+	row, err := appattestdb.New(k.pool).GetKey(ctx, appattestdb.GetKeyParams{KeyID: keyID, UserID: pgids.UUID(userID)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Key{}, false, nil
 	}
@@ -122,7 +121,7 @@ func (k *KeyRepository) Get(ctx context.Context, keyID []byte, userID ids.ID) (d
 // AdvanceCounter moves the counter forward in one compare-and-set statement.
 func (k *KeyRepository) AdvanceCounter(ctx context.Context, keyID []byte, userID ids.ID, newCounter uint32, now time.Time) (bool, error) {
 	n, err := appattestdb.New(k.pool).AdvanceCounter(ctx, appattestdb.AdvanceCounterParams{
-		NewCounter: int64(newCounter), Now: ts(now), KeyID: keyID, UserID: uuidOf(userID),
+		NewCounter: int64(newCounter), Now: ts(now), KeyID: keyID, UserID: pgids.UUID(userID),
 	})
 	if err != nil {
 		return false, sharederrors.Wrap("appattest.AdvanceCounter", err)

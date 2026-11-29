@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aedst/server/internal/platform/config"
+	"github.com/aedst/server/internal/platform/config/envdoc"
 )
 
 // envNames returns every environment variable Config reads (its `env:` tags).
@@ -25,12 +26,28 @@ func envNames(t reflect.Type, out map[string]struct{}) {
 	}
 }
 
+// configEnvNames is every variable the server reads: the platform's (config.Config)
+// and the modules' own (the Config struct of each internal/modules/<name>/module).
 func configEnvNames(t *testing.T) []string {
 	t.Helper()
 	set := map[string]struct{}{}
 	envNames(reflect.TypeFor[config.Config](), set)
 	if len(set) < 50 {
 		t.Fatalf("found only %d env tags; the reflection walk is broken", len(set))
+	}
+	mods, err := envdoc.Modules(filepath.Join("..", "..", "modules"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	moduleVars := envdoc.Names(mods)
+	if len(mods) < 5 || len(moduleVars) < 30 {
+		t.Fatalf("found %d module configs with %d variables; want at least media, tasks, integrity, appattest and webhooks", len(mods), len(moduleVars))
+	}
+	for _, n := range moduleVars {
+		if _, dup := set[n]; dup {
+			t.Errorf("%s is declared by the platform config and by a module: one owner only", n)
+		}
+		set[n] = struct{}{}
 	}
 	names := make([]string, 0, len(set))
 	for n := range set {

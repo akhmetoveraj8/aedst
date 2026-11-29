@@ -32,10 +32,14 @@ type app struct {
 	clock   sharedtime.Real
 	closers []func()
 
-	env    *modulekit.Env
-	mods   []modulekit.Module // units hosted by this process, dependencies first
-	remote []modulekit.Module // units this process reaches over the network (AEDST_MODULE_<NAME>_URL)
-	plan   modulekit.Plan     // the whole topology: its Others feed the event catalog
+	env *modulekit.Env
+	// The shared database handles. Units never see them: they reach their data
+	// through env.Self(), which resolves to these unless the unit has its own database.
+	pool, jobsPool, readPool *pgxpool.Pool
+	jobs                     *platformjobs.Client
+	mods                     []modulekit.Module // units hosted by this process, dependencies first
+	remote                   []modulekit.Module // units this process reaches over the network (AEDST_MODULE_<NAME>_URL)
+	plan                     modulekit.Plan     // the whole topology: its Others feed the event catalog
 
 	// moduleJobs are the River clients of modules that run on their own database
 	// (buildModuleJobs); started and stopped with the shared client.
@@ -93,7 +97,7 @@ func (a *app) openDatabases(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	a.env.Pool = pool
+	a.pool = pool
 	a.onClose(pool.Close)
 
 	jobsDSN, jobsPooler := cfg.DB.DSN, pooler
@@ -104,13 +108,13 @@ func (a *app) openDatabases(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	a.env.JobsPool = jobsPool
+	a.jobsPool = jobsPool
 	a.env.JobStats = platformjobs.NewPoolStats(jobsPool)
 	a.onClose(jobsPool.Close)
 
 	// Optional read replica for lag-tolerant reads; without it ReadPool IS the
 	// primary pool, so modules never branch on whether a replica exists.
-	a.env.ReadPool = pool
+	a.readPool = pool
 	if cfg.DB.ReadDSN != "" {
 		readConns := cfg.DB.ReadMaxConns
 		if readConns == 0 {
@@ -120,12 +124,14 @@ func (a *app) openDatabases(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		a.env.ReadPool = readPool
+		a.readPool = readPool
 		a.onClose(readPool.Close)
 		if err := database.RegisterPoolMetrics("read", readPool); err != nil {
 			return err
 		}
 	}
+
+	a.env.SetDatabase(a.pool, a.jobsPool, a.readPool)
 
 	// Pool saturation is the first thing that breaks under load; export it.
 	if err := database.RegisterPoolMetrics("api", pool); err != nil {

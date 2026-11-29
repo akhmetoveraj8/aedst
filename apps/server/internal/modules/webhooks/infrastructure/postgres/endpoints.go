@@ -19,6 +19,7 @@ import (
 	"github.com/aedst/server/internal/modules/webhooks/application"
 	"github.com/aedst/server/internal/modules/webhooks/domain"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	"github.com/aedst/server/internal/platform/idempotency"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
@@ -80,11 +81,11 @@ func (r *Repository) CreateEndpoint(ctx context.Context, endpoint domain.Endpoin
 			if err := json.Unmarshal(cached, &first); err != nil {
 				return sharederrors.Wrap(op, err)
 			}
-			row, err := q.GetEndpoint(ctx, uuid(first.ID))
+			row, err := q.GetEndpoint(ctx, pgids.UUID(first.ID))
 			if err != nil {
 				return notFoundOr(op, "endpoint", err)
 			}
-			secret, err := q.GetEndpointSecret(ctx, uuid(first.ID))
+			secret, err := q.GetEndpointSecret(ctx, pgids.UUID(first.ID))
 			if err != nil {
 				return notFoundOr(op, "endpoint", err)
 			}
@@ -92,7 +93,7 @@ func (r *Repository) CreateEndpoint(ctx context.Context, endpoint domain.Endpoin
 			return nil
 		}
 		row, err := q.CreateEndpoint(ctx, webhooksdb.CreateEndpointParams{
-			ID: uuid(endpoint.ID), Url: endpoint.URL, Description: endpoint.Description,
+			ID: pgids.UUID(endpoint.ID), Url: endpoint.URL, Description: endpoint.Description,
 			EventTypes: endpoint.EventTypes, SecretCiphertext: sealed, CreatedAt: timestamptz(endpoint.CreatedAt),
 		})
 		if err != nil {
@@ -112,7 +113,7 @@ func (r *Repository) CreateEndpoint(ctx context.Context, endpoint domain.Endpoin
 }
 
 func (r *Repository) GetEndpoint(ctx context.Context, id ids.ID) (domain.Endpoint, error) {
-	row, err := webhooksdb.New(r.pool).GetEndpoint(ctx, uuid(id))
+	row, err := webhooksdb.New(r.pool).GetEndpoint(ctx, pgids.UUID(id))
 	if err != nil {
 		return domain.Endpoint{}, notFoundOr("webhooks.GetEndpoint", "endpoint", err)
 	}
@@ -139,7 +140,7 @@ func (r *Repository) ListEndpoints(ctx context.Context, limit int, after *pagina
 
 func (r *Repository) RotateSecret(ctx context.Context, id ids.ID, sealed []byte, now time.Time) (domain.Endpoint, error) {
 	row, err := webhooksdb.New(r.pool).RotateEndpointSecret(ctx, webhooksdb.RotateEndpointSecretParams{
-		ID: uuid(id), SecretCiphertext: sealed, UpdatedAt: timestamptz(now),
+		ID: pgids.UUID(id), SecretCiphertext: sealed, UpdatedAt: timestamptz(now),
 	})
 	if err != nil {
 		return domain.Endpoint{}, notFoundOr("webhooks.RotateEndpointSecret", "endpoint", err)
@@ -149,7 +150,7 @@ func (r *Repository) RotateSecret(ctx context.Context, id ids.ID, sealed []byte,
 
 func (r *Repository) DisableEndpoint(ctx context.Context, id ids.ID, reason domain.DisabledReason, now time.Time) (domain.Endpoint, error) {
 	row, err := webhooksdb.New(r.pool).DisableEndpoint(ctx, webhooksdb.DisableEndpointParams{
-		ID: uuid(id), DisabledReason: string(reason), UpdatedAt: timestamptz(now),
+		ID: pgids.UUID(id), DisabledReason: string(reason), UpdatedAt: timestamptz(now),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r.GetEndpoint(ctx, id) // already disabled, or missing (NotFound)
@@ -161,7 +162,7 @@ func (r *Repository) DisableEndpoint(ctx context.Context, id ids.ID, reason doma
 }
 
 func (r *Repository) EnableEndpoint(ctx context.Context, id ids.ID, now time.Time) (domain.Endpoint, error) {
-	row, err := webhooksdb.New(r.pool).EnableEndpoint(ctx, webhooksdb.EnableEndpointParams{ID: uuid(id), UpdatedAt: timestamptz(now)})
+	row, err := webhooksdb.New(r.pool).EnableEndpoint(ctx, webhooksdb.EnableEndpointParams{ID: pgids.UUID(id), UpdatedAt: timestamptz(now)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r.GetEndpoint(ctx, id) // already active, or missing (NotFound)
 	}
@@ -172,7 +173,7 @@ func (r *Repository) EnableEndpoint(ctx context.Context, id ids.ID, now time.Tim
 }
 
 func (r *Repository) DeleteEndpoint(ctx context.Context, id ids.ID) error {
-	n, err := webhooksdb.New(r.pool).DeleteEndpoint(ctx, uuid(id))
+	n, err := webhooksdb.New(r.pool).DeleteEndpoint(ctx, pgids.UUID(id))
 	if err != nil {
 		return sharederrors.Wrap("webhooks.DeleteEndpoint", err)
 	}
@@ -185,7 +186,7 @@ func (r *Repository) DeleteEndpoint(ctx context.Context, id ids.ID) error {
 // GetEndpointSecret loads an endpoint for a delivery; found is false when it
 // was deleted.
 func (r *Repository) GetEndpointSecret(ctx context.Context, id ids.ID) (secret domain.SealedEndpoint, found bool, err error) {
-	row, err := webhooksdb.New(r.pool).GetEndpointSecret(ctx, uuid(id))
+	row, err := webhooksdb.New(r.pool).GetEndpointSecret(ctx, pgids.UUID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.SealedEndpoint{}, false, nil
 	}

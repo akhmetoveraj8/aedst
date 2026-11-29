@@ -59,7 +59,28 @@ type TaskCompletedEvent struct {
 	Version int `json:"version,omitempty"`
 }
 
-// TaskSnapshot is the payload of TaskCreatedEventType and TaskUpdatedEventType.
+// TaskCreatedEvent is the payload of TaskCreatedEventType: the snapshot, flat
+// on the wire (the embedded struct's fields are the JSON object's fields).
+type TaskCreatedEvent struct{ TaskSnapshot }
+
+// TaskUpdatedEvent is the payload of TaskUpdatedEventType, the same shape.
+type TaskUpdatedEvent struct{ TaskSnapshot }
+
+// Each payload names the event type and version it is published as
+// (events.Payload), so a producer cannot mislabel one.
+func (TaskCompletedEvent) EventType() string    { return TaskCompletedEventType }
+func (TaskCompletedEvent) EventVersion() uint32 { return TaskCompletedEventVersion }
+func (TaskCreatedEvent) EventType() string      { return TaskCreatedEventType }
+func (TaskCreatedEvent) EventVersion() uint32   { return TaskCreatedEventVersion }
+func (TaskUpdatedEvent) EventType() string      { return TaskUpdatedEventType }
+func (TaskUpdatedEvent) EventVersion() uint32   { return TaskUpdatedEventVersion }
+func (TaskDeletedEvent) EventType() string      { return TaskDeletedEventType }
+func (TaskDeletedEvent) EventVersion() uint32   { return TaskDeletedEventVersion }
+func (TaskDueSoonEvent) EventType() string      { return TaskDueSoonEventType }
+func (TaskDueSoonEvent) EventVersion() uint32   { return TaskDueSoonEventVersion }
+
+// TaskSnapshot is the body of TaskCreatedEvent and TaskUpdatedEvent; consumers
+// of either type decode into it.
 type TaskSnapshot struct {
 	TaskID      string     `json:"task_id"`
 	UserID      string     `json:"user_id"`

@@ -26,7 +26,6 @@ import (
 	"github.com/aedst/server/internal/modules/webhooks/infrastructure/postgres"
 	"github.com/aedst/server/internal/modules/webhooks/infrastructure/secretbox"
 	"github.com/aedst/server/internal/modules/webhooks/transport"
-	"github.com/aedst/server/internal/platform/config"
 	"github.com/aedst/server/internal/platform/database"
 	"github.com/aedst/server/internal/platform/httpserver"
 	"github.com/aedst/server/internal/platform/modulekit"
@@ -35,7 +34,6 @@ import (
 )
 
 const (
-	name = "webhooks"
 	// smallRequestBytes caps one request message: every request is small metadata.
 	smallRequestBytes = 64 << 10
 	// redeliverPerMinute is the built-in per-user budget of RedeliverDelivery,
@@ -51,8 +49,9 @@ func init() {
 		Files: []protoreflect.FileDescriptor{webhooksv1.File_aedst_webhooks_v1_webhooks_proto},
 		// Operator surface: closed to everyone but admin without any configuration.
 		// An entry for the same key in AEDST_ROLE_POLICY replaces it.
-		Roles: map[string][]string{"/" + webhooksv1connect.WebhooksServiceName + "/*": {"admin"}},
-		RateLimits: func(config.Config) map[string]httpserver.ProcedureLimit {
+		Roles:  map[string][]string{"/" + webhooksv1connect.WebhooksServiceName + "/*": {"admin"}},
+		Config: &Config{},
+		RateLimits: func(*modulekit.Env) map[string]httpserver.ProcedureLimit {
 			return map[string]httpserver.ProcedureLimit{
 				webhooksv1connect.WebhooksServiceRedeliverDeliveryProcedure: {PerMinute: redeliverPerMinute},
 			}
@@ -60,26 +59,26 @@ func init() {
 		Retention: retentionPolicies,
 		Setup:     m.setup,
 		Mount:     m.mount,
-		Consumes:  consumes,
+		Consumes:  events.Consumes(),
 	})
 }
 
 func retentionPolicies(env *modulekit.Env) []retention.Policy {
-	cfg := env.Config.Webhooks
+	cfg := modulekit.ConfigOf[Config](env)
 	if !cfg.Enabled {
 		return nil
 	}
 	return []retention.Policy{{
 		Name:      "webhooks.deliveries",
 		Retention: time.Duration(cfg.DeliveryRetentionDays) * 24 * time.Hour,
-		Purge:     postgres.NewRepository(env.JobsPoolFor(name), nil).PurgeDeliveries, // background work: jobs pool
+		Purge:     postgres.NewRepository(env.Self().JobsPool(), nil).PurgeDeliveries, // background work: jobs pool
 	}}
 }
 
 type webhooksModule struct{ svc webhooksapi.Service }
 
 func (m *webhooksModule) setup(_ context.Context, env *modulekit.Env) error {
-	cfg := env.Config.Webhooks
+	cfg := modulekit.ConfigOf[Config](env)
 	if !cfg.Enabled {
 		// Every process registers every worker (River validates job kinds on
 		// insert); with no endpoint store a leftover job is cancelled.
@@ -87,22 +86,23 @@ func (m *webhooksModule) setup(_ context.Context, env *modulekit.Env) error {
 		m.svc = application.Disabled{}
 		return nil
 	}
-	keys, err := cfg.SecretKeys()
+	keys, err := cfg.secretKeys()
 	if err != nil {
 		return fmt.Errorf("webhooks: %w", err)
 	}
-	box, err := secretbox.New(keys.Current, keys.Keys)
+	box, err := secretbox.New(keys.current, keys.keys)
 	if err != nil {
 		return fmt.Errorf("webhooks: %w", err)
 	}
 
 	// Background side (fan-out, worker): the jobs pool.
-	jobsPool := env.JobsPoolFor(name)
+	self := env.Self()
+	jobsPool := self.JobsPool()
 	jobsRepo := postgres.NewRepository(jobsPool, nil)
 	inTx := func(ctx context.Context, fn func(ctx context.Context, tx pgx.Tx) error) error {
 		return database.WithTx(ctx, jobsPool, fn)
 	}
-	events.Subscribe(env.Events, inTx, jobsRepo, env.JobsFor(name), env.Clock)
+	events.Subscribe(env.Events, inTx, jobsRepo, self.Jobs(), env.Clock)
 	worker := platformwebhooks.NewWorker(
 		delivery.NewEndpoints(jobsRepo, box),
 		platformwebhooks.NewHTTPClient(platformwebhooks.ClientConfig{AllowedHosts: cfg.AllowedHosts}),
@@ -111,7 +111,7 @@ func (m *webhooksModule) setup(_ context.Context, env *modulekit.Env) error {
 	river.AddWorker(env.Workers, worker)
 
 	// Request side (operator API): the request pool.
-	m.svc = application.NewService(postgres.NewRepository(env.PoolFor(name), env.JobsFor(name)), box, env.Clock, OfferedEventTypes())
+	m.svc = application.NewService(postgres.NewRepository(self.Pool(), self.Jobs()), box, env.Clock, events.OfferedEventTypes())
 	return nil
 }
 

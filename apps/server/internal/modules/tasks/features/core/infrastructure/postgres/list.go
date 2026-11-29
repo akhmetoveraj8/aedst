@@ -9,6 +9,7 @@ import (
 	tasksdb "github.com/aedst/server/gen/db/tasks"
 	"github.com/aedst/server/internal/modules/tasks/domain"
 	"github.com/aedst/server/internal/modules/tasks/infrastructure/store"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 	"github.com/aedst/server/internal/shared/like"
@@ -32,7 +33,7 @@ func (r *Repository) List(ctx context.Context, params domain.ListParams) (domain
 	cursorKey, cursorID := store.OpenCursor(asc)
 	if params.After != nil {
 		cursorKey = pgtype.Timestamptz{Time: params.After.Key, Valid: true}
-		cursorID = store.UUID(params.After.ID)
+		cursorID = pgids.UUID(params.After.ID)
 	}
 
 	statuses, priorities := toDBStatuses(params.Statuses), toDBPriorities(params.Priorities)
@@ -45,13 +46,13 @@ func (r *Repository) List(ctx context.Context, params domain.ListParams) (domain
 	)
 	switch {
 	case byDue && asc:
-		rows, err = q.ListTasksByDueAsc(ctx, tasksdb.ListTasksByDueAscParams{UserID: store.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CursorKey: cursorKey, CursorID: cursorID, PageLimit: limit})
+		rows, err = q.ListTasksByDueAsc(ctx, tasksdb.ListTasksByDueAscParams{UserID: pgids.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CursorKey: cursorKey, CursorID: cursorID, PageLimit: limit})
 	case byDue:
-		rows, err = q.ListTasksByDueDesc(ctx, tasksdb.ListTasksByDueDescParams{UserID: store.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CursorKey: cursorKey, CursorID: cursorID, PageLimit: limit})
+		rows, err = q.ListTasksByDueDesc(ctx, tasksdb.ListTasksByDueDescParams{UserID: pgids.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CursorKey: cursorKey, CursorID: cursorID, PageLimit: limit})
 	case asc:
-		rows, err = q.ListTasksByCreatedAsc(ctx, tasksdb.ListTasksByCreatedAscParams{UserID: store.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CursorKey: cursorKey, CursorID: cursorID, PageLimit: limit})
+		rows, err = q.ListTasksByCreatedAsc(ctx, tasksdb.ListTasksByCreatedAscParams{UserID: pgids.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CursorKey: cursorKey, CursorID: cursorID, PageLimit: limit})
 	default:
-		rows, err = q.ListTasksByCreatedDesc(ctx, tasksdb.ListTasksByCreatedDescParams{UserID: store.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CursorKey: cursorKey, CursorID: cursorID, PageLimit: limit})
+		rows, err = q.ListTasksByCreatedDesc(ctx, tasksdb.ListTasksByCreatedDescParams{UserID: pgids.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CursorKey: cursorKey, CursorID: cursorID, PageLimit: limit})
 	}
 	if err != nil {
 		return domain.ListResult{}, sharederrors.Wrap("tasks.List", err)
@@ -71,7 +72,7 @@ func (r *Repository) List(ctx context.Context, params domain.ListParams) (domain
 
 	result := domain.ListResult{Tasks: page.Items, Next: page.Next}
 	if params.After == nil {
-		total, err := q.CountTasks(ctx, tasksdb.CountTasksParams{UserID: store.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CountCap: domain.MaxCountedTasks})
+		total, err := q.CountTasks(ctx, tasksdb.CountTasksParams{UserID: pgids.UUID(params.UserID), Statuses: statuses, Priorities: priorities, Search: search, CountCap: domain.MaxCountedTasks})
 		if err != nil {
 			return domain.ListResult{}, sharederrors.Wrap("tasks.List.count", err)
 		}
@@ -82,7 +83,7 @@ func (r *Repository) List(ctx context.Context, params domain.ListParams) (domain
 
 func (r *Repository) Stats(ctx context.Context, userID ids.ID) (domain.Stats, error) {
 	q := tasksdb.New(r.pool)
-	row, err := q.GetTaskStats(ctx, store.UUID(userID))
+	row, err := q.GetTaskStats(ctx, pgids.UUID(userID))
 	if err != nil {
 		return domain.Stats{}, sharederrors.Wrap("tasks.Stats", err)
 	}

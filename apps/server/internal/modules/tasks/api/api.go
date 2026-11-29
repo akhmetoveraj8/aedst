@@ -69,10 +69,15 @@ type AdminStats = domain.AdminStats
 // AdminSortToken is the cursor ordering of AdminService.ListAllTasks.
 const AdminSortToken = domain.AdminSortToken
 
+// OperatorDeleteTask is the operator command (internal/platform/operator) that
+// deletes any owner's task. Args: "task_id". Audited as this action name: never
+// rename it.
+const OperatorDeleteTask = "task.delete"
+
 // AdminService is the operator view of tasks, used only by the admin module
-// (behind the admin role policy). It is not owner-scoped. DeleteTaskTx runs in
-// the caller's transaction so the admin module's audit entry commits
-// atomically with the deletion (and its TaskDeleted event).
+// (behind the admin role policy). It is not owner-scoped. DeleteTaskTx is called
+// only by tasks' own operator command (module/operator.go), inside the audit
+// entry's transaction: no other module calls a *Tx method of this api.
 type AdminService interface {
 	ListAllTasks(ctx context.Context, ownerID *ids.ID, search string, limit int32, after *pagination.Cursor) (ListResult, error)
 	DeleteTaskTx(ctx context.Context, tx pgx.Tx, id ids.ID) (owner ids.ID, err error)

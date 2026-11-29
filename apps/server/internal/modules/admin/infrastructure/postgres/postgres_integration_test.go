@@ -29,7 +29,7 @@ func TestAuditLog_AtomicWithTheActionAndPaged(t *testing.T) {
 	for i := range 3 {
 		err := repo.Run(ctx, func(ctx context.Context, tx pgx.Tx) error {
 			return repo.InsertTx(ctx, tx, domain.AuditEntry{
-				ID: ids.New(), Actor: actor, Action: domain.ActionDeleteTask, TargetKind: domain.TargetTask,
+				ID: ids.New(), Actor: actor, Action: "task.delete", TargetKind: "task",
 				TargetID: ids.New().String(), Reason: "cleanup", Metadata: map[string]any{"i": i},
 				CreatedAt: old.Add(time.Duration(i) * time.Millisecond),
 			})

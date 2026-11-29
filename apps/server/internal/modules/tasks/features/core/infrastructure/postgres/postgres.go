@@ -18,6 +18,7 @@ import (
 	"github.com/aedst/server/internal/modules/tasks/features/core/application"
 	"github.com/aedst/server/internal/modules/tasks/infrastructure/store"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	"github.com/aedst/server/internal/platform/idempotency"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
@@ -104,8 +105,8 @@ func (r *Repository) Create(ctx context.Context, task domain.Task, idempotencyKe
 		}
 
 		row, err := tasksdb.New(tx).CreateTask(ctx, tasksdb.CreateTaskParams{
-			ID:          store.UUID(task.ID),
-			UserID:      store.UUID(task.UserID),
+			ID:          pgids.UUID(task.ID),
+			UserID:      pgids.UUID(task.UserID),
 			Title:       task.Title,
 			Description: task.Description,
 			Priority:    tasksdb.TasksPriority(task.Priority),
@@ -120,7 +121,7 @@ func (r *Repository) Create(ctx context.Context, task domain.Task, idempotencyKe
 		if err := r.enqueueReminder(ctx, tx, result); err != nil {
 			return err
 		}
-		if err := r.events.Write(ctx, tx, api.TaskCreatedEventType, api.TaskCreatedEventVersion, result.ID, api.SnapshotOf(result)); err != nil {
+		if err := r.events.Write(ctx, tx, result.ID, api.TaskCreatedEvent{TaskSnapshot: api.SnapshotOf(result)}); err != nil {
 			return err
 		}
 		resultPayload, err := json.Marshal(result)
@@ -138,8 +139,8 @@ func (r *Repository) Create(ctx context.Context, task domain.Task, idempotencyKe
 func (r *Repository) FindByIDAndUserID(ctx context.Context, id, userID ids.ID) (domain.Task, error) {
 	q := tasksdb.New(r.pool)
 	row, err := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{
-		ID:     store.UUID(id),
-		UserID: store.UUID(userID),
+		ID:     pgids.UUID(id),
+		UserID: pgids.UUID(userID),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -152,8 +153,8 @@ func (r *Repository) FindByIDAndUserID(ctx context.Context, id, userID ids.ID) (
 
 func updateParams(p application.UpdateParams) tasksdb.UpdateTaskParams {
 	out := tasksdb.UpdateTaskParams{
-		ID:         store.UUID(p.ID),
-		UserID:     store.UUID(p.UserID),
+		ID:         pgids.UUID(p.ID),
+		UserID:     pgids.UUID(p.UserID),
 		SetDueDate: p.Patch.SetDueDate,
 		DueDate:    store.TimestamptzPtr(p.Patch.DueDate),
 		UpdatedAt:  store.Timestamptz(p.UpdatedAt),
@@ -201,7 +202,7 @@ func (r *Repository) Update(ctx context.Context, params application.UpdateParams
 		q := tasksdb.New(tx)
 		row, err := q.UpdateTask(ctx, updateParams(params))
 		if errors.Is(err, pgx.ErrNoRows) {
-			if _, findErr := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{ID: store.UUID(params.ID), UserID: store.UUID(params.UserID)}); findErr == nil {
+			if _, findErr := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{ID: pgids.UUID(params.ID), UserID: pgids.UUID(params.UserID)}); findErr == nil {
 				return sharederrors.Conflict("tasks.Update", "task was modified by someone else; reload and retry").WithReason("STALE_VERSION")
 			}
 			return sharederrors.NotFound("tasks.Update", "task not found")
@@ -215,7 +216,7 @@ func (r *Repository) Update(ctx context.Context, params application.UpdateParams
 				return err
 			}
 		}
-		if err := r.events.Write(ctx, tx, api.TaskUpdatedEventType, api.TaskUpdatedEventVersion, result.ID, api.SnapshotOf(result)); err != nil {
+		if err := r.events.Write(ctx, tx, result.ID, api.TaskUpdatedEvent{TaskSnapshot: api.SnapshotOf(result)}); err != nil {
 			return err
 		}
 		resultPayload, err := json.Marshal(result)
@@ -243,7 +244,7 @@ func (r *Repository) Delete(ctx context.Context, id, userID ids.ID, idempotencyK
 		} else if replay {
 			return nil
 		}
-		version, err := tasksdb.New(tx).DeleteTask(ctx, tasksdb.DeleteTaskParams{ID: store.UUID(id), UserID: store.UUID(userID)})
+		version, err := tasksdb.New(tx).DeleteTask(ctx, tasksdb.DeleteTaskParams{ID: pgids.UUID(id), UserID: pgids.UUID(userID)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return sharederrors.NotFound("tasks.Delete", "task not found")
 		}

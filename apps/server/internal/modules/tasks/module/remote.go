@@ -15,13 +15,17 @@ import (
 )
 
 // remote binds what other units may ask of tasks to its Connect client, for a
-// process that does not host tasks (AEDST_MODULE_TASKS_URL). It provides only
-// the network-safe Ownership contract: the full Service and the operator
-// AdminService are not available remotely, so a unit that Requires them fails
-// at startup with a clear error instead of misbehaving at run time.
+// process that does not host tasks (AEDST_MODULE_TASKS_URL). It provides the
+// network-safe Ownership contract and offers tasks' operator commands with an
+// Apply over TasksOperatorService (the audit-first path, under the process's
+// service identity). The full Service and the operator AdminService are not
+// available remotely, so a unit that Requires them fails at startup with a clear
+// error instead of misbehaving at run time.
 func remote(env *modulekit.Env, target modulekit.RemoteTarget) error {
-	client := tasksv1connect.NewTasksServiceClient(modulekit.NewClient(target))
-	modulekit.Provide[tasksapi.Ownership](env, remoteOwnership{client: client})
+	conn := modulekit.NewClient(target)
+	modulekit.Provide[tasksapi.Ownership](env, remoteOwnership{client: tasksv1connect.NewTasksServiceClient(conn)})
+	ops := remoteOperator{client: tasksv1connect.NewTasksOperatorServiceClient(conn), token: env.ServiceToken}
+	env.OfferOperatorCommand(deleteTaskCommand(nil, ops.deleteTask, ops.available))
 	return nil
 }
 

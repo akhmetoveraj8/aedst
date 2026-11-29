@@ -42,23 +42,45 @@ type JobInserter interface {
 // TxRunner runs fn in one transaction on the jobs pool (database.WithTx).
 type TxRunner func(ctx context.Context, fn func(ctx context.Context, tx pgx.Tx) error) error
 
+// deps are what the fan-out needs once the module is set up.
+type deps struct {
+	inTx  TxRunner
+	store Store
+	jobs  JobInserter
+	clock sharedtime.Clock
+}
+
+// bindings is the module's one declaration of what it consumes: one fan-out
+// consumer per event type offered to endpoints. Consumes (the module's static
+// catalog), OfferedEventTypes and Subscribe all read it, so offering another
+// event to webhooks is one line here. Consumer names are stored in job args:
+// never rename one.
+var bindings = events.Bindings[deps]{
+	{EventType: tasksapi.TaskCreatedEventType, Consumer: "webhooks.fanout_task_created", Handle: fanOut},
+	{EventType: tasksapi.TaskUpdatedEventType, Consumer: "webhooks.fanout_task_updated", Handle: fanOut},
+	{EventType: tasksapi.TaskCompletedEventType, Consumer: "webhooks.fanout_task_completed", Handle: fanOut},
+	{EventType: tasksapi.TaskDeletedEventType, Consumer: "webhooks.fanout_task_deleted", Handle: fanOut},
+	{EventType: tasksapi.TaskDueSoonEventType, Consumer: "webhooks.fanout_task_due_soon", Handle: fanOut},
+	{EventType: mediaapi.MediaReadyEventType, Consumer: "webhooks.fanout_media_ready", Handle: fanOut},
+	{EventType: mediaapi.MediaDeletedEventType, Consumer: "webhooks.fanout_media_deleted", Handle: fanOut},
+}
+
+// Consumes is the module's static subscription catalog (modulekit.Module.Consumes).
+func Consumes() []events.Subscription { return bindings.Subscriptions() }
+
+// OfferedEventTypes are the event types an endpoint may subscribe to: exactly
+// the ones the fan-out consumes.
+func OfferedEventTypes() []string { return bindings.EventTypes() }
+
 // Subscribe registers the fan-out for every event type offered to webhooks.
-// The consumer names are stored in job args: never rename one. The module's
-// Consumes declaration lists the same pairs (architecturetest compares them).
 func Subscribe(registry *events.Registry, inTx TxRunner, store Store, jobs JobInserter, clock sharedtime.Clock) {
-	h := fanOut(inTx, store, jobs, clock)
-	registry.Subscribe(tasksapi.TaskCreatedEventType, "webhooks.fanout_task_created", h)
-	registry.Subscribe(tasksapi.TaskUpdatedEventType, "webhooks.fanout_task_updated", h)
-	registry.Subscribe(tasksapi.TaskCompletedEventType, "webhooks.fanout_task_completed", h)
-	registry.Subscribe(tasksapi.TaskDeletedEventType, "webhooks.fanout_task_deleted", h)
-	registry.Subscribe(tasksapi.TaskDueSoonEventType, "webhooks.fanout_task_due_soon", h)
-	registry.Subscribe(mediaapi.MediaReadyEventType, "webhooks.fanout_media_ready", h)
-	registry.Subscribe(mediaapi.MediaDeletedEventType, "webhooks.fanout_media_deleted", h)
+	bindings.Subscribe(registry, deps{inTx: inTx, store: store, jobs: jobs, clock: clock})
 }
 
 // fanOut is the handler of every subscription. It must be idempotent in the
 // event id: River delivers at least once.
-func fanOut(inTx TxRunner, store Store, jobs JobInserter, clock sharedtime.Clock) events.Handler {
+func fanOut(d deps) events.Handler {
+	inTx, store, jobs, clock := d.inTx, d.store, d.jobs, d.clock
 	return func(ctx context.Context, e events.Event) error {
 		return inTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 			endpoints, err := store.SubscribedEndpointIDs(ctx, tx, e.Type)

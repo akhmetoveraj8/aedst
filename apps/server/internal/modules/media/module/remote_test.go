@@ -10,6 +10,7 @@ import (
 	mediav1connect "github.com/aedst/server/gen/go/aedst/media/v1/mediav1connect"
 	mediaapi "github.com/aedst/server/internal/modules/media/api"
 	"github.com/aedst/server/internal/modules/media/transport"
+	"github.com/aedst/server/internal/platform/config"
 	"github.com/aedst/server/internal/platform/modulekit"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 )
@@ -28,7 +29,7 @@ func remoteStatsFor(t *testing.T, s mediaapi.Stats) mediaapi.Stats {
 	modulekit.Mount(mt, mediav1connect.RegisterMediaOperatorServiceHandler, mediav1connect.MediaOperatorServiceHandler(transport.NewOperatorHandler(s)), smallRequestBytes)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	env := &modulekit.Env{}
+	env := modulekit.NewEnv(config.Config{}, nil, nil).For("media")
 	if err := remote(env, modulekit.RemoteTarget{Name: "media", BaseURL: srv.URL, HTTPClient: srv.Client()}); err != nil {
 		t.Fatal(err)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/aedst/server/internal/modules/admin/application"
 	"github.com/aedst/server/internal/modules/admin/domain"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	platformjobs "github.com/aedst/server/internal/platform/jobs"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
@@ -56,7 +57,7 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, e domain.AuditEntr
 		return sharederrors.Wrap("admin.audit", err)
 	}
 	if err := admindb.New(tx).InsertAuditEntry(ctx, admindb.InsertAuditEntryParams{
-		ID: toPgUUID(e.ID), ActorID: toPgUUID(e.Actor.UserID), ActorSubject: e.Actor.Subject, ActorIssuer: e.Actor.Issuer,
+		ID: pgids.UUID(e.ID), ActorID: pgids.UUID(e.Actor.UserID), ActorSubject: e.Actor.Subject, ActorIssuer: e.Actor.Issuer,
 		Action: e.Action, TargetKind: e.TargetKind, TargetID: e.TargetID, Reason: e.Reason, Metadata: raw,
 		CreatedAt: pgtype.Timestamptz{Time: e.CreatedAt, Valid: true},
 	}); err != nil {
@@ -67,10 +68,10 @@ func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, e domain.AuditEntr
 
 func (r *Repository) List(ctx context.Context, limit int, after *pagination.Cursor) ([]domain.AuditEntry, *pagination.Cursor, error) {
 	cursorKey := pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}
-	cursorID := pgtype.UUID{Bytes: [16]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, Valid: true}
+	cursorID := pgids.Max
 	if after != nil {
 		cursorKey = pgtype.Timestamptz{Time: after.Key, Valid: true}
-		cursorID = toPgUUID(after.ID)
+		cursorID = pgids.UUID(after.ID)
 	}
 	rows, err := admindb.New(r.pool).ListAuditEntries(ctx, admindb.ListAuditEntriesParams{CursorKey: cursorKey, CursorID: cursorID, PageLimit: int32(limit) + 1})
 	if err != nil {
@@ -110,5 +111,3 @@ func (r *Repository) JobLag(ctx context.Context) (time.Duration, error) {
 func (r *Repository) PendingJobs(ctx context.Context) (int64, error) {
 	return r.stats.PendingCount(ctx)
 }
-
-func toPgUUID(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: !id.IsNil()} }

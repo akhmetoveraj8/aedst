@@ -15,6 +15,7 @@ import (
 	"github.com/aedst/server/internal/modules/admin/application"
 	"github.com/aedst/server/internal/modules/admin/domain"
 	adminjobs "github.com/aedst/server/internal/modules/admin/jobs"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 )
@@ -43,7 +44,7 @@ func (r *Repository) InsertPendingTx(ctx context.Context, tx pgx.Tx, e domain.Au
 		return sharederrors.Wrap("admin.audit", err)
 	}
 	if err := admindb.New(tx).InsertPendingAuditEntry(ctx, admindb.InsertPendingAuditEntryParams{
-		ID: toPgUUID(e.ID), ActorID: toPgUUID(e.Actor.UserID), ActorSubject: e.Actor.Subject, ActorIssuer: e.Actor.Issuer,
+		ID: pgids.UUID(e.ID), ActorID: pgids.UUID(e.Actor.UserID), ActorSubject: e.Actor.Subject, ActorIssuer: e.Actor.Issuer,
 		Action: e.Action, TargetKind: e.TargetKind, TargetID: e.TargetID, Reason: e.Reason, Metadata: raw,
 		CreatedAt: pgtype.Timestamptz{Time: e.CreatedAt, Valid: true},
 	}); err != nil {
@@ -66,7 +67,7 @@ func (r *Repository) EnqueueApplyTx(ctx context.Context, tx pgx.Tx, auditID ids.
 
 // Get reads one audit entry with its state. Not integration-tested.
 func (r *Repository) Get(ctx context.Context, id ids.ID) (domain.AuditEntry, error) {
-	row, err := admindb.New(r.pool).GetAuditEntry(ctx, toPgUUID(id))
+	row, err := admindb.New(r.pool).GetAuditEntry(ctx, pgids.UUID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.AuditEntry{}, sharederrors.NotFound("admin.GetAudit", "audit entry not found")
 	}
@@ -95,7 +96,7 @@ func (r *Repository) Resolve(ctx context.Context, id ids.ID, state domain.State,
 		return false, sharederrors.Wrap("admin.ResolveAudit", err)
 	}
 	n, err := admindb.New(r.pool).ResolveAuditEntry(ctx, admindb.ResolveAuditEntryParams{
-		ID: toPgUUID(id), State: string(state), Failure: failure, Result: raw, ResolvedAt: pgtype.Timestamptz{Time: at, Valid: true},
+		ID: pgids.UUID(id), State: string(state), Failure: failure, Result: raw, ResolvedAt: pgtype.Timestamptz{Time: at, Valid: true},
 	})
 	if err != nil {
 		return false, sharederrors.Wrap("admin.ResolveAudit", err)

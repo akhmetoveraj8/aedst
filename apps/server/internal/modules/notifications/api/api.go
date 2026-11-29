@@ -50,9 +50,16 @@ type Service interface {
 	UpdatePreferences(ctx context.Context, userID ids.ID, p Preferences) (Preferences, error)
 }
 
-// Broadcaster is the operator entry point (admin module). BroadcastTx runs in
-// the caller's transaction so the audit entry and the notifications (and
-// their push jobs) commit atomically. userID nil means every known user.
+// OperatorBroadcast is the operator command (internal/platform/operator) that
+// sends a SYSTEM notification. Args: "title", "body", "link" and optionally
+// "user_id" (absent = every known user). Audited as this action name: never
+// rename it.
+const OperatorBroadcast = "notification.broadcast"
+
+// Broadcaster is the in-process operator surface. BroadcastTx runs in the audit
+// entry's transaction and is called only by notifications' own operator command
+// (module/operator.go): no other module calls a *Tx method of this api.
+// userID nil means every known user.
 type Broadcaster interface {
 	BroadcastTx(ctx context.Context, tx pgx.Tx, userID *ids.ID, b Broadcast) (recipients int64, err error)
 	CountActiveDevices(ctx context.Context) (int64, error)

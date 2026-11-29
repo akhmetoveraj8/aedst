@@ -19,7 +19,6 @@ import (
 	"github.com/aedst/server/internal/modules/integrity/infrastructure/google"
 	"github.com/aedst/server/internal/modules/integrity/infrastructure/postgres"
 	"github.com/aedst/server/internal/modules/integrity/transport"
-	"github.com/aedst/server/internal/platform/config"
 	"github.com/aedst/server/internal/platform/httpserver"
 	"github.com/aedst/server/internal/platform/modulekit"
 	"github.com/aedst/server/internal/platform/retention"
@@ -30,9 +29,13 @@ const smallRequestBytes = 64 << 10
 func init() {
 	m := &integrityModule{}
 	modulekit.Register(modulekit.Module{
-		Name:       "integrity",
-		Files:      []protoreflect.FileDescriptor{integrityv1.File_aedst_integrity_v1_integrity_proto},
-		Roles:      modulekit.AnyUser(integrityv1connect.IntegrityServiceName),
+		Name:   "integrity",
+		Files:  []protoreflect.FileDescriptor{integrityv1.File_aedst_integrity_v1_integrity_proto},
+		Roles:  modulekit.AnyUser(integrityv1connect.IntegrityServiceName),
+		Config: &Config{},
+		Features: func(env *modulekit.Env) map[string]bool {
+			return map[string]bool{"attest.play_integrity": modulekit.ConfigOf[Config](env).Enabled}
+		},
 		Retention:  retentionPolicies,
 		RateLimits: rateLimits,
 		Setup:      m.setup,
@@ -43,14 +46,14 @@ func init() {
 // rateLimits is the per-user budget of VerifyIntegrityToken (Google's decode
 // quota is shared by all users: 10,000 per day by default), enforced by the
 // platform's per-procedure limiter, not by this module.
-func rateLimits(cfg config.Config) map[string]httpserver.ProcedureLimit {
+func rateLimits(env *modulekit.Env) map[string]httpserver.ProcedureLimit {
 	return map[string]httpserver.ProcedureLimit{
-		integrityv1connect.IntegrityServiceVerifyIntegrityTokenProcedure: {PerMinute: cfg.Integrity.RateLimitPerMinute, Bucket: "integrity:verify"},
+		integrityv1connect.IntegrityServiceVerifyIntegrityTokenProcedure: {PerMinute: modulekit.ConfigOf[Config](env).RateLimitPerMinute, Bucket: "integrity:verify"},
 	}
 }
 
 func retentionPolicies(env *modulekit.Env) []retention.Policy {
-	in := env.Config.Integrity
+	in := modulekit.ConfigOf[Config](env)
 	if !in.Enabled {
 		return nil
 	}
@@ -58,7 +61,7 @@ func retentionPolicies(env *modulekit.Env) []retention.Policy {
 	return []retention.Policy{{
 		Name:      "integrity.verified_tokens",
 		Retention: time.Duration(in.MaxTokenAgeSeconds+in.MaxFutureSkewSeconds)*time.Second + 10*time.Minute,
-		Purge:     postgres.NewRepository(env.JobsPoolFor("integrity")).PurgeOlderThan,
+		Purge:     postgres.NewRepository(env.Self().JobsPool()).PurgeOlderThan,
 	}}
 }
 
@@ -78,7 +81,7 @@ func (m *integrityModule) mount(_ *modulekit.Env, mt *modulekit.Mounter) error {
 // newService builds the service. With the module disabled it returns one
 // without a decoder (every call is FAILED_PRECONDITION) and builds no Google client.
 func newService(ctx context.Context, env *modulekit.Env) (*application.Service, error) {
-	in := env.Config.Integrity
+	in := modulekit.ConfigOf[Config](env)
 	if !in.Enabled {
 		return application.NewService(nil, nil, domain.Policy{}, env.Clock), nil
 	}
@@ -106,5 +109,5 @@ func newService(ctx context.Context, env *modulekit.Env) (*application.Service, 
 	if err != nil {
 		return nil, err
 	}
-	return application.NewService(decoder, postgres.NewRepository(env.PoolFor("integrity")), policy, env.Clock), nil
+	return application.NewService(decoder, postgres.NewRepository(env.Self().Pool()), policy, env.Clock), nil
 }
