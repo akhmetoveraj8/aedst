@@ -9,6 +9,7 @@ import (
 
 	webhooksdb "github.com/aedst/server/gen/db/webhooks"
 	"github.com/aedst/server/internal/modules/webhooks/domain"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 	"github.com/aedst/server/internal/shared/pagination"
@@ -50,24 +51,6 @@ func deliveryFromRow(row webhooksdb.GetDeliveryRow) domain.Delivery {
 	return d
 }
 
-func uuid(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: true} }
-
-func toUUIDs(in []ids.ID) []pgtype.UUID {
-	out := make([]pgtype.UUID, len(in))
-	for i, id := range in {
-		out[i] = uuid(id)
-	}
-	return out
-}
-
-func fromUUIDs(in []pgtype.UUID) []ids.ID {
-	out := make([]ids.ID, len(in))
-	for i, id := range in {
-		out[i] = ids.ID(id.Bytes)
-	}
-	return out
-}
-
 func timestamptz(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
 
 // cursor returns the keyset position to resume after. The first page passes an
@@ -80,7 +63,7 @@ func cursor(after *pagination.Cursor) (pgtype.Timestamptz, pgtype.UUID) {
 		}
 		return pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}, open
 	}
-	return timestamptz(after.Key), uuid(after.ID)
+	return timestamptz(after.Key), pgids.UUID(after.ID)
 }
 
 // notFoundOr maps "no row" to NotFound and wraps anything else.

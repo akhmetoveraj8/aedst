@@ -19,7 +19,6 @@ import (
 	"github.com/aedst/server/internal/modules/appattest/infrastructure/apple"
 	"github.com/aedst/server/internal/modules/appattest/infrastructure/postgres"
 	"github.com/aedst/server/internal/modules/appattest/transport"
-	"github.com/aedst/server/internal/platform/config"
 	"github.com/aedst/server/internal/platform/httpserver"
 	"github.com/aedst/server/internal/platform/modulekit"
 	"github.com/aedst/server/internal/platform/retention"
@@ -31,9 +30,13 @@ const requestBytes = 64 << 10
 func init() {
 	m := &appattestModule{}
 	modulekit.Register(modulekit.Module{
-		Name:       "appattest",
-		Files:      []protoreflect.FileDescriptor{appattestv1.File_aedst_appattest_v1_appattest_proto},
-		Roles:      modulekit.AnyUser(appattestv1connect.AppAttestServiceName),
+		Name:   "appattest",
+		Files:  []protoreflect.FileDescriptor{appattestv1.File_aedst_appattest_v1_appattest_proto},
+		Roles:  modulekit.AnyUser(appattestv1connect.AppAttestServiceName),
+		Config: &Config{},
+		Features: func(env *modulekit.Env) map[string]bool {
+			return map[string]bool{"attest.app_attest": modulekit.ConfigOf[Config](env).Enabled}
+		},
 		Retention:  retentionPolicies,
 		RateLimits: rateLimits,
 		Setup:      m.setup,
@@ -44,8 +47,8 @@ func init() {
 // rateLimits are the per-user budgets of the App Attest RPCs, enforced by the
 // platform's per-procedure limiter (not by this module): challenge creation and
 // enrolment are one flow and share a budget, assertions have their own.
-func rateLimits(cfg config.Config) map[string]httpserver.ProcedureLimit {
-	a := cfg.AppAttest
+func rateLimits(env *modulekit.Env) map[string]httpserver.ProcedureLimit {
+	a := modulekit.ConfigOf[Config](env)
 	enroll := httpserver.ProcedureLimit{PerMinute: a.RateLimitPerMinute, Bucket: "appattest:enroll"}
 	return map[string]httpserver.ProcedureLimit{
 		appattestv1connect.AppAttestServiceCreateChallengeProcedure: enroll,
@@ -55,7 +58,7 @@ func rateLimits(cfg config.Config) map[string]httpserver.ProcedureLimit {
 }
 
 func retentionPolicies(env *modulekit.Env) []retention.Policy {
-	cfg := env.Config.AppAttest
+	cfg := modulekit.ConfigOf[Config](env)
 	if !cfg.Enabled {
 		return nil
 	}
@@ -63,12 +66,12 @@ func retentionPolicies(env *modulekit.Env) []retention.Policy {
 		{
 			Name:      "appattest.challenges",
 			Retention: time.Hour, // challenges live 5 minutes; the row only has to outlive that
-			Purge:     postgres.NewChallengeRepository(env.JobsPoolFor("appattest")).PurgeChallenges,
+			Purge:     postgres.NewChallengeRepository(env.Self().JobsPool()).PurgeChallenges,
 		},
 		{
 			Name:      "appattest.keys",
 			Retention: time.Duration(cfg.KeyRetentionDays) * 24 * time.Hour,
-			Purge:     postgres.NewKeyRepository(env.JobsPoolFor("appattest")).PurgeKeys,
+			Purge:     postgres.NewKeyRepository(env.Self().JobsPool()).PurgeKeys,
 		},
 	}
 }
@@ -87,7 +90,7 @@ func (m *appattestModule) mount(_ *modulekit.Env, mt *modulekit.Mounter) error {
 }
 
 func newService(env *modulekit.Env) (*application.Service, error) {
-	a := env.Config.AppAttest
+	a := modulekit.ConfigOf[Config](env)
 	if !a.Enabled {
 		return application.NewService(nil, nil, nil, nil, domain.Policy{}, env.Clock), nil
 	}
@@ -102,7 +105,7 @@ func newService(env *modulekit.Env) (*application.Service, error) {
 	verifier := apple.NewVerifier(roots, env.Clock)
 	return application.NewService(
 		verifier, verifier,
-		postgres.NewChallengeRepository(env.PoolFor("appattest")), postgres.NewKeyRepository(env.PoolFor("appattest")),
+		postgres.NewChallengeRepository(env.Self().Pool()), postgres.NewKeyRepository(env.Self().Pool()),
 		policy, env.Clock,
 	), nil
 }

@@ -70,27 +70,54 @@ function beforeClose(openRe, closeRe, newLine) {
   };
 }
 
-/** Edit the item list on the one line matching `lineRe` (groups: prefix, items, suffix). */
-function listLine(lineRe, { sep, format, position, name }) {
-  const item = format(name);
-  const edit = (text, fn) => {
-    const ls = lines(text);
-    const i = ls.findIndex((l) => lineRe.test(l));
-    if (i < 0) throw anchorError(String(lineRe));
-    const m = lineRe.exec(ls[i]);
-    const items = m[2].split(sep).map((s) => s.trim()).filter(Boolean);
-    ls[i] = `${m[1]}${fn(items).join(sep === ',' ? ', ' : sep)}${m[3]}`;
-    return ls.join('\n');
-  };
+/**
+ * Splits sqlc.yaml at its `sql:` key into the text before the blocks (`head`, ending with "sql:\n") and one entry
+ * per `  - schema:` block: { name, text }. A block's text starts with the comment lines directly above it and ends
+ * with its last line plus "\n" (blank separator lines are not part of any block). The name is the schema directory
+ * (`- schema: migrations/<name>`, or the first `- migrations/<name>` item of a schema list).
+ */
+export function sqlcBlocks(text) {
+  const ls = lines(text);
+  const sql = ls.indexOf('sql:');
+  if (sql < 0) throw anchorError('sqlc.yaml `sql:` key');
+  const starts = [];
+  for (let i = sql + 1; i < ls.length; i++) {
+    if (!/^ {2}- schema:/.test(ls[i])) continue;
+    let from = i;
+    while (from - 1 > sql && /^\s*#/.test(ls[from - 1])) from--;
+    const name = (/^ {2}- schema: migrations\/([a-z0-9_]+)\s*$/.exec(ls[i]) ?? /^\s+- migrations\/([a-z0-9_]+)\s*$/.exec(ls[i + 1] ?? ''))?.[1];
+    if (!name) throw anchorError(`schema name of the sqlc block at line ${i + 1}`);
+    starts.push({ from, name });
+  }
+  if (starts.length === 0) throw anchorError('sqlc.yaml `- schema:` blocks');
+  const blocks = starts.map((s, k) => {
+    let to = (starts[k + 1]?.from ?? ls.length) - 1;
+    while (to > s.from && ls[to].trim() === '') to--;
+    return { name: s.name, text: `${ls.slice(s.from, to + 1).join('\n')}\n` };
+  });
+  return { head: `${ls.slice(0, sql + 1).join('\n')}\n`, blocks };
+}
+
+/**
+ * Insert `block` (schema `name`) among the sqlc.yaml blocks in alphabetical position: before the first block whose
+ * name sorts after it, else after the last one. Two branches that add different modules then edit different places
+ * of the file, instead of both appending at its end.
+ */
+function sqlcBlock(name, block) {
   return {
-    add: (text) =>
-      edit(text, (items) => {
-        if (items.includes(item)) return items;
-        if (position === 'prepend') return [item, ...items];
-        if (position === 'sorted') return [...items, item].sort();
-        return [...items, item];
-      }),
-    remove: (text) => edit(text, (items) => items.filter((s) => s !== item)),
+    add(text) {
+      const { head, blocks } = sqlcBlocks(text);
+      if (blocks.some((b) => b.name === name)) return text;
+      const at = blocks.findIndex((b) => b.name > name);
+      const next = [...blocks];
+      next.splice(at < 0 ? blocks.length : at, 0, { name, text: block });
+      return `${head}${next.map((b) => b.text).join('\n')}`;
+    },
+    remove(text) {
+      const { head, blocks } = sqlcBlocks(text);
+      if (!blocks.some((b) => b.name === name && b.text === block)) return text;
+      return `${head}${blocks.filter((b) => !(b.name === name && b.text === block)).map((b) => b.text).join('\n')}`;
+    },
   };
 }
 
@@ -116,16 +143,19 @@ export function registryEdits(c) {
   const featureYaml = /^ {2}([a-z0-9]+): +\{ server: /;
   const cell = (s) => `${s},`.padEnd(14);
   const featureLine = `  ${`${name}:`.padEnd(15)}{ server: ${cell(name)}web: ${cell(name)}android: ${cell(name)}apple: ${cell(Name)}desktop: ~, flagged: false, outbox: [], i18n_namespace: ${name}, routes: [/${name}] }`;
-  const words = (re) => listLine(re, { sep: ' ', format: (n) => n, position: 'append', name });
   const budget = `    "${name}": {\n      "routePrefix": "/[locale]/${name}",\n      "firstLoadGzipKB": 410\n    }`;
 
   return [
     // --- server ---
+    // Only two shared server files: everything else that once listed modules (the Taskfile migrate lists,
+    // lint-migrations.sh, the Helm migration list, architecturetest's expected modules) is derived from the
+    // migrations/ and internal/modules/ directories. Both edits put the module in its sorted place, one line or
+    // one block of its own, so branches that add different modules rarely touch the same lines.
     { platform: 'server', file: 'apps/server/cmd/server/modules.go', ...sortedBy(goImport, `\t_ "github.com/aedst/server/internal/modules/${name}/module"`) },
     {
       platform: 'server',
       file: 'apps/server/sqlc.yaml',
-      ...appendBlock(`  - schema: migrations/${name}
+      ...sqlcBlock(name, `  - schema: migrations/${name}
     queries: sql/${name}
     engine: postgresql
     gen:
@@ -140,11 +170,6 @@ export function registryEdits(c) {
       - update-needs-where
 `),
     },
-    { platform: 'server', file: 'apps/server/Taskfile.yml', ...words(/^(\s*MODULES: )(.*)()$/) },
-    { platform: 'server', file: 'apps/server/Taskfile.yml', ...listLine(/^(\s*MODULES_REVERSE: )(.*)()$/, { sep: ' ', format: (n) => n, position: 'prepend', name }) },
-    { platform: 'server', file: 'apps/server/scripts/lint-migrations.sh', ...words(/^(MODULES="\$\{MODULES:-)([^}]*)(\}")$/) },
-    { platform: 'server', file: 'apps/server/deployments/helm/aedst-server/values.yaml', ...listLine(/^(\s*modules: \[)("platform".*)(\])$/, { sep: ',', format: (n) => `"${n}"`, position: 'append', name }) },
-    { platform: 'server', file: 'apps/server/architecturetest/layers_test.go', ...listLine(/^(var expectedModules = \[\]string\{)(.*)(\})$/, { sep: ',', format: (n) => `"${n}"`, position: 'sorted', name }) },
     // --- parity matrix ---
     { platform: 'all', file: 'features.yaml', ...sortedBy(featureYaml, featureLine) },
     // --- web ---

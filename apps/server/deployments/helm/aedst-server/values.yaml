@@ -378,8 +378,11 @@ migrations:
     repository: ghcr.io/aedst/aedst-server-migrate
     tag: "" # empty = image.tag (the migrate image is pushed with the same tags)
     pullPolicy: IfNotPresent
-  # One goose directory (and one version table, goose_<module>) per module schema.
-  modules: ["platform", "auth", "tasks", "notifications", "search", "media", "admin", "integrity", "appattest", "webhooks"]
+  # One goose directory (and one version table, goose_<module>) per module schema. Empty = every
+  # directory baked into the migrate image under /migrations, platform first and then the rest
+  # alphabetically (the same order as scripts/migration-modules.sh), so a new module needs no
+  # edit here. A list (e.g. ["platform", "tasks"]) migrates exactly those, in that order.
+  modules: []
   backoffLimit: 0
   # Hard stop for the whole Job. Index builds on large tables are slow: raise it per environment (values-prod.yaml).
   activeDeadlineSeconds: 600

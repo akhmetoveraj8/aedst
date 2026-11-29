@@ -6,11 +6,13 @@ import (
 	"testing"
 )
 
-// expectedModules is the set of modules this repo ships. TestModulesAreDiscovered
-// fails when one disappears from the package graph, so the boundary tests above
-// can never silently stop covering a module (they discover modules from the
-// directory tree, which would otherwise pass vacuously on an empty set).
-var expectedModules = []string{"admin", "appattest", "capabilities", "integrity", "media", "notifications", "search", "tasks", "webhooks"}
+// minModules is a floor on the number of modules discovered, so the boundary tests
+// below can never pass vacuously on an empty set (the repo ships nine). The module
+// set itself is not hand-listed: TestModulesAreDiscovered compares the directories
+// under internal/modules with the package graph, two independent discoveries, so a
+// new module needs no edit here and a module the package loader cannot see (a build
+// tag, a broken package path) fails instead of silently escaping every check.
+const minModules = 9
 
 // forbiddenSiblingLayers maps a layer to the sibling layers of the SAME module it must
 // never import: domain -> application -> infrastructure -> transport -> api.
@@ -73,14 +75,18 @@ func TestModulesAreDiscovered(t *testing.T) {
 			seen[m] = true
 		}
 	}
-	for _, m := range expectedModules {
+	dirs := moduleNames(t)
+	if len(dirs) < minModules {
+		t.Errorf("found %d module directories under internal/modules, want at least %d: the discovery is broken", len(dirs), minModules)
+	}
+	for _, m := range dirs {
 		if !seen[m] {
 			t.Errorf("module %q is not in the package graph: boundary tests would not cover it", m)
 		}
 	}
 	for m := range seen {
-		if !slices.Contains(expectedModules, m) {
-			t.Errorf("module %q is new: add it to expectedModules in architecturetest/layers_test.go", m)
+		if !slices.Contains(dirs, m) {
+			t.Errorf("package graph has module %q but internal/modules/%s is not a directory", m, m)
 		}
 	}
 }

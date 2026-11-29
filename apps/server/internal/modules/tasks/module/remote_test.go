@@ -11,6 +11,7 @@ import (
 	tasksapi "github.com/aedst/server/internal/modules/tasks/api"
 	"github.com/aedst/server/internal/modules/tasks/api/ownershiptest"
 	platformauth "github.com/aedst/server/internal/platform/auth"
+	"github.com/aedst/server/internal/platform/config"
 	"github.com/aedst/server/internal/platform/modulekit"
 	"github.com/aedst/server/internal/shared/ids"
 )
@@ -56,7 +57,7 @@ func TestOwnershipContract_InProcess(t *testing.T) {
 func TestOwnershipContract_OverConnect(t *testing.T) {
 	ownershiptest.Run(t, func(t *testing.T, svc tasksapi.Service) (tasksapi.Ownership, func(ids.ID) context.Context) {
 		srv := serveTasks(t, svc)
-		env := &modulekit.Env{}
+		env := modulekit.NewEnv(config.Config{}, nil, nil).For("tasks")
 		if err := remote(env, modulekit.RemoteTarget{Name: "tasks", BaseURL: srv.URL, HTTPClient: srv.Client()}); err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +72,7 @@ func TestOwnershipContract_OverConnect(t *testing.T) {
 func TestRemoteOwnership_RefusesToAskOnBehalfOfSomeoneElse(t *testing.T) {
 	alice, bob, task := ids.New(), ids.New(), ids.New()
 	srv := serveTasks(t, ownershiptest.Service{Owned: map[ids.ID]ids.ID{task: alice}})
-	env := &modulekit.Env{}
+	env := modulekit.NewEnv(config.Config{}, nil, nil).For("tasks")
 	if err := remote(env, modulekit.RemoteTarget{Name: "tasks", BaseURL: srv.URL, HTTPClient: srv.Client()}); err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/aedst/server/internal/modules/tasks/features/completion/application"
 	"github.com/aedst/server/internal/modules/tasks/infrastructure/store"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 )
@@ -45,13 +46,13 @@ func (r *Repository) Complete(ctx context.Context, id, userID ids.ID, now time.T
 	err := database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
 		q := tasksdb.New(tx)
 		row, err := q.CompleteTask(ctx, tasksdb.CompleteTaskParams{
-			ID:     store.UUID(id),
-			UserID: store.UUID(userID),
+			ID:     pgids.UUID(id),
+			UserID: pgids.UUID(userID),
 			Now:    store.Timestamptz(now),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Already done, or not this user's task.
-			existing, err := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{ID: store.UUID(id), UserID: store.UUID(userID)})
+			existing, err := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{ID: pgids.UUID(id), UserID: pgids.UUID(userID)})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return sharederrors.NotFound("tasks.Complete", "task not found")
 			}
@@ -66,7 +67,7 @@ func (r *Repository) Complete(ctx context.Context, id, userID ids.ID, now time.T
 		}
 		result = store.TaskFromRow(row)
 
-		return r.events.Write(ctx, tx, api.TaskCompletedEventType, api.TaskCompletedEventVersion, result.ID, api.TaskCompletedEvent{
+		return r.events.Write(ctx, tx, result.ID, api.TaskCompletedEvent{
 			TaskID:      result.ID.String(),
 			UserID:      result.UserID.String(),
 			Title:       result.Title,
@@ -89,10 +90,10 @@ func (r *Repository) Reopen(ctx context.Context, id, userID ids.ID, now time.Tim
 	var result domain.Task
 	err := database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
 		q := tasksdb.New(tx)
-		row, err := q.ReopenTask(ctx, tasksdb.ReopenTaskParams{ID: store.UUID(id), UserID: store.UUID(userID), Now: store.Timestamptz(now)})
+		row, err := q.ReopenTask(ctx, tasksdb.ReopenTaskParams{ID: pgids.UUID(id), UserID: pgids.UUID(userID), Now: store.Timestamptz(now)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Already todo, or not this user's task.
-			existing, err := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{ID: store.UUID(id), UserID: store.UUID(userID)})
+			existing, err := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{ID: pgids.UUID(id), UserID: pgids.UUID(userID)})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return sharederrors.NotFound("tasks.FindByIDAndUserID", "task not found")
 			}
@@ -106,7 +107,7 @@ func (r *Repository) Reopen(ctx context.Context, id, userID ids.ID, now time.Tim
 			return sharederrors.Wrap("tasks.Reopen", err)
 		}
 		result = store.TaskFromRow(row)
-		return r.events.Write(ctx, tx, api.TaskUpdatedEventType, api.TaskUpdatedEventVersion, result.ID, api.SnapshotOf(result))
+		return r.events.Write(ctx, tx, result.ID, api.TaskUpdatedEvent{TaskSnapshot: api.SnapshotOf(result)})
 	})
 	if err != nil {
 		return domain.Task{}, err

@@ -15,6 +15,7 @@ import (
 	"github.com/aedst/server/internal/modules/tasks/features/reminders/application"
 	"github.com/aedst/server/internal/modules/tasks/infrastructure/store"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 	sharedtime "github.com/aedst/server/internal/shared/time"
@@ -41,19 +42,19 @@ func (r *Repository) MarkDueSoon(ctx context.Context, id, userID ids.ID, dueDate
 	published := false
 	err := database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
 		q := tasksdb.New(tx)
-		_, err := q.MarkDueSoon(ctx, tasksdb.MarkDueSoonParams{ID: store.UUID(id), UserID: store.UUID(userID), DueDate: store.Timestamptz(dueDate)})
+		_, err := q.MarkDueSoon(ctx, tasksdb.MarkDueSoonParams{ID: pgids.UUID(id), UserID: pgids.UUID(userID), DueDate: store.Timestamptz(dueDate)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil // already published, done, deleted, or due date moved
 		}
 		if err != nil {
 			return sharederrors.Wrap("tasks.MarkDueSoon", err)
 		}
-		row, err := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{ID: store.UUID(id), UserID: store.UUID(userID)})
+		row, err := q.FindTaskByIDAndUserID(ctx, tasksdb.FindTaskByIDAndUserIDParams{ID: pgids.UUID(id), UserID: pgids.UUID(userID)})
 		if err != nil {
 			return sharederrors.Wrap("tasks.MarkDueSoon", err)
 		}
 		published = true
-		return r.events.Write(ctx, tx, api.TaskDueSoonEventType, api.TaskDueSoonEventVersion, id, api.TaskDueSoonEvent{
+		return r.events.Write(ctx, tx, id, api.TaskDueSoonEvent{
 			TaskID:     id.String(),
 			UserID:     userID.String(),
 			Title:      row.Title,

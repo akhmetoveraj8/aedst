@@ -6,26 +6,24 @@ import (
 	"fmt"
 
 	"github.com/aedst/server/internal/modules/admin/domain"
-	notificationsapi "github.com/aedst/server/internal/modules/notifications/api"
-	tasksapi "github.com/aedst/server/internal/modules/tasks/api"
+	"github.com/aedst/server/internal/platform/operator"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 	sharedtime "github.com/aedst/server/internal/shared/time"
 )
 
 // Applier performs a pending audit entry's effect through the owning module's
-// operator API and resolves the entry. It is what the admin.apply job runs.
+// operator command (its Apply) and resolves the entry. It is what the admin.apply
+// job runs.
 type Applier struct {
-	audit         AuditStore
-	tasks         tasksapi.OperatorService
-	notifications notificationsapi.Operator
-	clock         sharedtime.Clock
+	audit    AuditStore
+	commands *operator.Registry
+	clock    sharedtime.Clock
 }
 
-// NewApplier builds the Applier. Either owner may be nil when that module is
-// hosted in this process (its entries are never pending).
-func NewApplier(audit AuditStore, tasks tasksapi.OperatorService, notifications notificationsapi.Operator, clock sharedtime.Clock) *Applier {
-	return &Applier{audit: audit, tasks: tasks, notifications: notifications, clock: clock}
+// NewApplier builds the Applier over the operator commands the owners offered.
+func NewApplier(audit AuditStore, commands *operator.Registry, clock sharedtime.Clock) *Applier {
+	return &Applier{audit: audit, commands: commands, clock: clock}
 }
 
 // Apply runs entry id's effect. It returns nil when the entry is resolved (applied
@@ -61,43 +59,16 @@ func (a *Applier) Apply(ctx context.Context, id ids.ID, lastAttempt bool) error 
 	}
 }
 
+// perform calls the command's Apply with the invocation the entry recorded: its
+// target and, as arguments, its metadata (what auditFirst stored), keyed on the
+// entry id so a retry never repeats the effect.
 func (a *Applier) perform(ctx context.Context, e domain.AuditEntry) (map[string]any, error) {
-	key := e.ID.String()
-	switch e.Action {
-	case domain.ActionDeleteTask:
-		if a.tasks == nil {
-			return nil, errNotConfigured("tasks operator")
-		}
-		taskID, err := ids.Parse(e.TargetID)
-		if err != nil {
-			return nil, sharederrors.Validation("admin.apply", "audit entry has an invalid task id")
-		}
-		owner, err := a.tasks.DeleteTask(ctx, key, taskID)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"owner_id": owner.String()}, nil
-	case domain.ActionBroadcastNotification:
-		if a.notifications == nil {
-			return nil, errNotConfigured("notifications operator")
-		}
-		var user *ids.ID
-		if e.TargetKind == domain.TargetUser {
-			id, err := ids.Parse(e.TargetID)
-			if err != nil {
-				return nil, sharederrors.Validation("admin.apply", "audit entry has an invalid user id")
-			}
-			user = &id
-		}
-		b := notificationsapi.Broadcast{Title: str(e.Metadata, "title"), Body: str(e.Metadata, "body"), Link: str(e.Metadata, "link")}
-		n, err := a.notifications.BroadcastIdempotent(ctx, key, user, b)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]any{"recipients": n}, nil
-	default:
-		return nil, sharederrors.Validation("admin.apply", fmt.Sprintf("unknown audited action %q", e.Action))
+	c, ok := a.commands.Lookup(e.Action)
+	if !ok {
+		return nil, sharederrors.Validation("admin.apply", fmt.Sprintf("no module offers the audited action %q in this process", e.Action))
 	}
+	inv := operator.Invocation{Target: operator.Target{Kind: e.TargetKind, ID: e.TargetID}, Args: operator.Args(e.Metadata)}
+	return c.Apply(ctx, e.ID.String(), inv)
 }
 
 func (a *Applier) resolve(ctx context.Context, e domain.AuditEntry, to domain.State, failure string, result map[string]any) error {
@@ -133,9 +104,4 @@ func failureText(err error) string {
 		return se.Message
 	}
 	return "internal error"
-}
-
-func str(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
 }

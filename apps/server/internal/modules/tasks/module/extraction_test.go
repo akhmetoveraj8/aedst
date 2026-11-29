@@ -115,15 +115,15 @@ func TestExtraction_ACallCrossesTheNetworkBetweenTwoProcesses(t *testing.T) {
 	if planB.Hosts("tasks") || !slices.Equal(planB.Names(), []string{ownershipConsumer}) || !slices.Equal(names(planB.Remote), []string{"tasks"}) {
 		t.Fatalf("process B hosts %v and reaches %v, want to host only the consumer and reach tasks", planB.Names(), names(planB.Remote))
 	}
-	envB := &modulekit.Env{Config: cfgB}
+	envB := modulekit.NewEnv(cfgB, nil, nil)
 	for _, m := range planB.Remote {
 		// No HTTPClient override: the production client (deadline, breaker, rate limit, tracing).
-		if err := m.Remote(envB, modulekit.RemoteTarget{Name: m.Name, BaseURL: cfgB.Topology.Remote[m.Name]}); err != nil {
+		if err := m.Remote(envB.For(m.Name), modulekit.RemoteTarget{Name: m.Name, BaseURL: cfgB.Topology.Remote[m.Name]}); err != nil {
 			t.Fatalf("remote %s: %v", m.Name, err)
 		}
 	}
 	for _, m := range planB.Local {
-		if err := m.Setup(context.Background(), envB); err != nil {
+		if err := m.Setup(context.Background(), envB.For(m.Name)); err != nil {
 			t.Fatalf("setup %s: %v", m.Name, err)
 		}
 	}

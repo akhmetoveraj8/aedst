@@ -79,7 +79,12 @@ func run(ctx context.Context) error {
 	}()
 
 	a := &app{cfg: cfg, logger: logger, clock: sharedtime.Real{}}
-	a.env = &modulekit.Env{Config: cfg, Logger: logger, Clock: a.clock}
+	a.env = modulekit.NewEnv(cfg, logger, a.clock)
+	// Each module owns its configuration (Module.Config): parsed and validated
+	// here, with config.Load's fail-fast semantics, before anything is opened.
+	if err := a.env.LoadModuleConfigs(nil); err != nil {
+		return err
+	}
 	// Modules close their own resources first (they were opened last), then the
 	// pools they used.
 	defer a.close()
@@ -119,7 +124,7 @@ func (a *app) serve(ctx context.Context, rt *httpRuntime) error {
 	cfg, logger := a.cfg, a.logger
 	jobsWork := platformjobs.Works(cfg.Jobs.Queues)
 	if jobsWork {
-		if err := platformjobs.Start(context.WithoutCancel(ctx), a.env.Jobs); err != nil {
+		if err := platformjobs.Start(context.WithoutCancel(ctx), a.jobs); err != nil {
 			return err
 		}
 		for _, c := range a.moduleJobs {
@@ -162,7 +167,7 @@ func (a *app) serve(ctx context.Context, rt *httpRuntime) error {
 			errs = append(errs, rt.metrics.Shutdown(shutdownCtx))
 		}
 		if jobsWork {
-			errs = append(errs, platformjobs.Stop(shutdownCtx, a.env.Jobs))
+			errs = append(errs, platformjobs.Stop(shutdownCtx, a.jobs))
 			for _, c := range a.moduleJobs {
 				errs = append(errs, platformjobs.Stop(shutdownCtx, c))
 			}

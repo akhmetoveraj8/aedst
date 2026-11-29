@@ -13,7 +13,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 SQUAWK_VERSION="${SQUAWK_VERSION:-2.73.0}"
-MODULES="${MODULES:-platform auth tasks notifications search media admin integrity appattest webhooks}"
+# Every schema directory under migrations/ (derived, see scripts/migration-modules.sh);
+# MODULES="tasks admin" narrows the run. File names may be sequential (00001_x.sql) or
+# goose timestamps (20261129120000_x.sql); both are linted the same way.
+MODULES="${MODULES:-$(bash scripts/migration-modules.sh | tr '\n' ' ')}"
 
 if command -v squawk >/dev/null 2>&1; then
   run_squawk() { squawk "$@"; }

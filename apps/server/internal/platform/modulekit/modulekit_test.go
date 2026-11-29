@@ -3,6 +3,8 @@ package modulekit
 import (
 	"strings"
 	"testing"
+
+	"github.com/aedst/server/internal/platform/config"
 )
 
 func names(mods []Module) []string {
@@ -70,7 +72,7 @@ type hello struct{}
 func (hello) Greet() string { return "hi" }
 
 func TestProvideLookupRequire(t *testing.T) {
-	env := &Env{}
+	env := NewEnv(config.Config{}, nil, nil)
 	if _, ok := Lookup[greeter](env); ok {
 		t.Fatal("Lookup found a service nobody provided")
 	}

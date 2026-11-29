@@ -14,16 +14,21 @@ import (
 	"github.com/aedst/server/internal/platform/events/ingest"
 	"github.com/aedst/server/internal/platform/httpserver"
 	"github.com/aedst/server/internal/platform/modulekit"
+	"github.com/aedst/server/internal/platform/operator"
 	"github.com/aedst/server/internal/platform/realtime"
+	"github.com/aedst/server/internal/platform/serviceauth"
 )
 
 // bindRemoteModules runs the Remote hook of every unit this process does not host
 // but a hosted unit requires: it provides the unit's api/ interfaces as network
 // clients, so the Setup of the units that Require them is unchanged.
-func (a *app) bindRemoteModules(context.Context) error {
+func (a *app) bindRemoteModules(ctx context.Context) error {
+	if src := serviceauth.New(ctx, a.cfg.ServiceIdentity, nil); src != nil {
+		a.env.ServiceToken = operator.TokenSource(src)
+	}
 	for _, m := range a.remote {
 		target := modulekit.RemoteTarget{Name: m.Name, BaseURL: a.cfg.Topology.Remote[m.Name]}
-		if err := m.Remote(a.env, target); err != nil {
+		if err := m.Remote(a.env.For(m.Name), target); err != nil {
 			return fmt.Errorf("module %s: remote %s: %w", m.Name, target.BaseURL, err)
 		}
 	}
@@ -38,11 +43,11 @@ func (a *app) wireModules(ctx context.Context) error {
 		if m.Setup == nil {
 			continue
 		}
-		if err := m.Setup(ctx, a.env); err != nil {
+		if err := m.Setup(ctx, a.env.For(m.Name)); err != nil {
 			return fmt.Errorf("module %s: %w", m.Name, err)
 		}
 	}
-	return nil
+	return a.plan.VerifySubscriptions(a.env.Events)
 }
 
 // eventIngestPolicy is the role-policy key of EventIngestService (every procedure).
@@ -59,7 +64,7 @@ func (a *app) mountEventIngest(rpc *modulekit.Mounter) {
 		return
 	}
 	modulekit.Mount(rpc, eventsv1connect.RegisterEventIngestServiceHandler,
-		eventsv1connect.EventIngestServiceHandler(ingest.NewHandler(a.env.Events, a.env.Jobs)), ingestRequestBytes)
+		eventsv1connect.EventIngestServiceHandler(ingest.NewHandler(a.env.Events, a.jobs)), ingestRequestBytes)
 }
 
 // mountRealtime mounts RealtimeService when the NATS bridge is enabled
@@ -81,7 +86,7 @@ func (a *app) mountModules(rpc *modulekit.Mounter) error {
 		if m.Mount == nil {
 			continue
 		}
-		if err := m.Mount(a.env, rpc); err != nil {
+		if err := m.Mount(a.env.For(m.Name), rpc); err != nil {
 			return fmt.Errorf("module %s: mount: %w", m.Name, err)
 		}
 	}
@@ -110,7 +115,7 @@ func (a *app) procedureLimits(known, public map[string]bool) (map[string]httpser
 	defaults := map[string]httpserver.ProcedureLimit{}
 	for _, m := range a.mods {
 		if m.RateLimits != nil {
-			maps.Copy(defaults, m.RateLimits(a.cfg))
+			maps.Copy(defaults, m.RateLimits(a.env.For(m.Name)))
 		}
 	}
 	configured, err := httpserver.ParseProcedureLimits(a.cfg.HTTP.ProcedureRateLimits)

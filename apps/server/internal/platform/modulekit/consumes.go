@@ -3,6 +3,7 @@ package modulekit
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/aedst/server/internal/platform/events"
 )
@@ -56,4 +57,24 @@ func (p Plan) ConsumingUnits() []string {
 		}
 	}
 	return out
+}
+
+// VerifySubscriptions fails when a hosted unit runs a consumer it does not
+// declare in Module.Consumes: another process would not catalogue it, and its
+// producers would silently drop the unit's deliveries in the next topology. A
+// unit may run fewer than it declares (a switched-off feature). Consumers that
+// belong to no unit (platform bridges such as natsbridge) are not checked. Call
+// it after every Setup.
+func (p Plan) VerifySubscriptions(registry *events.Registry) error {
+	for _, s := range registry.Hosted() {
+		for _, m := range p.Local {
+			if !strings.HasPrefix(s.Consumer, strings.ReplaceAll(m.Name, "/", "_")+".") {
+				continue
+			}
+			if !slices.Contains(m.Consumes, s) {
+				return fmt.Errorf("modulekit: unit %q subscribes %s to %s but does not declare it in Consumes (subscribe through its events.Bindings table)", m.Name, s.Consumer, s.EventType)
+			}
+		}
+	}
+	return nil
 }

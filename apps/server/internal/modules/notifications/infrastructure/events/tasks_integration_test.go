@@ -33,7 +33,7 @@ func TestTaskCompleted_ProjectsOneNotificationPerEvent(t *testing.T) {
 	pool := postgrestest.NewPool(t, "notifications")
 	repo := notificationspostgres.NewRepository(pool, nil)
 	registry := platformevents.NewRegistry()
-	events.SubscribeTaskCompleted(registry, pool, repo)
+	events.Subscribe(registry, pool, repo)
 	svc := application.NewService(repo, sharedtime.Real{})
 	ctx := context.Background()
 
@@ -102,7 +102,7 @@ func TestTaskCompleted_ProjectsOneNotificationPerEvent(t *testing.T) {
 func TestTaskCompleted_MalformedPayloadFails(t *testing.T) {
 	pool := postgrestest.NewPool(t, "notifications")
 	registry := platformevents.NewRegistry()
-	events.SubscribeTaskCompleted(registry, pool, notificationspostgres.NewRepository(pool, nil))
+	events.Subscribe(registry, pool, notificationspostgres.NewRepository(pool, nil))
 
 	err := registry.Dispatch(context.Background(), platformevents.Event{ID: ids.New(), Type: tasksapi.TaskCompletedEventType, Payload: []byte(`{"user_id":"nope"}`)})
 	if err == nil {

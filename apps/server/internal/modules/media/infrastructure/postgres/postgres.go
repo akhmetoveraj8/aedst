@@ -21,6 +21,8 @@ import (
 	"github.com/aedst/server/internal/modules/media/domain"
 	mediajobs "github.com/aedst/server/internal/modules/media/infrastructure/jobs"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
+	"github.com/aedst/server/internal/platform/events"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
 	"github.com/aedst/server/internal/shared/pagination"
@@ -53,9 +55,9 @@ var _ application.Repository = (*Repository)(nil)
 
 func (r *Repository) Create(ctx context.Context, m domain.Media) (domain.Media, error) {
 	row, err := mediadb.New(r.pool).CreateMedia(ctx, mediadb.CreateMediaParams{
-		ID: toPgUUID(m.ID), OwnerID: toPgUUID(m.OwnerID), Kind: string(m.Kind), Filename: m.Filename,
+		ID: pgids.UUID(m.ID), OwnerID: pgids.UUID(m.OwnerID), Kind: string(m.Kind), Filename: m.Filename,
 		ContentType: m.ContentType, DeclaredSize: m.DeclaredSize, ObjectKey: m.ObjectKey, Sha256: m.SHA256,
-		TaskID: toPgUUIDPtr(m.TaskID), CreatedAt: toTS(m.CreatedAt),
+		TaskID: pgids.UUIDPtr(m.TaskID), CreatedAt: toTS(m.CreatedAt),
 	})
 	if err != nil {
 		return domain.Media{}, sharederrors.Wrap("media.Create", err)
@@ -64,7 +66,7 @@ func (r *Repository) Create(ctx context.Context, m domain.Media) (domain.Media, 
 }
 
 func (r *Repository) Get(ctx context.Context, owner, id ids.ID) (domain.Media, error) {
-	row, err := mediadb.New(r.pool).GetMedia(ctx, mediadb.GetMediaParams{ID: toPgUUID(id), OwnerID: toPgUUID(owner)})
+	row, err := mediadb.New(r.pool).GetMedia(ctx, mediadb.GetMediaParams{ID: pgids.UUID(id), OwnerID: pgids.UUID(owner)})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Media{}, sharederrors.NotFound("media.Get", "media not found")
 	}
@@ -76,7 +78,7 @@ func (r *Repository) Get(ctx context.Context, owner, id ids.ID) (domain.Media, e
 
 // GetByID is the worker's unscoped read.
 func (r *Repository) GetByID(ctx context.Context, id ids.ID) (domain.Media, error) {
-	row, err := mediadb.New(r.pool).GetMediaByID(ctx, toPgUUID(id))
+	row, err := mediadb.New(r.pool).GetMediaByID(ctx, pgids.UUID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Media{}, sharederrors.NotFound("media.GetByID", "media not found")
 	}
@@ -102,7 +104,7 @@ func (r *Repository) attachVariants(ctx context.Context, db mediadb.DBTX, items 
 	pg := make([]pgtype.UUID, len(items))
 	for i, m := range items {
 		idx[m.ID] = i
-		pg[i] = toPgUUID(m.ID)
+		pg[i] = pgids.UUID(m.ID)
 	}
 	rows, err := mediadb.New(db).ListVariants(ctx, pg)
 	if err != nil {
@@ -124,7 +126,7 @@ func (r *Repository) StartProcessing(ctx context.Context, owner, id ids.ID, size
 		ok     bool
 	)
 	err := database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
-		row, err := mediadb.New(tx).StartProcessing(ctx, mediadb.StartProcessingParams{SizeBytes: size, Now: toTS(now), ID: toPgUUID(id), OwnerID: toPgUUID(owner)})
+		row, err := mediadb.New(tx).StartProcessing(ctx, mediadb.StartProcessingParams{SizeBytes: size, Now: toTS(now), ID: pgids.UUID(id), OwnerID: pgids.UUID(owner)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -144,7 +146,7 @@ func (r *Repository) StartProcessing(ctx context.Context, owner, id ids.ID, size
 }
 
 func (r *Repository) MarkFailed(ctx context.Context, id ids.ID, reason string, now time.Time) error {
-	if _, err := mediadb.New(r.pool).MarkFailed(ctx, mediadb.MarkFailedParams{Reason: reason, Now: toTS(now), ID: toPgUUID(id)}); err != nil {
+	if _, err := mediadb.New(r.pool).MarkFailed(ctx, mediadb.MarkFailedParams{Reason: reason, Now: toTS(now), ID: pgids.UUID(id)}); err != nil {
 		return sharederrors.Wrap("media.MarkFailed", err)
 	}
 	return nil
@@ -159,14 +161,14 @@ func (r *Repository) MarkReady(ctx context.Context, id ids.ID, width, height int
 		for _, v := range variants {
 			// querylint:loop-ok a media has a handful of variants (one per kind), written in a River job, not on a request path
 			if err := q.UpsertVariant(ctx, mediadb.UpsertVariantParams{
-				MediaID: toPgUUID(id), Kind: string(v.Kind), ObjectKey: v.ObjectKey, ContentType: v.ContentType,
+				MediaID: pgids.UUID(id), Kind: string(v.Kind), ObjectKey: v.ObjectKey, ContentType: v.ContentType,
 				Width: int32(v.Width), Height: int32(v.Height), SizeBytes: v.SizeBytes,
 			}); err != nil {
 				return sharederrors.Wrap("media.MarkReady.variant", err)
 			}
 		}
 		now := r.clock.Now()
-		row, err := q.MarkReady(ctx, mediadb.MarkReadyParams{Width: int32(width), Height: int32(height), DurationMs: durationMs, Now: toTS(now), ID: toPgUUID(id)})
+		row, err := q.MarkReady(ctx, mediadb.MarkReadyParams{Width: int32(width), Height: int32(height), DurationMs: durationMs, Now: toTS(now), ID: pgids.UUID(id)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -181,18 +183,18 @@ func (r *Repository) MarkReady(ctx context.Context, id ids.ID, width, height int
 		if m.TaskID != nil {
 			evt.TaskID = m.TaskID.String()
 		}
-		return r.writeEvent(ctx, tx, api.MediaReadyEventType, api.MediaReadyEventVersion, m.ID, evt)
+		return r.writeEvent(ctx, tx, m.ID, evt)
 	})
 }
 
 func (r *Repository) Delete(ctx context.Context, owner, id ids.ID, now time.Time) error {
 	return database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
 		q := mediadb.New(tx)
-		variants, err := q.ListVariants(ctx, []pgtype.UUID{toPgUUID(id)})
+		variants, err := q.ListVariants(ctx, []pgtype.UUID{pgids.UUID(id)})
 		if err != nil {
 			return sharederrors.Wrap("media.Delete", err)
 		}
-		row, err := q.DeleteMedia(ctx, mediadb.DeleteMediaParams{ID: toPgUUID(id), OwnerID: toPgUUID(owner)})
+		row, err := q.DeleteMedia(ctx, mediadb.DeleteMediaParams{ID: pgids.UUID(id), OwnerID: pgids.UUID(owner)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return sharederrors.NotFound("media.Delete", "media not found")
 		}
@@ -206,7 +208,7 @@ func (r *Repository) Delete(ctx context.Context, owner, id ids.ID, now time.Time
 		if _, err := r.jobs.InsertTx(ctx, tx, mediajobs.DeleteObjectsArgs{Keys: keys}, nil); err != nil {
 			return sharederrors.Wrap("media.Delete.enqueue", err)
 		}
-		return r.writeEvent(ctx, tx, api.MediaDeletedEventType, api.MediaDeletedEventVersion, id, api.MediaDeletedEvent{
+		return r.writeEvent(ctx, tx, id, api.MediaDeletedEvent{
 			MediaID: id.String(), UserID: owner.String(), DeletedAt: now, Version: int(row.Version) + 1,
 		})
 	})
@@ -244,16 +246,16 @@ func (r *Repository) PurgeAbandoned(ctx context.Context, cutoff time.Time, limit
 
 func (r *Repository) List(ctx context.Context, p application.ListParams) (application.ListResult, error) {
 	cursorKey := pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}
-	cursorID := pgtype.UUID{Bytes: [16]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, Valid: true}
+	cursorID := pgids.Max
 	if p.After != nil {
-		cursorKey, cursorID = toTS(p.After.Key), toPgUUID(p.After.ID)
+		cursorKey, cursorID = toTS(p.After.Key), pgids.UUID(p.After.ID)
 	}
 	kinds := make([]string, len(p.Kinds))
 	for i, k := range p.Kinds {
 		kinds[i] = string(k)
 	}
 	rows, err := mediadb.New(r.pool).ListMediaPage(ctx, mediadb.ListMediaPageParams{
-		OwnerID: toPgUUID(p.OwnerID), TaskID: toPgUUIDPtr(p.TaskID), Kinds: kinds,
+		OwnerID: pgids.UUID(p.OwnerID), TaskID: pgids.UUIDPtr(p.TaskID), Kinds: kinds,
 		CursorKey: cursorKey, CursorID: cursorID, PageLimit: int32(p.Limit) + 1,
 	})
 	if err != nil {
@@ -281,8 +283,8 @@ func (r *Repository) Totals(ctx context.Context) (int64, int64, error) {
 	return row.Total, row.Bytes, nil
 }
 
-func (r *Repository) writeEvent(ctx context.Context, tx pgx.Tx, eventType string, version uint32, key ids.ID, payload any) error {
-	if _, err := r.events.Publish(ctx, tx, eventType, version, key, payload); err != nil {
+func (r *Repository) writeEvent(ctx context.Context, tx pgx.Tx, key ids.ID, payload events.Payload) error {
+	if _, err := events.Publish(ctx, r.events, tx, key, payload); err != nil {
 		return sharederrors.Wrap("media.writeEvent", err)
 	}
 	return nil
@@ -304,12 +306,3 @@ func fromDB(row mediadb.MediaMedium) domain.Media {
 }
 
 func toTS(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
-
-func toPgUUID(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: !id.IsNil()} }
-
-func toPgUUIDPtr(id *ids.ID) pgtype.UUID {
-	if id == nil {
-		return pgtype.UUID{}
-	}
-	return toPgUUID(*id)
-}

@@ -150,16 +150,6 @@ func TestConfig_ValidateFeatures(t *testing.T) {
 		{"bad storage provider", func(c *config.Config) {
 			c.Storage = config.StorageConfig{Bucket: "b", Provider: "gcs", UploadURLTTLSeconds: 1, DownloadURLTTLSeconds: 1}
 		}, "AEDST_STORAGE_PROVIDER"},
-		{"integrity enabled without packages", func(c *config.Config) {
-			c.Integrity = config.IntegrityConfig{Enabled: true, MaxTokenAgeSeconds: 300, TimeoutSeconds: 10, MinDeviceLevel: "device"}
-		}, "AEDST_INTEGRITY_ALLOWED_PACKAGES"},
-		{"integrity bad device level", func(c *config.Config) {
-			c.Integrity = config.IntegrityConfig{Enabled: true, AllowedPackages: []string{"a.b"}, MaxTokenAgeSeconds: 300, TimeoutSeconds: 10, MinDeviceLevel: "paranoid"}
-		}, "AEDST_INTEGRITY_MIN_DEVICE_LEVEL"},
-		{"integrity disabled needs nothing", func(c *config.Config) { c.Integrity = config.IntegrityConfig{MinDeviceLevel: "bogus"} }, ""},
-		{"valid integrity", func(c *config.Config) {
-			c.Integrity = config.IntegrityConfig{Enabled: true, AllowedPackages: []string{"a.b"}, MaxTokenAgeSeconds: 300, TimeoutSeconds: 10, MinDeviceLevel: "strong"}
-		}, ""},
 		{"vapid without subject", func(c *config.Config) { c.Push.VAPIDPrivateKey = "k" }, "AEDST_PUSH_VAPID_SUBJECT"},
 		{"imgproxy without bucket", func(c *config.Config) {
 			c.Imgproxy = config.ImgproxyConfig{Enabled: true, URL: "https://img.example.com", Key: "00ff", Salt: "00ff"}

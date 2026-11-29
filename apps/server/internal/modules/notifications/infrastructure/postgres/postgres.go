@@ -19,6 +19,7 @@ import (
 	"github.com/aedst/server/internal/modules/notifications/domain"
 	notificationsjobs "github.com/aedst/server/internal/modules/notifications/infrastructure/jobs"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	"github.com/aedst/server/internal/platform/idempotency"
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
@@ -47,14 +48,14 @@ var (
 // source event is a no-op (UNIQUE source_event_id) and enqueues nothing.
 func (r *Repository) InsertTx(ctx context.Context, tx pgx.Tx, n domain.Notification) error {
 	_, err := notificationsdb.New(tx).InsertNotification(ctx, notificationsdb.InsertNotificationParams{
-		ID:            toPgUUID(n.ID),
-		UserID:        toPgUUID(n.UserID),
+		ID:            pgids.UUID(n.ID),
+		UserID:        pgids.UUID(n.UserID),
 		Kind:          string(n.Kind),
 		Title:         n.Title,
 		Body:          n.Body,
 		Link:          n.Link,
-		SubjectID:     toPgUUIDPtr(n.SubjectID),
-		SourceEventID: toPgUUID(n.SourceEventID),
+		SubjectID:     pgids.UUIDPtr(n.SubjectID),
+		SourceEventID: pgids.UUID(n.SourceEventID),
 		CreatedAt:     pgtype.Timestamptz{Time: n.CreatedAt, Valid: true},
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -153,10 +154,10 @@ func (r *Repository) BroadcastIdempotent(ctx context.Context, key string, userID
 func (r *Repository) List(ctx context.Context, params application.ListParams) (application.ListResult, error) {
 	// Open cursor for the first page: every row sorts before it (DESC).
 	cursorKey := pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true}
-	cursorID := pgtype.UUID{Bytes: [16]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, Valid: true}
+	cursorID := pgids.Max
 	if params.After != nil {
 		cursorKey = pgtype.Timestamptz{Time: params.After.Key, Valid: true}
-		cursorID = toPgUUID(params.After.ID)
+		cursorID = pgids.UUID(params.After.ID)
 	}
 	q := notificationsdb.New(r.pool)
 	var (
@@ -165,11 +166,11 @@ func (r *Repository) List(ctx context.Context, params application.ListParams) (a
 	)
 	if params.UnreadOnly {
 		rows, err = q.ListUnreadNotifications(ctx, notificationsdb.ListUnreadNotificationsParams{
-			UserID: toPgUUID(params.UserID), CursorKey: cursorKey, CursorID: cursorID, PageLimit: int32(params.Limit) + 1,
+			UserID: pgids.UUID(params.UserID), CursorKey: cursorKey, CursorID: cursorID, PageLimit: int32(params.Limit) + 1,
 		})
 	} else {
 		rows, err = q.ListNotifications(ctx, notificationsdb.ListNotificationsParams{
-			UserID: toPgUUID(params.UserID), CursorKey: cursorKey, CursorID: cursorID, PageLimit: int32(params.Limit) + 1,
+			UserID: pgids.UUID(params.UserID), CursorKey: cursorKey, CursorID: cursorID, PageLimit: int32(params.Limit) + 1,
 		})
 	}
 	if err != nil {
@@ -191,7 +192,7 @@ func (r *Repository) List(ctx context.Context, params application.ListParams) (a
 }
 
 func (r *Repository) CountUnread(ctx context.Context, userID ids.ID, limit int) (int, error) {
-	n, err := notificationsdb.New(r.pool).CountUnread(ctx, notificationsdb.CountUnreadParams{UserID: toPgUUID(userID), Cap: int32(limit)})
+	n, err := notificationsdb.New(r.pool).CountUnread(ctx, notificationsdb.CountUnreadParams{UserID: pgids.UUID(userID), Cap: int32(limit)})
 	if err != nil {
 		return 0, sharederrors.Wrap("notifications.CountUnread", err)
 	}
@@ -204,12 +205,12 @@ func (r *Repository) MarkRead(ctx context.Context, userID ids.ID, notificationID
 	pg := make([]pgtype.UUID, len(notificationIDs))
 	unique := map[ids.ID]bool{}
 	for i, id := range notificationIDs {
-		pg[i] = toPgUUID(id)
+		pg[i] = pgids.UUID(id)
 		unique[id] = true
 	}
 	return database.WithTx(ctx, r.pool, func(ctx context.Context, tx pgx.Tx) error {
 		q := notificationsdb.New(tx)
-		owned, err := q.CountOwnedNotifications(ctx, notificationsdb.CountOwnedNotificationsParams{UserID: toPgUUID(userID), Ids: pg})
+		owned, err := q.CountOwnedNotifications(ctx, notificationsdb.CountOwnedNotificationsParams{UserID: pgids.UUID(userID), Ids: pg})
 		if err != nil {
 			return sharederrors.Wrap("notifications.MarkRead", err)
 		}
@@ -217,7 +218,7 @@ func (r *Repository) MarkRead(ctx context.Context, userID ids.ID, notificationID
 			return sharederrors.NotFound("notifications.MarkRead", "notification not found")
 		}
 		if _, err := q.MarkNotificationsRead(ctx, notificationsdb.MarkNotificationsReadParams{
-			ReadAt: pgtype.Timestamptz{Time: at, Valid: true}, UserID: toPgUUID(userID), Ids: pg,
+			ReadAt: pgtype.Timestamptz{Time: at, Valid: true}, UserID: pgids.UUID(userID), Ids: pg,
 		}); err != nil {
 			return sharederrors.Wrap("notifications.MarkRead", err)
 		}
@@ -227,7 +228,7 @@ func (r *Repository) MarkRead(ctx context.Context, userID ids.ID, notificationID
 
 func (r *Repository) MarkAllRead(ctx context.Context, userID ids.ID, at time.Time) (int, error) {
 	n, err := notificationsdb.New(r.pool).MarkAllNotificationsRead(ctx, notificationsdb.MarkAllNotificationsReadParams{
-		ReadAt: pgtype.Timestamptz{Time: at, Valid: true}, UserID: toPgUUID(userID),
+		ReadAt: pgtype.Timestamptz{Time: at, Valid: true}, UserID: pgids.UUID(userID),
 	})
 	if err != nil {
 		return 0, sharederrors.Wrap("notifications.MarkAllRead", err)
@@ -262,8 +263,8 @@ func (r *Repository) PurgeDisabledDevices(ctx context.Context, cutoff time.Time,
 
 func (r *Repository) UpsertDevice(ctx context.Context, d domain.Device) (ids.ID, error) {
 	id, err := notificationsdb.New(r.pool).UpsertPushDevice(ctx, notificationsdb.UpsertPushDeviceParams{
-		ID:          toPgUUID(d.ID),
-		UserID:      toPgUUID(d.UserID),
+		ID:          pgids.UUID(d.ID),
+		UserID:      pgids.UUID(d.UserID),
 		Platform:    string(d.Platform),
 		Address:     d.Address,
 		P256dh:      d.P256dh,
@@ -281,7 +282,7 @@ func (r *Repository) UpsertDevice(ctx context.Context, d domain.Device) (ids.ID,
 }
 
 func (r *Repository) CountActiveDevices(ctx context.Context, userID ids.ID) (int, error) {
-	n, err := notificationsdb.New(r.pool).CountActivePushDevices(ctx, toPgUUID(userID))
+	n, err := notificationsdb.New(r.pool).CountActivePushDevices(ctx, pgids.UUID(userID))
 	if err != nil {
 		return 0, sharederrors.Wrap("notifications.CountActiveDevices", err)
 	}
@@ -298,7 +299,7 @@ func (r *Repository) CountAllActiveDevices(ctx context.Context) (int64, error) {
 
 func (r *Repository) UnregisterDevice(ctx context.Context, userID, deviceID ids.ID, at time.Time) error {
 	n, err := notificationsdb.New(r.pool).UnregisterPushDevice(ctx, notificationsdb.UnregisterPushDeviceParams{
-		At: pgtype.Timestamptz{Time: at, Valid: true}, ID: toPgUUID(deviceID), UserID: toPgUUID(userID),
+		At: pgtype.Timestamptz{Time: at, Valid: true}, ID: pgids.UUID(deviceID), UserID: pgids.UUID(userID),
 	})
 	if err != nil {
 		return sharederrors.Wrap("notifications.UnregisterDevice", err)
@@ -310,7 +311,7 @@ func (r *Repository) UnregisterDevice(ctx context.Context, userID, deviceID ids.
 }
 
 func (r *Repository) ListActiveDevices(ctx context.Context, userID ids.ID) ([]domain.Device, error) {
-	rows, err := notificationsdb.New(r.pool).ListActivePushDevices(ctx, toPgUUID(userID))
+	rows, err := notificationsdb.New(r.pool).ListActivePushDevices(ctx, pgids.UUID(userID))
 	if err != nil {
 		return nil, sharederrors.Wrap("notifications.ListActiveDevices", err)
 	}
@@ -322,7 +323,7 @@ func (r *Repository) ListActiveDevices(ctx context.Context, userID ids.ID) ([]do
 }
 
 func (r *Repository) GetActiveDevice(ctx context.Context, id ids.ID) (domain.Device, bool, error) {
-	row, err := notificationsdb.New(r.pool).GetActivePushDevice(ctx, toPgUUID(id))
+	row, err := notificationsdb.New(r.pool).GetActivePushDevice(ctx, pgids.UUID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Device{}, false, nil
 	}
@@ -334,7 +335,7 @@ func (r *Repository) GetActiveDevice(ctx context.Context, id ids.ID) (domain.Dev
 
 func (r *Repository) DeactivateDevice(ctx context.Context, id ids.ID, at time.Time) error {
 	if err := notificationsdb.New(r.pool).DeactivatePushDevice(ctx, notificationsdb.DeactivatePushDeviceParams{
-		At: pgtype.Timestamptz{Time: at, Valid: true}, ID: toPgUUID(id),
+		At: pgtype.Timestamptz{Time: at, Valid: true}, ID: pgids.UUID(id),
 	}); err != nil {
 		return sharederrors.Wrap("notifications.DeactivateDevice", err)
 	}
@@ -358,7 +359,7 @@ func (r *Repository) EnqueueDevicePushes(ctx context.Context, notificationID ids
 }
 
 func (r *Repository) GetNotification(ctx context.Context, id ids.ID) (domain.Notification, error) {
-	row, err := notificationsdb.New(r.pool).GetNotification(ctx, toPgUUID(id))
+	row, err := notificationsdb.New(r.pool).GetNotification(ctx, pgids.UUID(id))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Notification{}, sharederrors.NotFound("notifications.Get", "notification not found")
 	}
@@ -371,7 +372,7 @@ func (r *Repository) GetNotification(ctx context.Context, id ids.ID) (domain.Not
 // --- preferences ---
 
 func (r *Repository) GetPreferences(ctx context.Context, userID ids.ID) (domain.Preferences, error) {
-	row, err := notificationsdb.New(r.pool).GetPreferences(ctx, toPgUUID(userID))
+	row, err := notificationsdb.New(r.pool).GetPreferences(ctx, pgids.UUID(userID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.DefaultPreferences(), nil
 	}
@@ -383,7 +384,7 @@ func (r *Repository) GetPreferences(ctx context.Context, userID ids.ID) (domain.
 
 func (r *Repository) SavePreferences(ctx context.Context, userID ids.ID, p domain.Preferences, at time.Time) (domain.Preferences, error) {
 	row, err := notificationsdb.New(r.pool).UpsertPreferences(ctx, notificationsdb.UpsertPreferencesParams{
-		UserID:        toPgUUID(userID),
+		UserID:        pgids.UUID(userID),
 		PushEnabled:   p.PushEnabled,
 		TaskCompleted: p.TaskCompleted,
 		TaskDueSoon:   p.TaskDueSoon,
@@ -435,15 +436,6 @@ func fromDB(row notificationsdb.NotificationsNotification) domain.Notification {
 		n.ReadAt = &row.ReadAt.Time
 	}
 	return n
-}
-
-func toPgUUID(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: !id.IsNil()} }
-
-func toPgUUIDPtr(id *ids.ID) pgtype.UUID {
-	if id == nil {
-		return pgtype.UUID{}
-	}
-	return toPgUUID(*id)
 }
 
 // RunTx runs fn in a transaction on the repository's pool (tests and

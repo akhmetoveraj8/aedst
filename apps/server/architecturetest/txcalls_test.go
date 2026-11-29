@@ -13,13 +13,12 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-const adminModule = "admin"
-
-// TestOnlyAdminCallsTxAPIMethods enforces the one sanctioned cross-module
-// transaction: the admin module opens a pgx.Tx and passes it to another module's
-// *Tx api method (apps/server/AGENTS.md, "Operator (admin) mutations"). Any other
-// module calling such a method would make a transaction span modules.
-func TestOnlyAdminCallsTxAPIMethods(t *testing.T) {
+// TestNoModuleCallsAnotherModulesTxAPIMethods: a transaction never spans modules
+// through a call. The one place an audit entry and another module's effect share a
+// transaction is an operator command (internal/platform/operator): the OWNER's
+// command receives the transaction and calls its own *Tx method; admin, the
+// auditor, calls none (apps/server/AGENTS.md, "Operator (admin) mutations").
+func TestNoModuleCallsAnotherModulesTxAPIMethods(t *testing.T) {
 	cfg := &packages.Config{
 		Mode: packages.NeedName | packages.NeedImports | packages.NeedDeps |
 			packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedFiles,
@@ -38,11 +37,11 @@ func TestOnlyAdminCallsTxAPIMethods(t *testing.T) {
 	}
 }
 
-// txCallViolations reports calls in pkgPath (a package of a non-admin module) to a
-// method whose name ends in Tx and that is declared in ANOTHER module's api package.
+// txCallViolations reports calls in pkgPath (a module package) to a method whose
+// name ends in Tx and that is declared in ANOTHER module's api package.
 func txCallViolations(pkgPath string, fset *token.FileSet, files []*ast.File, info *types.Info) []string {
 	caller := moduleOf(pkgPath)
-	if caller == "" || caller == adminModule {
+	if caller == "" {
 		return nil
 	}
 	var out []string
@@ -65,7 +64,7 @@ func txCallViolations(pkgPath string, fset *token.FileSet, files []*ast.File, in
 			}
 			owner := moduleOf(fn.Pkg().Path())
 			if owner != "" && owner != caller && layerOf(fn.Pkg().Path(), owner) == "api" {
-				out = append(out, fmt.Sprintf("%s: module %q calls %s.%s of module %q — only the admin module may call *Tx api methods",
+				out = append(out, fmt.Sprintf("%s: module %q calls %s.%s of module %q — no module calls another module's *Tx api methods (offer an operator command instead)",
 					fset.Position(call.Pos()), caller, fn.Pkg().Name(), fn.Name(), owner))
 			}
 			return true
@@ -74,9 +73,9 @@ func txCallViolations(pkgPath string, fset *token.FileSet, files []*ast.File, in
 	return out
 }
 
-// TestTxCallCheckRejectsNonAdminCaller is the negative self-test: type-checks a
-// synthetic tasks/api with a DeleteTaskTx method and a caller in media and in admin.
-func TestTxCallCheckRejectsNonAdminCaller(t *testing.T) {
+// TestTxCallCheckRejectsForeignCallers is the negative self-test: type-checks a
+// synthetic tasks/api with a DeleteTaskTx method and callers in media, tasks and admin.
+func TestTxCallCheckRejectsForeignCallers(t *testing.T) {
 	fset := token.NewFileSet()
 	apiPath := modulePrefix + "tasks/api"
 	apiPkg := checkSource(t, fset, apiPath, "api", nil, `package api
@@ -93,7 +92,7 @@ func f(a api.Admin) error { return a.DeleteTaskTx("x") }`
 	}{
 		{modulePrefix + "media/application", 1},
 		{modulePrefix + "tasks/application", 0}, // own module's api
-		{modulePrefix + "admin/application", 0}, // the sanctioned caller
+		{modulePrefix + "admin/application", 1}, // admin audits operator commands, it calls no *Tx
 	} {
 		file, info := parseAndCheck(t, fset, tc.pkgPath, deps, caller)
 		got := txCallViolations(tc.pkgPath, fset, []*ast.File{file}, info)

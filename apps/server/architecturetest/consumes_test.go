@@ -5,7 +5,6 @@ import (
 	"go/parser"
 	"go/token"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,92 +12,41 @@ import (
 
 // A unit that is not hosted by a process is still a consumer of the events that
 // process publishes. modulekit.Module.Consumes is the static catalog of what each
-// unit subscribes to (Plan.RegisterRemoteConsumers feeds it to the registry of
-// every other process); the real subscriptions are the Subscribe calls of the
-// unit's infrastructure/events. If the two drift, a producer silently drops an
-// event for the unit in the next topology, so they are compared here.
+// unit subscribes to (Plan.RegisterConsumers feeds it to every other process).
+// If the catalog and the real subscriptions drift, a producer silently drops an
+// event for the unit in the next topology. They cannot drift when both come from
+// ONE events.Bindings table in the unit's infrastructure/events: Consumes() and
+// Subscribe read the same table. This file enforces that shape; at startup
+// modulekit.Plan.VerifySubscriptions checks the running registry as well.
 
-// subscription is one (event type, consumer) pair; the event type is the
-// qualified Go expression ("<import path>.<Name>") or the literal string.
-type subscription struct{ eventType, consumer string }
-
-func (s subscription) String() string { return s.consumer + " <- " + s.eventType }
-
-// declaredConsumes returns the pairs of every []modulekit.Consume literal in files.
-func declaredConsumes(files []*ast.File) []subscription {
-	var out []subscription
-	for _, f := range files {
-		imports, consts := fileScope(f)
-		ast.Inspect(f, func(n ast.Node) bool {
-			list, ok := n.(*ast.CompositeLit)
-			if !ok {
-				return true
-			}
-			arr, ok := list.Type.(*ast.ArrayType)
-			if !ok || !isSelector(arr.Elt, "Consume") {
-				return true
-			}
-			for _, el := range list.Elts {
-				item, ok := el.(*ast.CompositeLit) // the element type is elided
-				if !ok {
-					continue
-				}
-				var s subscription
-				for _, field := range item.Elts {
-					kv, ok := field.(*ast.KeyValueExpr)
-					if !ok {
-						continue
-					}
-					key, _ := kv.Key.(*ast.Ident)
-					if key == nil {
-						continue
-					}
-					switch key.Name {
-					case "EventType":
-						s.eventType = resolveEventType(kv.Value, imports, consts)
-					case "Consumer":
-						s.consumer = resolveString(kv.Value, consts)
-					}
-				}
-				out = append(out, s)
-			}
-			return false
-		})
-	}
-	return out
+// bindingsDecl is what one infrastructure/events package declares.
+type bindingsDecl struct {
+	consumers []string // consumer names of every events.Bindings element
+	direct    []string // positions of registry.Subscribe(type, consumer, handler) calls
 }
 
-// subscribedConsumers returns the pairs a unit's infrastructure/events register:
-// calls of the shape <registry>.Subscribe(eventType, consumer, handler) and of a
-// local helper subscribe(registry, pool, eventType, consumer, handler). A call whose
-// arguments are not constants (the helper's own forwarding call) is not a
-// subscription of its own and is skipped.
-func subscribedConsumers(files []*ast.File) []subscription {
-	var out []subscription
+// scanEventsPackage finds events.Bindings literals and direct 3-argument
+// Subscribe calls in files.
+func scanEventsPackage(fset *token.FileSet, files []*ast.File) bindingsDecl {
+	var out bindingsDecl
 	for _, f := range files {
-		imports, consts := fileScope(f)
+		_, consts := fileScope(f)
 		ast.Inspect(f, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			var typeArg, consumerArg ast.Expr
-			switch fn := call.Fun.(type) {
-			case *ast.SelectorExpr:
-				if fn.Sel.Name == "Subscribe" && len(call.Args) == 3 {
-					typeArg, consumerArg = call.Args[0], call.Args[1]
+			switch x := n.(type) {
+			case *ast.CompositeLit:
+				if !isBindingsType(x.Type) {
+					return true
 				}
-			case *ast.Ident:
-				if fn.Name == "subscribe" && len(call.Args) == 5 {
-					typeArg, consumerArg = call.Args[2], call.Args[3]
+				for _, el := range x.Elts {
+					if c := bindingConsumer(el, consts); c != "" {
+						out.consumers = append(out.consumers, c)
+					}
 				}
-			}
-			if typeArg == nil {
-				return true
-			}
-			s := subscription{eventType: resolveEventType(typeArg, imports, consts), consumer: resolveString(consumerArg, consts)}
-			if s.eventType != "" && s.consumer != "" {
-				out = append(out, s)
+				return false
+			case *ast.CallExpr:
+				if sel, ok := x.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Subscribe" && len(x.Args) == 3 {
+					out.direct = append(out.direct, fset.Position(x.Pos()).String())
+				}
 			}
 			return true
 		})
@@ -106,117 +54,146 @@ func subscribedConsumers(files []*ast.File) []subscription {
 	return out
 }
 
-// diffConsumes describes how declared and subscribed differ, empty when they are
-// the same set.
-func diffConsumes(declared, subscribed []subscription) []string {
-	set := func(in []subscription) map[subscription]bool {
-		m := map[subscription]bool{}
-		for _, s := range in {
-			m[s] = true
-		}
-		return m
-	}
-	d, s := set(declared), set(subscribed)
-	var problems []string
-	for x := range s {
-		if !d[x] {
-			problems = append(problems, "subscribed in infrastructure/events but not declared in Module.Consumes: "+x.String())
-		}
-	}
-	for x := range d {
-		if !s[x] {
-			problems = append(problems, "declared in Module.Consumes but never subscribed: "+x.String())
-		}
-	}
-	sort.Strings(problems)
-	return problems
+// isBindingsType matches events.Bindings[D] (an index expression over a selector).
+func isBindingsType(e ast.Expr) bool {
+	idx, ok := e.(*ast.IndexExpr)
+	return ok && isSelector(idx.X, "Bindings")
 }
 
-func TestModuleConsumesMatchTheirSubscriptions(t *testing.T) {
+// bindingConsumer returns the Consumer of one Bindings element, written with the
+// promoted field ({EventType: ..., Consumer: ..., Handle: ...}) or through the
+// embedded struct ({Subscription: events.Subscription{...}, Handle: ...}).
+func bindingConsumer(el ast.Expr, consts map[string]string) string {
+	item, ok := el.(*ast.CompositeLit)
+	if !ok {
+		return ""
+	}
+	for _, field := range item.Elts {
+		kv, ok := field.(*ast.KeyValueExpr)
+		if !ok {
+			continue
+		}
+		key, _ := kv.Key.(*ast.Ident)
+		if key != nil && key.Name == "Consumer" {
+			return resolveString(kv.Value, consts)
+		}
+		if key == nil || key.Name != "Subscription" {
+			continue
+		}
+		sub, ok := kv.Value.(*ast.CompositeLit)
+		if !ok {
+			continue
+		}
+		for _, f := range sub.Elts {
+			if kv, ok := f.(*ast.KeyValueExpr); ok {
+				if key, _ := kv.Key.(*ast.Ident); key != nil && key.Name == "Consumer" {
+					return resolveString(kv.Value, consts)
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// handWrittenConsumes returns the positions of []modulekit.Consume literals and
+// reports how the module sets Module.Consumes: "" (not at all), "derived" (any
+// expression that is not a literal) or "literal".
+func handWrittenConsumes(fset *token.FileSet, files []*ast.File) (literals []string, field string) {
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.CompositeLit); ok {
+				if arr, ok := lit.Type.(*ast.ArrayType); ok && isSelector(arr.Elt, "Consume") {
+					literals = append(literals, fset.Position(lit.Pos()).String())
+				}
+			}
+			kv, ok := n.(*ast.KeyValueExpr)
+			if !ok {
+				return true
+			}
+			if key, _ := kv.Key.(*ast.Ident); key != nil && key.Name == "Consumes" {
+				field = "derived"
+				if _, isLit := kv.Value.(*ast.CompositeLit); isLit {
+					field = "literal"
+				}
+			}
+			return true
+		})
+	}
+	return literals, field
+}
+
+func TestConsumersAreDeclaredOnceInABindingsTable(t *testing.T) {
 	total := 0
 	defer func() {
-		// Not vacuous: the shipped consumers (notifications, search) must be seen.
-		if total < 8 {
-			t.Errorf("found %d declared consumers, want at least 8 (notifications 3 + search 5): the parser stopped matching", total)
+		// Not vacuous: the shipped consumers must be seen.
+		if total < 15 {
+			t.Errorf("found %d declared consumers, want at least 15 (notifications 3 + search 5 + webhooks 7): the parser stopped matching", total)
 		}
 	}()
 	for _, name := range moduleNames(t) {
-		_, mod := parseDir(t, filepath.Join(modulesDir, name, "module"))
-		declared := declaredConsumes(mod)
-		total += len(declared)
-		// The module's own consumers and those of its features (features/<f>/infrastructure/events).
-		dirs, _ := filepath.Glob(filepath.Join(modulesDir, name, featuresDir, "*", "infrastructure", "events"))
-		var infra []*ast.File
-		for _, dir := range append([]string{filepath.Join(modulesDir, name, "infrastructure", "events")}, dirs...) {
-			_, files := parseDir(t, dir)
-			infra = append(infra, files...)
+		fset, mod := parseDir(t, filepath.Join(modulesDir, name, "module"))
+		literals, field := handWrittenConsumes(fset, mod)
+		for _, pos := range literals {
+			t.Errorf("module %q: %s: a hand-written []modulekit.Consume: pass the Subscriptions of the events.Bindings table its infrastructure/events subscribes with", name, pos)
 		}
-		subscribed := subscribedConsumers(infra)
-		for _, p := range diffConsumes(declared, subscribed) {
-			t.Errorf("module %q: %s (keep internal/modules/%s/module Consumes equal to its infrastructure/events subscriptions)", name, p, name)
+
+		dirs, _ := filepath.Glob(filepath.Join(modulesDir, name, featuresDir, "*", "infrastructure", "events"))
+		var decl bindingsDecl
+		for _, dir := range append([]string{filepath.Join(modulesDir, name, "infrastructure", "events")}, dirs...) {
+			fs, files := parseDir(t, dir)
+			d := scanEventsPackage(fs, files)
+			decl.consumers = append(decl.consumers, d.consumers...)
+			decl.direct = append(decl.direct, d.direct...)
+		}
+		total += len(decl.consumers)
+		for _, pos := range decl.direct {
+			t.Errorf("module %q: %s: subscribes directly; declare the consumer in its events.Bindings table instead", name, pos)
+		}
+		switch {
+		case len(decl.consumers) > 0 && field != "derived":
+			t.Errorf("module %q declares %d consumers but its Register call does not set Consumes from them (Consumes: events.Consumes())", name, len(decl.consumers))
+		case len(decl.consumers) == 0 && field != "":
+			t.Errorf("module %q sets Consumes but declares no events.Bindings", name)
 		}
 		queueKey := strings.ReplaceAll(name, "/", "_") + "."
-		for _, c := range declared {
-			if !strings.HasPrefix(c.consumer, queueKey) {
-				t.Errorf("module %q: consumer %q must start with %q: the prefix selects the unit's event queue (events.QueueFor)", name, c.consumer, queueKey)
+		for _, c := range decl.consumers {
+			if !strings.HasPrefix(c, queueKey) {
+				t.Errorf("module %q: consumer %q must start with %q: the prefix selects the unit's event queue (events.QueueFor)", name, c, queueKey)
 			}
 		}
 	}
 }
 
-// The checker itself: a drifted declaration must be caught in both directions.
+// The checker itself: a hand-written catalog and a direct subscription are caught.
 func TestConsumesCheckerSelfTest(t *testing.T) {
-	const imports = `import (
-		tasksapi "x/tasks/api"
-		mediaapi "x/media/api"
-	)
-	const completed = "n.completed"
-	`
-	parse := func(body string) []*ast.File {
-		f, err := parser.ParseFile(token.NewFileSet(), "x.go", "package p\n"+imports+body, 0)
+	parse := func(body string) (*token.FileSet, []*ast.File) {
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, "x.go", "package p\nconst completed = \"n.completed\"\n"+body, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return []*ast.File{f}
+		return fset, []*ast.File{f}
 	}
-	infra := parse(`
-	func Subscribe(registry R, pool P) {
-		subscribe(registry, pool, tasksapi.DoneType, completed, nil)
-		registry.Subscribe(mediaapi.ReadyType, "n.ready", nil)
+	fset, files := parse(`
+	var bindings = events.Bindings[deps]{
+		{Subscription: events.Subscription{EventType: tasksapi.DoneType, Consumer: completed}, Handle: h},
+		{EventType: mediaapi.ReadyType, Consumer: "n.ready", Handle: h},
 	}
-	func subscribe(registry R, pool P, eventType, consumer string, h H) {
-		registry.Subscribe(eventType, consumer, nil) // forwarding call: not a subscription
-	}`)
-	subscribed := subscribedConsumers(infra)
-	if len(subscribed) != 2 {
-		t.Fatalf("subscribedConsumers found %v, want the two real subscriptions (not the helper's forwarding call)", subscribed)
+	func Subscribe(r R, d deps) { bindings.Subscribe(r, d) }`)
+	if d := scanEventsPackage(fset, files); len(d.consumers) != 2 || d.consumers[0] != "n.completed" || len(d.direct) != 0 {
+		t.Fatalf("a Bindings table was misread: %+v", d)
 	}
-
-	same := parse(`var _ = []modulekit.Consume{
-		{EventType: tasksapi.DoneType, Consumer: "n.completed"},
-		{EventType: mediaapi.ReadyType, Consumer: "n.ready"},
-	}`)
-	if p := diffConsumes(declaredConsumes(same), subscribed); len(p) != 0 {
-		t.Fatalf("an equal declaration was reported: %v", p)
+	fset, files = parse(`func Subscribe(r R) { r.Subscribe(tasksapi.DoneType, "n.completed", h) }`)
+	if d := scanEventsPackage(fset, files); len(d.direct) != 1 {
+		t.Fatalf("a direct subscription was not reported: %+v", d)
 	}
-	missing := parse(`var _ = []modulekit.Consume{{EventType: tasksapi.DoneType, Consumer: "n.completed"}}`)
-	if p := diffConsumes(declaredConsumes(missing), subscribed); len(p) != 1 || !strings.Contains(p[0], "not declared") {
-		t.Fatalf("an undeclared subscription was not reported: %v", p)
+	fset, files = parse(`func init() { modulekit.Register(modulekit.Module{Consumes: []modulekit.Consume{{EventType: "a", Consumer: "n.a"}}}) }`)
+	if lits, field := handWrittenConsumes(fset, files); len(lits) != 1 || field != "literal" {
+		t.Fatalf("a hand-written catalog was not reported: %v %q", lits, field)
 	}
-	extra := parse(`var _ = []modulekit.Consume{
-		{EventType: tasksapi.DoneType, Consumer: "n.completed"},
-		{EventType: mediaapi.ReadyType, Consumer: "n.ready"},
-		{EventType: mediaapi.ReadyType, Consumer: "n.ghost"},
-	}`)
-	if p := diffConsumes(declaredConsumes(extra), subscribed); len(p) != 1 || !strings.Contains(p[0], "never subscribed") {
-		t.Fatalf("a declaration with no subscription was not reported: %v", p)
-	}
-	wrongType := parse(`var _ = []modulekit.Consume{
-		{EventType: mediaapi.ReadyType, Consumer: "n.completed"},
-		{EventType: mediaapi.ReadyType, Consumer: "n.ready"},
-	}`)
-	if p := diffConsumes(declaredConsumes(wrongType), subscribed); len(p) != 2 {
-		t.Fatalf("a declaration with the wrong event type was not reported both ways: %v", p)
+	fset, files = parse(`func init() { modulekit.Register(modulekit.Module{Consumes: events.Consumes()}) }`)
+	if lits, field := handWrittenConsumes(fset, files); len(lits) != 0 || field != "derived" {
+		t.Fatalf("a derived catalog was reported: %v %q", lits, field)
 	}
 }
 
@@ -262,19 +239,6 @@ func resolveString(e ast.Expr, consts map[string]string) string {
 		return consts[v.Name]
 	}
 	return ""
-}
-
-// resolveEventType returns "<import path>.<Name>" for pkg.Name, or the string value.
-func resolveEventType(e ast.Expr, imports, consts map[string]string) string {
-	if sel, ok := e.(*ast.SelectorExpr); ok {
-		if pkg, ok := sel.X.(*ast.Ident); ok {
-			if path, known := imports[pkg.Name]; known {
-				return path + "." + sel.Sel.Name
-			}
-		}
-		return ""
-	}
-	return resolveString(e, consts)
 }
 
 func isSelector(e ast.Expr, name string) bool {

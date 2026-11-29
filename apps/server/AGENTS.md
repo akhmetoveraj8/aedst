@@ -31,7 +31,7 @@ just fill the template by hand. A one-line bug fix doesn't need one.
   `depguard` rules and `architecturetest/boundaries_test.go` (`task arch`).
 - `internal/platform/**` never imports `internal/modules/**` — modules depend
   on platform, never the reverse.
-- `transport` imports only its own `api/` (plus `platform` and `shared`), never `application` or `domain`; `api/` re-exports the vocabulary transport needs. `cmd/**` imports a module only through `internal/modules/<name>/module`. Only `admin` calls another module's `*Tx` api method.
+- `transport` imports only its own `api/` (plus `platform` and `shared`), never `application` or `domain`; `api/` re-exports the vocabulary transport needs. `cmd/**` imports a module only through `internal/modules/<name>/module`. No module calls another module's `*Tx` api method (`architecturetest/txcalls_test.go`): a cross-module transaction exists only inside an operator command (see "Operator (admin) mutations").
 - Every library/boundary rule is a gate with a negative self-test; the table is in `docs/content/library-first/server.md` ("Enforcement"). Time comes from `sharedtime.Clock`, SQL only from sqlc (no string literals in `Exec`/`Query`), new direct dependencies go in `architecturetest/approved_modules.txt` together with the Library-First page.
 - Banned dependencies (enforced by `architecturetest` and depguard): Kafka, RabbitMQ or any
   other broker, NATS outside `internal/platform/natsbridge` (ADR-0021), RedSync/Redlock or any distributed lock in DragonflyDB, competing
@@ -41,9 +41,12 @@ just fill the template by hand. A one-line bug fix doesn't need one.
 
 There is exactly one asynchronous mechanism: **River** (ADR-0014). An integration
 event is a River job inserted **in the same transaction** as the state change:
-call `events.Publisher.Publish(ctx, tx, type, version, partitionKey, payload)`
-(`internal/platform/events`) inside the repository's `database.WithTx`; it
-inserts one `platform.event_delivery` job per subscribed consumer with
+call `events.Publish(ctx, publisher, tx, partitionKey, payload)`
+(`internal/platform/events`) inside the repository's `database.WithTx`. The payload
+type declares its own event type and version (`events.Payload`: `EventType()` and
+`EventVersion()` next to the struct in `modules/<producer>/api/events.go`), so a payload
+cannot be published under the wrong name; a raw `Publisher.Publish` in a module fails
+`architecturetest/publish_test.go`. It inserts one `platform.event_delivery` job per subscribed consumer with
 `InsertManyTx` on your `tx` (`river_job` is the outbox: no outbox/inbox table,
 relay or in-process bus exists). Never publish outside the transaction, never
 from a request handler on its own, and do not add Kafka or RabbitMQ. NATS JetStream
@@ -57,11 +60,13 @@ own is a plain River job of its own kind (`internal/platform/jobs`). See
 method for the reference implementation.
 
 A producing module's whole wiring is its `Setup` hook (`internal/modules/<name>/module`):
-the `events.Publisher` that `cmd/server` builds is `env.Publisher` there, passed to the
-repository as its `EventWriter`. A transition that publishes an event must be **guarded in SQL**
+the publisher is `env.Self().Publisher()` there (its own database's when it has one),
+passed to the repository as its `EventWriter`. Every `Publish` mints a **new** event id: the
+`(consumer, event_id)` unique key of a delivery does not catch a retried command. A
+transition that publishes an event must therefore be **guarded in SQL**
 (`UPDATE … WHERE status <> 'done' RETURNING …`; no row → return the current
-state, publish nothing), otherwise a retry mints a second `event_id` and every
-consumer receives a second delivery. The only shared messaging table left is
+state, publish nothing) or run behind `platform/idempotency`, otherwise a retry publishes a
+second event and every consumer receives a second delivery. The only shared messaging table left is
 `platform.idempotency_keys` (ADR-0012): never create per-module copies.
 Domain and application code never import `platform/events` (enforced by
 `architecturetest`): publish from `infrastructure/postgres`, subscribe from
@@ -69,8 +74,13 @@ Domain and application code never import `platform/events` (enforced by
 
 ## When a change reacts to another module's event
 
-Copy `internal/modules/notifications`: subscribe in `infrastructure/events` with
-`registry.Subscribe(eventType, "<module>.<consumer>", handler)`, import the
+Copy `internal/modules/notifications`: declare the module's consumers ONCE, in one
+`events.Bindings[deps]` table in `infrastructure/events` (`{EventType: ..., Consumer: "<module>.<consumer>", Handle: ...}`);
+its `Consumes()` (the table's `Subscriptions()`) is the module's `Consumes:` and its `Subscribe`
+registers the same table, so the static catalog other processes use cannot drift from the
+handlers (`architecturetest/consumes_test.go` forbids a hand-written `[]modulekit.Consume` and a
+direct `registry.Subscribe`; startup fails on an undeclared hosted consumer,
+`Plan.VerifySubscriptions`). Import the
 publisher **only through its `api/` package** (the event type and payload struct
 live in `modules/<producer>/api/events.go`), and make the handler **idempotent**:
 delivery is at-least-once (River retries with backoff, then discards; there is no
@@ -86,9 +96,12 @@ consumer needs — never call back into the producer. Test with
 ## When you add a list that can grow
 
 Keyset pagination, never `OFFSET` (`internal/shared/pagination`; reference:
-`modules/tasks` `ListTasks*` queries and `modules/notifications` `List`): order
-by `(sort_key, id)`, fetch `limit+1`, index `(user_id, sort_key, id)` with all
-columns in one direction, no `count(*)` on the paging path. Filters that are
+`modules/tasks` `ListTasks*` queries and `modules/notifications` `List`): order by
+`created_at DESC, id DESC` with the cursor `(created_at, id) < ($after_created_at, $after_id)`,
+fetch `limit+1`, index `(owner_id, created_at DESC, id DESC)`: the owner (and tenant) equality
+prefix first, then the keyset columns all in the one direction the query orders by (a mixed
+`(created_at DESC, id)` cannot serve it; the module template's index is exactly this). No
+`count(*)` on the paging path. Filters that are
 Go string types go to SQL as `text[]` and are cast there (pgx cannot encode
 enum arrays). Substring search uses `pg_trgm` indexes; escape LIKE
 metacharacters. Indexes on existing tables are created `CONCURRENTLY` in a
@@ -101,13 +114,29 @@ fails on any `NOT indisvalid` index.
 
 `cmd/server` names no module. A module registers itself from
 `internal/modules/<name>/module` (`modulekit.Register`: `Name`, `Requires`, `Setup`,
-`Mount`, `Retention`, `Files`, `Public`, `Roles`) and gets **one blank-import line** in
-`cmd/server/modules.go`. Other modules' services arrive through `modulekit.Require[api.X]`
-(never an import of their `application`). `architecturetest` fails when a module directory
-has no registration or is not imported there. Details: `docs/content/server/architecture.md`
-("Module registry"). Lag-tolerant reads (projections) may use `env.ReadPool`
-(`AEDST_DATABASE_READ_URL`, falls back to the primary); anything that writes, or reads its
-own write, uses `env.Pool`.
+`Mount`, `Retention`, `Files`, `Public`, `Roles`, `Config`, `Features`, `Consumes`) and gets
+**one blank-import line** in `cmd/server/modules.go`. Other modules' services arrive through
+`modulekit.Require[api.X]` (never an import of their `application`). `architecturetest` fails
+when a module directory has no registration or is not imported there. Details:
+`docs/content/server/architecture.md` ("Module registry").
+
+Every hook receives an `Env` that **belongs to the module** (`cmd/server` hands each one
+`env.For(name)`). A module reaches its data only through `env.Self()`: `Pool()` (requests,
+writes, read-your-writes), `JobsPool()` (River handlers, consumers, retention), `ReadPool()`
+(lag-tolerant reads: its own database, else `AEDST_DATABASE_READ_URL`, else the primary),
+`Jobs()` and `Publisher()` (its own database's River client when `AEDST_DATABASE_URL_<MODULE>`
+is set). There are no shared pool fields on `Env` and no lookup by module name, so a typo or
+another module's name cannot compile; the few names that are still strings (`SharesDatabaseWith`,
+`AEDST_DATABASE_URL_<MODULE>`, `For`) panic or fail startup on an unregistered unit.
+
+A module's configuration is its own: a `Config` struct with `caarlos0/env` tags in
+`<name>/module/config.go`, declared as `Config: &Config{}` and read with
+`modulekit.ConfigOf[Config](env)`. `cmd/server` parses and validates every module's config at
+startup (`LoadModuleConfigs`; a `Validate(config.Env) error` method runs there), never in
+`internal/platform/config`. Client sub-capabilities derived from it go in the `Features` hook
+(`"attest.play_integrity"`). Add every variable to `.env.example` and the Helm chart and run
+`task docs:config`; `internal/platform/config/documented_test.go` reads the module structs
+(`config/envdoc`) and fails when one is missing.
 
 ## Connection pools
 
@@ -204,6 +233,17 @@ Every SQL change needs a goose migration that passes `task lint:migrations`
 (squawk). Use `-- +goose NO TRANSACTION` for `CREATE INDEX CONCURRENTLY`.
 Run `task gen` after touching `sql/` or `api/proto/`.
 
+Create it with `goose -dir migrations/<module> create <what> sql`: a **timestamp version**
+(`20261129120000_<what>.sql`), never the next `0000N` (the 5-digit files are legacy and frozen;
+two branches picked the same number). `up` runs with `-allow-missing`, so a migration merged
+after a newer timestamp is still applied; migrations of one module that depend on each other
+land in one PR. No list of schemas exists: `task migrate`, `task lint:migrations` and the Helm
+migration Job derive them from `migrations/` (`scripts/migration-modules.sh`: `platform` first,
+then alphabetical), which only works because a schema never references another
+(`TestUnitsOnlyTouchTheirOwnSchema`). Roll back with `task migrate:down MODULE=<module>` (that
+schema's highest applied version); `ALL=1` rolls back every schema's latest, deliberately only
+on request. Names and versions are gated by `architecturetest/migration_modules_test.go`.
+
 Closed sets of values (status, kind, priority) are `TEXT NOT NULL` with a named `CHECK`
 constraint, **not** PostgreSQL `ENUM` types: an ENUM cannot lose a value, `ALTER TYPE ... ADD
 VALUE` has transaction caveats, and pgx cannot bind enum arrays. Adding a value to a `CHECK` is
@@ -290,19 +330,31 @@ same gate CI runs). `task check:full` additionally runs Docker-dependent gates
 
 ## Operator (admin) mutations
 
-The admin module is the one sanctioned exception to "transactions never span
-modules": it opens the transaction, passes the `pgx.Tx` to the owning module's
-`*Tx` api method (`tasks/api.AdminService.DeleteTaskTx`,
-`notifications/api.Broadcaster.BroadcastTx`) and writes `admin.audit_log` in the
-same transaction. Only admin may call `*Tx` api methods; the owning module still
-writes its own rows and publishes its own events.
+An operator mutation is an **operator command** the OWNING module offers
+(`internal/platform/operator`), never code in admin: in `Setup` the owner calls
+`env.OfferOperatorCommand(operator.Command{Action, Prepare, InTx, Apply})` and, in its `Remote`
+hook, the same command with only an `Apply` over its own operator client under the process's
+service identity (`env.ServiceToken`, `operator.AsService`). References:
+`tasks/module/operator.go` (`task.delete`), `notifications/module/operator.go`
+(`notification.broadcast`). The action name is the audit log's `action`: never rename one.
 
-When the target module is **not** hosted in this process admin cannot pass it a transaction: it
-writes the audit entry as `pending` plus an `admin.apply` job, and the job calls the owner's
-network-safe operator service (`tasks/api.OperatorService`, `notifications/api.Operator`)
-idempotently on the entry id (`admin/application/audit_first.go`, `apply.go`). Never add a `*Tx`
-method to an api that another process may need to call; give the owner an idempotent operator
-method instead. `admin.audit_log` rows may leave `pending` once, through `ResolveAuditEntry` only.
+Admin is the auditor (`admin/application/commands.go`). For each invocation it runs `Prepare`
+(validation before anything is written), then:
+
+- the owner shares admin's database (`env.Self().SharesDatabaseWith(c.Unit)`) and is hosted here:
+  ONE transaction holds `InTx` (the owner writes its rows and publishes its events with the
+  transaction it is handed) and the `admin.audit_log` entry, so there is never an effect without
+  an entry;
+- otherwise (own database or another process): the entry is written `pending` with an
+  `admin.apply` job in one transaction, and the job calls `Apply` idempotently on the entry id
+  (`audit_first.go`, `apply.go`). `Available` refuses up front when `Apply` could never run.
+
+Admin's own RPCs (`DeleteTask`, `BroadcastNotification`) are thin calls into this; an owner can
+expose a new mutation on its own operator service and call
+`env.OperatorCommands().Run(ctx, actor, action, args, reason)`, which goes through the same
+auditor, so admin is not edited. Never add a `*Tx` method to an api for another module to call;
+`admin.audit_log` rows may leave `pending` once, through `ResolveAuditEntry` only. Admin still
+reads the owners' read interfaces for the overview and task list (`Requires`).
 
 ## Background queues and heavy work
 

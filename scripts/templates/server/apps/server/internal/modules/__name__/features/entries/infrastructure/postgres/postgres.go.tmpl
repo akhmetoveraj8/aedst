@@ -16,7 +16,11 @@ import (
 {{#tenant}}
 	platformauth "github.com/aedst/server/internal/platform/auth"
 	"github.com/aedst/server/internal/platform/database"
+	"github.com/aedst/server/internal/platform/database/pgids"
 	"github.com/aedst/server/internal/platform/tenancy"
+{{/tenant}}
+{{^tenant}}
+	"github.com/aedst/server/internal/platform/database/pgids"
 {{/tenant}}
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 	"github.com/aedst/server/internal/shared/ids"
@@ -33,8 +37,8 @@ func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: po
 {{^tenant}}
 func (r *Repository) Create(ctx context.Context, entry domain.Entry) (domain.Entry, error) {
 	row, err := {{name}}db.New(r.pool).Create{{Name}}Entry(ctx, {{name}}db.Create{{Name}}EntryParams{
-		ID:        toPgUUID(entry.ID),
-		OwnerID:   toPgUUID(entry.OwnerID),
+		ID:        pgids.UUID(entry.ID),
+		OwnerID:   pgids.UUID(entry.OwnerID),
 		Title:     entry.Title,
 		CreatedAt: pgtype.Timestamptz{Time: entry.CreatedAt, Valid: true},
 	})
@@ -46,8 +50,8 @@ func (r *Repository) Create(ctx context.Context, entry domain.Entry) (domain.Ent
 
 func (r *Repository) FindByIDAndOwner(ctx context.Context, id, ownerID ids.ID) (domain.Entry, error) {
 	row, err := {{name}}db.New(r.pool).Find{{Name}}EntryByIDAndOwner(ctx, {{name}}db.Find{{Name}}EntryByIDAndOwnerParams{
-		ID:      toPgUUID(id),
-		OwnerID: toPgUUID(ownerID),
+		ID:      pgids.UUID(id),
+		OwnerID: pgids.UUID(ownerID),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Entry{}, sharederrors.NotFound("{{name}}.Find", "entry not found")
@@ -60,8 +64,8 @@ func (r *Repository) FindByIDAndOwner(ctx context.Context, id, ownerID ids.ID) (
 
 func fromDB(row {{name}}db.{{Name}}Entry) domain.Entry {
 	return domain.Entry{
-		ID:        ids.ID(row.ID.Bytes),
-		OwnerID:   ids.ID(row.OwnerID.Bytes),
+		ID:        pgids.ID(row.ID),
+		OwnerID:   pgids.ID(row.OwnerID),
 		Title:     row.Title,
 		CreatedAt: row.CreatedAt.Time,
 	}
@@ -89,9 +93,9 @@ func (r *Repository) Create(ctx context.Context, entry domain.Entry) (domain.Ent
 	var out domain.Entry
 	err := r.inTenant(ctx, "{{name}}.Create", func(q *{{name}}db.Queries, tenantID string) error {
 		row, err := q.Create{{Name}}Entry(ctx, {{name}}db.Create{{Name}}EntryParams{
-			ID:        toPgUUID(entry.ID),
+			ID:        pgids.UUID(entry.ID),
 			TenantID:  tenantID,
-			OwnerID:   toPgUUID(entry.OwnerID),
+			OwnerID:   pgids.UUID(entry.OwnerID),
 			Title:     entry.Title,
 			CreatedAt: pgtype.Timestamptz{Time: entry.CreatedAt, Valid: true},
 		})
@@ -108,9 +112,9 @@ func (r *Repository) FindByIDAndOwner(ctx context.Context, id, ownerID ids.ID) (
 	var out domain.Entry
 	err := r.inTenant(ctx, "{{name}}.Find", func(q *{{name}}db.Queries, tenantID string) error {
 		row, err := q.Find{{Name}}EntryByIDAndOwner(ctx, {{name}}db.Find{{Name}}EntryByIDAndOwnerParams{
-			ID:       toPgUUID(id),
+			ID:       pgids.UUID(id),
 			TenantID: tenantID,
-			OwnerID:  toPgUUID(ownerID),
+			OwnerID:  pgids.UUID(ownerID),
 		})
 		out = fromDB(row)
 		return err
@@ -126,12 +130,10 @@ func (r *Repository) FindByIDAndOwner(ctx context.Context, id, ownerID ids.ID) (
 
 func fromDB(row {{name}}db.{{Name}}Entry) domain.Entry {
 	return domain.Entry{
-		ID:        ids.ID(row.ID.Bytes),
-		OwnerID:   ids.ID(row.OwnerID.Bytes),
+		ID:        pgids.ID(row.ID),
+		OwnerID:   pgids.ID(row.OwnerID),
 		Title:     row.Title,
 		CreatedAt: row.CreatedAt.Time,
 	}
 }
 {{/tenant}}
-
-func toPgUUID(id ids.ID) pgtype.UUID { return pgtype.UUID{Bytes: id, Valid: !id.IsNil()} }

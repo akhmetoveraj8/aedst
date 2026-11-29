@@ -23,76 +23,83 @@ import (
 	"github.com/aedst/server/internal/shared/ids"
 )
 
-// Consumer names: the River delivery job argument. Stable across deploys;
-// renaming one strands its queued jobs.
-const (
-	taskCompletedConsumer = "notifications.task_completed"
-	taskDueSoonConsumer   = "notifications.task_due_soon"
-	mediaReadyConsumer    = "notifications.media_ready"
-)
-
 // Inserter stores a notification inside the consumer transaction. Satisfied by
 // the module's postgres repository.
 type Inserter interface {
 	InsertTx(ctx context.Context, tx pgx.Tx, n domain.Notification) error
 }
 
+// deps are what the projections need once the module is set up: the jobs pool
+// their transactions run on and the repository they write through.
+type deps struct {
+	pool *pgxpool.Pool
+	repo Inserter
+}
+
+// bindings is the module's one declaration of what it consumes. Consumes (the
+// module's static catalog, modulekit.Module.Consumes) and Subscribe both read
+// it. Consumer names are the River delivery job argument: stable across
+// deploys, renaming one strands its queued jobs.
+var bindings = events.Bindings[deps]{
+	{EventType: tasksapi.TaskCompletedEventType, Consumer: "notifications.task_completed", Handle: inTx(taskCompleted)},
+	{EventType: tasksapi.TaskDueSoonEventType, Consumer: "notifications.task_due_soon", Handle: inTx(taskDueSoon)},
+	{EventType: mediaapi.MediaReadyEventType, Consumer: "notifications.media_ready", Handle: inTx(mediaReady)},
+}
+
+// Consumes is the module's static subscription catalog.
+func Consumes() []events.Subscription { return bindings.Subscriptions() }
+
 // Subscribe registers every projection of this module on registry.
 func Subscribe(registry *events.Registry, pool *pgxpool.Pool, repo Inserter) {
-	subscribe(registry, pool, tasksapi.TaskCompletedEventType, taskCompletedConsumer, func(ctx context.Context, tx pgx.Tx, eventID ids.ID, payload []byte) error {
-		var evt tasksapi.TaskCompletedEvent
-		userID, taskID, err := decode(payload, &evt, tasksapi.TaskCompletedEventType, func() (string, string) { return evt.UserID, evt.TaskID })
-		if err != nil {
-			return err
-		}
-		return repo.InsertTx(ctx, tx, domain.NewTaskCompleted(userID, eventID, taskID, evt.Title, evt.CompletedAt))
-	})
-	subscribe(registry, pool, tasksapi.TaskDueSoonEventType, taskDueSoonConsumer, func(ctx context.Context, tx pgx.Tx, eventID ids.ID, payload []byte) error {
-		var evt tasksapi.TaskDueSoonEvent
-		userID, taskID, err := decode(payload, &evt, tasksapi.TaskDueSoonEventType, func() (string, string) { return evt.UserID, evt.TaskID })
-		if err != nil {
-			return err
-		}
-		createdAt := evt.OccurredAt
-		if createdAt.IsZero() {
-			createdAt = evt.DueDate
-		}
-		return repo.InsertTx(ctx, tx, domain.NewTaskDueSoon(userID, eventID, taskID, evt.Title, evt.DueDate, createdAt))
-	})
-	subscribe(registry, pool, mediaapi.MediaReadyEventType, mediaReadyConsumer, func(ctx context.Context, tx pgx.Tx, eventID ids.ID, payload []byte) error {
-		var evt mediaapi.MediaReadyEvent
-		userID, mediaID, err := decode(payload, &evt, mediaapi.MediaReadyEventType, func() (string, string) { return evt.UserID, evt.MediaID })
-		if err != nil {
-			return err
-		}
-		return repo.InsertTx(ctx, tx, domain.NewMediaReady(userID, eventID, mediaID, evt.Filename, evt.ReadyAt))
-	})
+	bindings.Subscribe(registry, deps{pool: pool, repo: repo})
 }
 
-// SubscribeTaskCompleted is kept for callers (and tests) that only want the
-// reference projection.
-func SubscribeTaskCompleted(registry *events.Registry, pool *pgxpool.Pool, repo Inserter) {
-	subscribe(registry, pool, tasksapi.TaskCompletedEventType, taskCompletedConsumer, func(ctx context.Context, tx pgx.Tx, eventID ids.ID, payload []byte) error {
-		var evt tasksapi.TaskCompletedEvent
-		userID, taskID, err := decode(payload, &evt, tasksapi.TaskCompletedEventType, func() (string, string) { return evt.UserID, evt.TaskID })
-		if err != nil {
-			return err
+func taskCompleted(ctx context.Context, tx pgx.Tx, repo Inserter, eventID ids.ID, payload []byte) error {
+	var evt tasksapi.TaskCompletedEvent
+	userID, taskID, err := decode(payload, &evt, tasksapi.TaskCompletedEventType, func() (string, string) { return evt.UserID, evt.TaskID })
+	if err != nil {
+		return err
+	}
+	return repo.InsertTx(ctx, tx, domain.NewTaskCompleted(userID, eventID, taskID, evt.Title, evt.CompletedAt))
+}
+
+func taskDueSoon(ctx context.Context, tx pgx.Tx, repo Inserter, eventID ids.ID, payload []byte) error {
+	var evt tasksapi.TaskDueSoonEvent
+	userID, taskID, err := decode(payload, &evt, tasksapi.TaskDueSoonEventType, func() (string, string) { return evt.UserID, evt.TaskID })
+	if err != nil {
+		return err
+	}
+	createdAt := evt.OccurredAt
+	if createdAt.IsZero() {
+		createdAt = evt.DueDate
+	}
+	return repo.InsertTx(ctx, tx, domain.NewTaskDueSoon(userID, eventID, taskID, evt.Title, evt.DueDate, createdAt))
+}
+
+func mediaReady(ctx context.Context, tx pgx.Tx, repo Inserter, eventID ids.ID, payload []byte) error {
+	var evt mediaapi.MediaReadyEvent
+	userID, mediaID, err := decode(payload, &evt, mediaapi.MediaReadyEventType, func() (string, string) { return evt.UserID, evt.MediaID })
+	if err != nil {
+		return err
+	}
+	return repo.InsertTx(ctx, tx, domain.NewMediaReady(userID, eventID, mediaID, evt.Filename, evt.ReadyAt))
+}
+
+// txHandler applies one event inside tx. It must be idempotent in the event id:
+// River delivers at-least-once.
+type txHandler func(ctx context.Context, tx pgx.Tx, repo Inserter, eventID ids.ID, payload []byte) error
+
+// inTx runs handle in one transaction on the jobs pool, so the notification and
+// its push job commit together.
+func inTx(handle txHandler) func(deps) events.Handler {
+	return func(d deps) events.Handler {
+		return func(ctx context.Context, e events.Event) error {
+			return database.WithTx(ctx, d.pool, func(ctx context.Context, tx pgx.Tx) error {
+				return handle(ctx, tx, d.repo, e.ID, e.Payload)
+			})
 		}
-		return repo.InsertTx(ctx, tx, domain.NewTaskCompleted(userID, eventID, taskID, evt.Title, evt.CompletedAt))
-	})
+	}
 }
-
-func subscribe(registry *events.Registry, pool *pgxpool.Pool, eventType, consumer string, handle txHandler) {
-	registry.Subscribe(eventType, consumer, func(ctx context.Context, e events.Event) error {
-		return database.WithTx(ctx, pool, func(ctx context.Context, tx pgx.Tx) error {
-			return handle(ctx, tx, e.ID, e.Payload)
-		})
-	})
-}
-
-// txHandler applies one event inside tx. It must be idempotent in e.ID: River
-// delivers at-least-once.
-type txHandler func(ctx context.Context, tx pgx.Tx, eventID ids.ID, payload []byte) error
 
 // decode unmarshals payload into evt and parses the (user, subject) ids that
 // fields returns. A malformed payload fails the delivery (retried, then

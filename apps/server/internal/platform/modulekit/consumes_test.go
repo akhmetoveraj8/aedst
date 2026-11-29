@@ -6,16 +6,13 @@ import (
 	"testing"
 
 	"github.com/aedst/server/internal/platform/events"
-	platformjobs "github.com/aedst/server/internal/platform/jobs"
 )
-
-type platformjobsClient = platformjobs.Client
 
 func consumingRegistry() map[string]Module {
 	return map[string]Module{
 		"tasks":         {Name: "tasks"},
-		"notifications": {Name: "notifications", Consumes: []Consume{{"tasks.v1.TaskCompleted", "notifications.task_completed"}}},
-		"search":        {Name: "search", Consumes: []Consume{{"tasks.v1.TaskCompleted", "search.task_completed"}, {"media.v1.MediaReady", "search.media_ready"}}},
+		"notifications": {Name: "notifications", Consumes: []Consume{{EventType: "tasks.v1.TaskCompleted", Consumer: "notifications.task_completed"}}},
+		"search":        {Name: "search", Consumes: []Consume{{EventType: "tasks.v1.TaskCompleted", Consumer: "search.task_completed"}, {EventType: "media.v1.MediaReady", Consumer: "search.media_ready"}}},
 	}
 }
 
@@ -100,14 +97,20 @@ func TestPlan_RegisterConsumersRejectsBadForwardTargets(t *testing.T) {
 	}
 }
 
-func TestEnv_JobsForAndPublisherForFallBackToTheSharedOnes(t *testing.T) {
-	e := &Env{}
-	if e.JobsFor("tasks") != e.Jobs || e.PublisherFor("tasks") != e.Publisher {
-		t.Fatal("a module with no database of its own uses the shared River client and publisher")
+func TestPlan_VerifySubscriptionsRejectsUndeclaredConsumers(t *testing.T) {
+	plan, err := selectUnits(consumingRegistry(), []string{"notifications"}, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	var own platformjobsClient
-	e.SetModuleJobs("tasks", &own, nil)
-	if e.JobsFor("tasks") != &own || e.JobsFor("media") != e.Jobs {
-		t.Fatal("JobsFor must return the module's own client and only for that module")
+	reg := events.NewRegistry()
+	noop := func(context.Context, events.Event) error { return nil }
+	reg.Subscribe("tasks.v1.TaskCompleted", "notifications.task_completed", noop)
+	reg.Subscribe("x.v1.Y", "bridge.y", noop) // belongs to no unit: not checked
+	if err := plan.VerifySubscriptions(reg); err != nil {
+		t.Fatalf("a declared subscription was rejected: %v", err)
+	}
+	reg.Subscribe("media.v1.MediaReady", "notifications.media_ready", noop)
+	if err := plan.VerifySubscriptions(reg); err == nil {
+		t.Fatal("an undeclared subscription of a hosted unit must fail startup")
 	}
 }

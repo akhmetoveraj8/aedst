@@ -30,7 +30,7 @@ func testApp(t *testing.T, cfg config.Config) *app {
 	}
 	return &app{
 		cfg: cfg, clock: sharedtime.Real{}, mods: mods,
-		env: &modulekit.Env{Config: cfg, Logger: slog.New(slog.DiscardHandler), Clock: sharedtime.Real{}},
+		env: modulekit.NewEnv(cfg, slog.New(slog.DiscardHandler), sharedtime.Real{}),
 	}
 }
 
@@ -50,6 +50,14 @@ func TestRegistryMatchesModuleDirectories(t *testing.T) {
 	}
 	if got := modulekit.Names(); !slices.Equal(got, dirs) {
 		t.Fatalf("registered modules %v, module directories %v", got, dirs)
+	}
+}
+
+// Every module's own configuration parses from an empty environment (its
+// defaults) and passes its own Validate, as at startup.
+func TestModuleConfigsLoadWithDefaults(t *testing.T) {
+	if err := testApp(t, config.Config{Env: config.EnvProduction}).env.LoadModuleConfigs(map[string]string{}); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -164,10 +172,10 @@ func TestCapabilitiesEndToEnd(t *testing.T) {
 		if m.Name != "capabilities" {
 			continue
 		}
-		if err := m.Setup(context.Background(), a.env); err != nil {
+		if err := m.Setup(context.Background(), a.env.For(m.Name)); err != nil {
 			t.Fatal(err)
 		}
-		if err := m.Mount(a.env, rpc); err != nil {
+		if err := m.Mount(a.env.For(m.Name), rpc); err != nil {
 			t.Fatal(err)
 		}
 	}

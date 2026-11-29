@@ -12,14 +12,12 @@ import (
 
 	notificationsv1 "github.com/aedst/server/gen/go/aedst/notifications/v1"
 	notificationsv1connect "github.com/aedst/server/gen/go/aedst/notifications/v1/notificationsv1connect"
-	mediaapi "github.com/aedst/server/internal/modules/media/api"
 	notificationsapi "github.com/aedst/server/internal/modules/notifications/api"
 	"github.com/aedst/server/internal/modules/notifications/application"
 	"github.com/aedst/server/internal/modules/notifications/infrastructure/events"
 	"github.com/aedst/server/internal/modules/notifications/infrastructure/jobs"
 	"github.com/aedst/server/internal/modules/notifications/infrastructure/postgres"
 	"github.com/aedst/server/internal/modules/notifications/transport"
-	tasksapi "github.com/aedst/server/internal/modules/tasks/api"
 	"github.com/aedst/server/internal/platform/modulekit"
 	"github.com/aedst/server/internal/platform/retention"
 )
@@ -37,22 +35,16 @@ func init() {
 		Retention: retentionPolicies,
 		Setup:     m.setup,
 		Mount:     m.mount,
-		// Reaching notifications over the network needs no client-side binding of its own:
-		// what other units ask of it (the operator surface) is consumed by the admin module,
-		// which builds its client from AEDST_MODULE_NOTIFICATIONS_URL. The hook marks the
-		// unit as remotely reachable for modulekit.Select.
-		Remote: func(*modulekit.Env, modulekit.RemoteTarget) error { return nil },
-		// What infrastructure/events subscribes to; architecturetest keeps the two equal.
-		Consumes: []modulekit.Consume{
-			{EventType: tasksapi.TaskCompletedEventType, Consumer: "notifications.task_completed"},
-			{EventType: tasksapi.TaskDueSoonEventType, Consumer: "notifications.task_due_soon"},
-			{EventType: mediaapi.MediaReadyEventType, Consumer: "notifications.media_ready"},
-		},
+		// Over the network notifications offers its operator commands (operator.go); the
+		// device count admin reads is admin's own client.
+		Remote: remote,
+		// The same table infrastructure/events subscribes with.
+		Consumes: events.Consumes(),
 	})
 }
 
 func retentionPolicies(env *modulekit.Env) []retention.Policy {
-	repo := postgres.NewRepository(env.JobsPoolFor("notifications"), nil)
+	repo := postgres.NewRepository(env.Self().JobsPool(), nil)
 	return []retention.Policy{
 		{
 			Name:      "notifications.notifications",
@@ -73,9 +65,10 @@ type notificationsModule struct {
 }
 
 func (m *notificationsModule) setup(_ context.Context, env *modulekit.Env) error {
-	repo := postgres.NewRepository(env.PoolFor("notifications"), env.JobsFor("notifications"))
-	consumerRepo := postgres.NewRepository(env.JobsPoolFor("notifications"), env.JobsFor("notifications"))
-	events.Subscribe(env.Events, env.JobsPoolFor("notifications"), consumerRepo)
+	self := env.Self()
+	repo := postgres.NewRepository(self.Pool(), self.Jobs())
+	consumerRepo := postgres.NewRepository(self.JobsPool(), self.Jobs())
+	events.Subscribe(env.Events, self.JobsPool(), consumerRepo)
 	river.AddWorker(env.Workers, jobs.NewFanOutWorker(consumerRepo, env.Logger))
 	river.AddWorker(env.Workers, jobs.NewDeviceWorker(consumerRepo, env.Dispatcher, env.Logger))
 	svc := application.NewService(repo, env.Clock, application.WithWebPushPublicKey(env.WebPushKey),
@@ -84,6 +77,7 @@ func (m *notificationsModule) setup(_ context.Context, env *modulekit.Env) error
 	m.operator = svc
 	modulekit.Provide[notificationsapi.Broadcaster](env, svc)
 	modulekit.Provide[notificationsapi.Operator](env, svc)
+	env.OfferOperatorCommand(broadcastCommand(svc.BroadcastTx, svc.BroadcastIdempotent, nil))
 	return nil
 }
 

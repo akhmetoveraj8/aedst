@@ -222,10 +222,17 @@ func WorkedQueues(configured map[string]int, hosted []string, perQueue int) map[
 const maxAttempts = 10
 
 // DeliveryArgs is the River job that delivers one event to one consumer. The
-// unique key is (consumer, event id): publishing the same event id twice (a
-// retried command that re-runs the producing transaction path) cannot create
-// a second delivery while the first is pending, running, retrying or still
-// retained as completed.
+// unique key is (consumer, event id): inserting a delivery for an event id that
+// already has one (a forward job redelivered by its own River retry, an ingest
+// call repeated by the producer, an operator replaying an event) cannot create a
+// second job while the first is pending, running, retrying or still retained as
+// completed.
+//
+// It does NOT deduplicate a retried command: Publish mints a new event id on
+// every call, so a command that runs its producing path twice publishes two
+// events and every consumer gets two deliveries. Only the producer prevents that
+// (a transition guarded in SQL, or an idempotent command, see Publish), and a
+// consumer stays idempotent on Event.ID because River delivers at least once.
 type DeliveryArgs struct {
 	Consumer     string          `json:"consumer" river:"unique"`
 	EventID      string          `json:"event_id" river:"unique"`
@@ -292,8 +299,9 @@ func NewRiverPublisher(registry *Registry, inserter TxInserter, clock sharedtime
 // atomically with the state change that produced it: one River job per
 // subscribed consumer. A type with no consumers is a successful no-op. The
 // request's W3C traceparent is captured so each delivery stays in the
-// originating trace. It returns the event id (stable for the event's life),
-// useful for tests and logs.
+// originating trace. It returns the event id: new on every call (see the
+// package function Publish for what that means for retries), stable for the
+// event's life. Modules call the typed events.Publish, never this directly.
 func (p *RiverPublisher) Publish(ctx context.Context, tx pgx.Tx, eventType string, version uint32, partitionKey ids.ID, payload any) (ids.ID, error) {
 	if p == nil || p.inserter == nil {
 		return ids.Nil, errors.New("events: publisher has no River client")

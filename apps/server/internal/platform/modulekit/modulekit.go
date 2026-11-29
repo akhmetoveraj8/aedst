@@ -21,26 +21,17 @@ package modulekit
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"reflect"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riverqueue/river"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"github.com/aedst/server/internal/platform/cache"
-	"github.com/aedst/server/internal/platform/config"
 	"github.com/aedst/server/internal/platform/events"
-	"github.com/aedst/server/internal/platform/flags"
 	"github.com/aedst/server/internal/platform/httpserver"
-	platformjobs "github.com/aedst/server/internal/platform/jobs"
-	"github.com/aedst/server/internal/platform/push"
 	"github.com/aedst/server/internal/platform/retention"
-	"github.com/aedst/server/internal/platform/search"
-	sharedtime "github.com/aedst/server/internal/shared/time"
 )
 
 // Module is one registered business module. Only Name is required; every hook
@@ -65,18 +56,32 @@ type Module struct {
 	// The RPC must be declared idempotency_level = NO_SIDE_EFFECTS; startup fails
 	// otherwise. Everything not listed stays "no-store".
 	Cacheable map[string]httpserver.CachePolicy
+	// Config is the module's own configuration: a pointer to a zero value of a
+	// struct whose fields carry caarlos0/env tags (`env:"AEDST_<MODULE>_..."`,
+	// `envDefault`). cmd/server parses it from the environment at startup
+	// (LoadModuleConfigs) and, when the struct has a Validate(config.Env) error
+	// method, validates it there: a bad value fails startup. Hooks read the parsed
+	// value with ConfigOf. The type lives in the module (module/config.go), not in
+	// internal/platform/config; docs and .env.example are checked against it.
+	Config any
+	// Features returns the sub-capabilities ("attest.play_integrity") this module
+	// advertises to clients from its own configuration (capabilities collects them
+	// with ModuleFeatures).
+	Features func(env *Env) map[string]bool
 	// RateLimits returns the module's built-in per-procedure limits for expensive
 	// RPCs (httpserver.ProcedureRateLimitInterceptor), usually read from its own
-	// configuration. AEDST_PROCEDURE_RATE_LIMITS overlays them. A module never
-	// rate-limits in its own code.
-	RateLimits func(cfg config.Config) map[string]httpserver.ProcedureLimit
+	// configuration (ConfigOf). AEDST_PROCEDURE_RATE_LIMITS overlays them. A module
+	// never rate-limits in its own code.
+	RateLimits func(env *Env) map[string]httpserver.ProcedureLimit
 	// Retention returns the purge policies of the module's append-only tables. It
-	// runs before the River client exists: Env.Jobs and Env.Publisher are nil, and
-	// a Purge that needs something built in Setup must read it lazily.
+	// runs before the River client exists: Self().Jobs() and Self().Publisher() are
+	// nil, and a Purge that needs something built in Setup must read it lazily.
 	Retention func(env *Env) []retention.Policy
 	// Setup builds the module's services and registers its River workers and
 	// event consumers (Env.Workers, Env.Events), then publishes what other
-	// modules may use with Provide.
+	// modules may use with Provide. Every hook receives an Env that belongs to
+	// this module: its data is reached through env.Self() (Pool, JobsPool,
+	// ReadPool, Jobs, Publisher), never by naming a module.
 	Setup func(ctx context.Context, env *Env) error
 	// Mount mounts the module's Connect services with Mount (never directly).
 	Mount func(env *Env, m *Mounter) error
@@ -87,21 +92,18 @@ type Module struct {
 	// one (architecturetest checks the interfaces it provides).
 	Remote func(env *Env, target RemoteTarget) error
 	// Consumes statically declares every integration event this unit subscribes
-	// to (the same set its infrastructure/events passes to Registry.Subscribe;
-	// architecturetest compares the two). A process that does not host the unit
+	// to: the Subscriptions() of the events.Bindings table its infrastructure/events
+	// subscribes with, never a second hand-written list. A process that does not host the unit
 	// registers them as remote consumers, so its producers still insert the
 	// deliveries the unit's own process works from its queue.
 	Consumes []Consume
 }
 
-// Consume is one event subscription of a unit.
-type Consume struct {
-	// EventType is the event's type, e.g. tasksapi.TaskCompletedEventType.
-	EventType string
-	// Consumer is the stable consumer name "<unit>.<name>" (a feature's "/" is
-	// written "_"); it is stored in job args and must never be renamed.
-	Consumer string
-}
+// Consume is one event subscription of a unit. A unit never writes these by
+// hand: its infrastructure/events declares one events.Bindings table and the
+// module passes bindings.Subscriptions() as Consumes, the same table it
+// subscribes with (architecturetest and the startup check enforce it).
+type Consume = events.Subscription
 
 var (
 	mu       sync.Mutex
@@ -118,6 +120,17 @@ func Register(m Module) {
 	}
 	if _, dup := registry[m.Name]; dup {
 		panic("modulekit: module registered twice: " + m.Name)
+	}
+	if m.Config != nil {
+		if t := reflect.TypeOf(m.Config); t.Kind() != reflect.Pointer || t.Elem().Kind() != reflect.Struct {
+			panic(fmt.Sprintf("modulekit: module %s: Config must be a pointer to a struct, got %T", m.Name, m.Config))
+		}
+	}
+	queueKey := strings.ReplaceAll(m.Name, "/", "_") + "."
+	for _, c := range m.Consumes {
+		if !strings.HasPrefix(c.Consumer, queueKey) {
+			panic(fmt.Sprintf("modulekit: module %s: consumer %q must start with %q (the prefix selects the unit's event queue, events.QueueFor)", m.Name, c.Consumer, queueKey))
+		}
 	}
 	registry[m.Name] = m
 }
@@ -191,157 +204,4 @@ func pending(names []string, done map[string]bool) []string {
 		}
 	}
 	return left
-}
-
-// Env is what the composition root hands every module: configuration and the
-// platform components it built. Fields that depend on later startup steps are
-// documented; modules read an Env, they never construct platform components.
-type Env struct {
-	Config config.Config
-	Logger *slog.Logger
-	Clock  sharedtime.Clock
-
-	// Pool serves requests; JobsPool serves River workers and event consumers.
-	Pool, JobsPool *pgxpool.Pool
-	// JobStats is the queue read-model over the jobs pool (admin dashboards); it
-	// needs no River client, so it exists in Retention too.
-	JobStats platformjobs.Stats
-	// ReadPool serves queries that tolerate replica lag (projections, lists
-	// nobody reads their own write from). It is the same pool as Pool unless
-	// AEDST_DATABASE_READ_URL is set. Never use it inside a transaction that
-	// writes, or for read-your-writes.
-	ReadPool    *pgxpool.Pool
-	RateLimiter *cache.RateLimiter
-	// Cache is the cache-aside store (cache.NewAside). Nil means no cache: the
-	// helper then always loads, which is also what a Dragonfly outage does.
-	Cache *cache.Store
-
-	// Search is the engine port (search.Disabled when unconfigured); modules
-	// register an index Source on SearchSources from Setup and enqueue syncs with
-	// Indexer.EnqueueTx (nil in Retention). Flags evaluates feature flags and
-	// returns the caller's default when none is configured.
-	Search        search.Engine
-	SearchSources *search.Registry
-	Indexer       *search.Indexer
-	Flags         flags.Flags
-
-	Dispatcher *push.Dispatcher
-	WebPushKey string
-
-	// Workers, Events, Jobs and Publisher exist from Setup on (Jobs and
-	// Publisher are nil in Retention).
-	Workers   *river.Workers
-	Events    *events.Registry
-	Jobs      *platformjobs.Client
-	Publisher events.Publisher
-
-	services         map[reflect.Type]any
-	modulePools      map[string]*pgxpool.Pool
-	moduleJobsPools  map[string]*pgxpool.Pool
-	moduleJobs       map[string]*platformjobs.Client
-	modulePublishers map[string]events.Publisher
-	closers          []func()
-}
-
-// OnClose registers a cleanup for a resource a module's Setup opened (a client,
-// a library lifecycle). Close runs them in reverse order, like stacked defers.
-func (e *Env) OnClose(f func()) { e.closers = append(e.closers, f) }
-
-// Close runs the registered cleanups.
-func (e *Env) Close() {
-	for _, v := range slices.Backward(e.closers) {
-		v()
-	}
-	e.closers = nil
-}
-
-// Provide publishes v under the interface type T (an api/ type) for modules that
-// list this module in Requires. A second Provide for the same T replaces it.
-func Provide[T any](e *Env, v T) {
-	if e.services == nil {
-		e.services = map[reflect.Type]any{}
-	}
-	e.services[reflect.TypeFor[T]()] = v
-}
-
-// Lookup returns what a required module provided as T, if it did.
-func Lookup[T any](e *Env) (T, bool) {
-	v, ok := e.services[reflect.TypeFor[T]()].(T)
-	return v, ok
-}
-
-// Require is Lookup that fails with a clear startup error.
-func Require[T any](e *Env) (T, error) {
-	v, ok := Lookup[T](e)
-	if !ok {
-		return v, fmt.Errorf("modulekit: no module provided %s (add its module to Requires and check its Setup)", reflect.TypeFor[T]())
-	}
-	return v, nil
-}
-
-// PoolFor is module's request pool: its own database when AEDST_DATABASE_URL_<MODULE>
-// is set (database-per-module), otherwise the shared Pool. A module that may be
-// extracted asks for its pools through PoolFor/JobsPoolFor, never Env.Pool, so
-// splitting its data later is configuration, not code.
-func (e *Env) PoolFor(module string) *pgxpool.Pool {
-	if p, ok := e.modulePools[module]; ok {
-		return p
-	}
-	return e.Pool
-}
-
-// JobsPoolFor is module's background pool (River handlers, retention): its
-// AEDST_DATABASE_URL_<MODULE>_JOBS, else its request database's own jobs pool, else
-// the shared JobsPool.
-func (e *Env) JobsPoolFor(module string) *pgxpool.Pool {
-	if p, ok := e.moduleJobsPools[module]; ok {
-		return p
-	}
-	return e.JobsPool
-}
-
-// JobsFor is the River client of module's own database: the one a module that runs
-// on its own database (AEDST_DATABASE_URL_<MODULE>) must enqueue jobs with, because a
-// job inserted in a transaction of that database lives in that database's river_job
-// table and only a client on it works the job. It is Env.Jobs for a module on the
-// shared database. A module asks for it, never Env.Jobs, so splitting its data is
-// configuration, not code.
-func (e *Env) JobsFor(module string) *platformjobs.Client {
-	if c, ok := e.moduleJobs[module]; ok {
-		return c
-	}
-	return e.Jobs
-}
-
-// PublisherFor is the events.Publisher whose deliveries are inserted through
-// JobsFor(module): use it for a transaction opened on PoolFor(module). It is
-// Env.Publisher for a module on the shared database.
-func (e *Env) PublisherFor(module string) events.Publisher {
-	if p, ok := e.modulePublishers[module]; ok {
-		return p
-	}
-	return e.Publisher
-}
-
-// SetModuleJobs registers the River client (and its publisher) of module's own
-// database (cmd/server, once the module's jobs pool exists).
-func (e *Env) SetModuleJobs(module string, c *platformjobs.Client, p events.Publisher) {
-	if e.moduleJobs == nil {
-		e.moduleJobs, e.modulePublishers = map[string]*platformjobs.Client{}, map[string]events.Publisher{}
-	}
-	e.moduleJobs[module], e.modulePublishers[module] = c, p
-}
-
-// SetModulePools registers module's own pools (cmd/server, from the
-// AEDST_DATABASE_URL_<MODULE> overrides). A nil pool keeps the shared one.
-func (e *Env) SetModulePools(module string, api, jobs *pgxpool.Pool) {
-	if e.modulePools == nil {
-		e.modulePools, e.moduleJobsPools = map[string]*pgxpool.Pool{}, map[string]*pgxpool.Pool{}
-	}
-	if api != nil {
-		e.modulePools[module] = api
-	}
-	if jobs != nil {
-		e.moduleJobsPools[module] = jobs
-	}
 }

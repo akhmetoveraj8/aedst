@@ -41,7 +41,7 @@ func (a *app) buildJobs(ctx context.Context) error {
 	if cfg.Env.IsDeployed() {
 		prepare = platformjobs.Verify
 	}
-	if err := prepare(ctx, env.JobsPool); err != nil {
+	if err := prepare(ctx, a.jobsPool); err != nil {
 		return err
 	}
 	// The consumer registry is filled by the modules; the single events worker
@@ -63,7 +63,7 @@ func (a *app) buildJobs(ctx context.Context) error {
 	if err := search.Register(env.Workers, env.Search, env.SearchSources); err != nil {
 		return err
 	}
-	if err := platformjobs.RegisterMetrics(env.JobsPool); err != nil {
+	if err := platformjobs.RegisterMetrics(a.jobsPool); err != nil {
 		return err
 	}
 	if err := a.buildNATSBridge(ctx); err != nil {
@@ -74,7 +74,7 @@ func (a *app) buildJobs(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	env.Jobs, err = platformjobs.NewClientWithOptions(env.JobsPool, env.Workers, a.logger,
+	a.jobs, err = platformjobs.NewClientWithOptions(a.jobsPool, env.Workers, a.logger,
 		platformjobs.Options{
 			Queues: a.workedQueues(), PollOnly: cfg.Jobs.PollOnly,
 			CompletedRetention:   time.Duration(cfg.Jobs.CompletedRetentionHours) * time.Hour,
@@ -91,8 +91,8 @@ func (a *app) buildJobs(ctx context.Context) error {
 	// subscribed consumer inside the producer's own transaction (any pool: the
 	// insert rides the caller's pgx.Tx); consumers subscribe on the registry
 	// and are run by the events worker on the jobs pool.
-	env.Indexer = search.NewIndexer(env.Jobs, cfg.Search.Enabled())
-	env.Publisher = events.NewRiverPublisher(env.Events, env.Jobs, a.clock)
+	env.Indexer = search.NewIndexer(a.jobs, cfg.Search.Enabled())
+	env.SetJobs(a.jobs, events.NewRiverPublisher(env.Events, a.jobs, a.clock))
 	return a.buildModuleJobs(ctx, prepare)
 }
 
@@ -104,8 +104,8 @@ func (a *app) buildJobs(ctx context.Context) error {
 func (a *app) buildModuleJobs(ctx context.Context, prepare func(context.Context, *pgxpool.Pool) error) error {
 	cfg, env := a.cfg, a.env
 	for _, m := range a.mods {
-		pool := env.JobsPoolFor(m.Name)
-		if pool == env.JobsPool {
+		pool := env.For(m.Name).Self().JobsPool()
+		if pool == a.jobsPool {
 			continue
 		}
 		if err := prepare(ctx, pool); err != nil {
@@ -172,12 +172,12 @@ func (a *app) retentionPolicies() []retention.Policy {
 		Name:      "platform.idempotency_keys",
 		Retention: time.Duration(a.cfg.Retention.IdempotencyHours) * time.Hour,
 		Purge: func(ctx context.Context, cutoff time.Time, limit int) (int64, error) {
-			return idempotency.Purge(ctx, a.env.JobsPool, cutoff, limit)
+			return idempotency.Purge(ctx, a.jobsPool, cutoff, limit)
 		},
 	}}
 	for _, m := range a.mods {
 		if m.Retention != nil {
-			policies = append(policies, m.Retention(a.env)...)
+			policies = append(policies, m.Retention(a.env.For(m.Name))...)
 		}
 	}
 	return policies

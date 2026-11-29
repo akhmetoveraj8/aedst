@@ -61,13 +61,11 @@ type Config struct {
 	Jobs      JobsConfig
 	Storage   StorageConfig
 	Push      PushConfig
-	Media     MediaConfig
-	Imgproxy  ImgproxyConfig
-	Tasks     TasksConfig
-	Integrity IntegrityConfig
-	AppAttest AppAttestConfig
-	Webhooks  WebhooksConfig
-	NATS      NATSConfig
+	// Module configuration (media, tasks, integrity, appattest, webhooks, ...) is
+	// not here: each module owns a Config struct in its module/ package, parsed and
+	// validated at startup by modulekit (Module.Config, LoadModuleConfigs).
+	Imgproxy ImgproxyConfig
+	NATS     NATSConfig
 	// Topology selects the units this process hosts and the URLs of the others
 	// (AEDST_MODULES, AEDST_MODULE_<NAME>_URL); the default is the whole monolith.
 	Topology TopologyConfig
@@ -467,8 +465,6 @@ func (c Config) Validate() error {
 		}
 	}
 	c.validateFeatures(bad)
-	c.validateAppAttest(bad)
-	c.validateWebhooks(bad)
 	c.validateServiceIdentity(bad)
 	c.validateEvents(bad)
 
