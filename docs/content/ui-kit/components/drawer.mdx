@@ -156,6 +156,7 @@ public struct AedstDrawerModifier<DrawerContent: View, Footer: View>: ViewModifi
         title: String,
         description: String? = nil,
         detents: Set<AedstSheetDetent> = [.medium, .large],
+        returnFocus: AedstFocusReturn? = nil,
         @ViewBuilder content: () -> DrawerContent,
         @ViewBuilder footer: () -> Footer
     )
@@ -169,6 +170,7 @@ extension View {
         title: String,
         description: String? = nil,
         detents: Set<AedstSheetDetent> = [.medium, .large],
+        returnFocus: AedstFocusReturn? = nil,
         @ViewBuilder content: @escaping () -> Content,
         @ViewBuilder footer: @escaping () -> Footer
     ) -> some View

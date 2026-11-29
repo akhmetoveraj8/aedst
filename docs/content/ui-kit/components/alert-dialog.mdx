@@ -199,6 +199,7 @@ public struct AedstAlertDialogModifier: ViewModifier {
         cancelTitle: String = AedstCommonStrings.cancel,
         isDestructive: Bool = false,
         size: AedstAlertDialogSize = .default,
+        returnFocus: AedstFocusReturn? = nil,
         onConfirm: @escaping () -> Void
     )
 
@@ -215,6 +216,7 @@ extension View {
         cancelTitle: String = AedstCommonStrings.cancel,
         isDestructive: Bool = false,
         size: AedstAlertDialogSize = .default,
+        returnFocus: AedstFocusReturn? = nil,
         onConfirm: @escaping () -> Void
     ) -> some View
 }
