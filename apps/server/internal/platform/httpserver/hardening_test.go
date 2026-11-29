@@ -140,24 +140,6 @@ func TestRoleInterceptor(t *testing.T) {
 			}
 		})
 	}
-
-	// Deny-by-default: a procedure nobody declared is closed even to a signed-in admin.
-	user := withIdentity(platformauth.Identity{Roles: []string{"admin"}})
-	if err := serve(t, ok, user, httpserver.RoleInterceptor(map[string][]string{"/other/Proc": {"admin"}}, nil))(); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("unlisted procedure: err = %v, want PermissionDenied", err)
-	}
-	// Authenticated opens a procedure to any signed-in caller, and only to one.
-	anyUser := map[string][]string{testProcedure: {httpserver.Authenticated}}
-	if err := serve(t, ok, withIdentity(platformauth.Identity{}), httpserver.RoleInterceptor(anyUser, nil))(); err != nil {
-		t.Fatalf("Authenticated with an identity: %v", err)
-	}
-	if err := serve(t, ok, httpserver.RoleInterceptor(anyUser, nil))(); connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Fatalf("Authenticated without an identity: err = %v, want Unauthenticated", err)
-	}
-	// A public procedure needs neither an identity nor a policy entry.
-	if err := serve(t, ok, httpserver.RoleInterceptor(nil, map[string]bool{testProcedure: true}))(); err != nil {
-		t.Fatalf("public procedure: %v", err)
-	}
 }
 
 func TestUserRateLimitInterceptor(t *testing.T) {

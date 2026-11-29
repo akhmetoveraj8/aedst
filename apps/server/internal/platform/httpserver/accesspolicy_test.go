@@ -86,3 +86,24 @@ func TestParseRolePolicy_RejectsMalformedScopeEntries(t *testing.T) {
 		t.Fatalf("unparsable policy entry: err = %v, want the procedure closed", err)
 	}
 }
+
+// Deny-by-default: a procedure nobody declared is closed even to a signed-in admin,
+// Authenticated opens one to any signed-in caller (and only to one), and a public
+// procedure needs neither an identity nor a policy entry.
+func TestRoleInterceptor_DenyByDefault(t *testing.T) {
+	ok := func(context.Context) error { return nil }
+	admin := withIdentity(platformauth.Identity{Roles: []string{"admin"}})
+	if err := serve(t, ok, admin, httpserver.RoleInterceptor(map[string][]string{"/other/Proc": {"admin"}}, nil))(); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("unlisted procedure: err = %v, want PermissionDenied", err)
+	}
+	anyUser := map[string][]string{testProcedure: {httpserver.Authenticated}}
+	if err := serve(t, ok, withIdentity(platformauth.Identity{}), httpserver.RoleInterceptor(anyUser, nil))(); err != nil {
+		t.Fatalf("Authenticated with an identity: %v", err)
+	}
+	if err := serve(t, ok, httpserver.RoleInterceptor(anyUser, nil))(); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("Authenticated without an identity: err = %v, want Unauthenticated", err)
+	}
+	if err := serve(t, ok, httpserver.RoleInterceptor(nil, map[string]bool{testProcedure: true}))(); err != nil {
+		t.Fatalf("public procedure: %v", err)
+	}
+}
