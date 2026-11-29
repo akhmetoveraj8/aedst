@@ -77,7 +77,7 @@ catalog:
   "next-themes": "^0.4.6"
   "nuqs": "^2.10.3"
   "oauth4webapi": ^3.8.9
-  # Owner decision 2026-11-25: bumped to latest although the largest app chunk exceeds its budget (docs/content/decisions/web.md).
+  # Owner decision 2026-11-25 (docs/content/decisions/web.md): PostHog loads as a lazy chunk after analytics consent; its weight is in app/bundle-budget.json.
   "posthog-js": 1.454.1
   "react": "^19.3.1"
   "react-day-picker": "^10.0.2"

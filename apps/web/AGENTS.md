@@ -40,7 +40,7 @@ API-message forms: Protovalidate through `protovalidateResolver`, rules only in 
 - Product feature: `app/src/modules/tasks` is the reference module and `app/src/modules/tasks/features/list` the reference feature. Admin screen: `admin/src/modules/admin`. Marketing section: `marketing/src/modules/marketing`.
 - New feature in an existing module (`app`, `admin`): `node scripts/new-feature-web.mjs MODULE=<m> NAME=<f> [--project=admin]` (the web part of `task new:feature`).
 - New primitive: `shared/ui` with a `.stories.tsx`. New shared lib: copy a sibling in `shared/lib`.
-- New RPC client / proto change: `task app:generate` regenerates `shared/api/connect/generated` (gitignored, never hand-edit).
+- New RPC client / proto change: `task app:generate` regenerates `shared/api/connect/generated` (committed; web-ci fails on drift; never hand-edit).
 - New module on all platforms: `task new:module -- NAME=<id>` ([new-module.md](../../docs/agent/new-module.md)).
 
 ## Versions: one place
