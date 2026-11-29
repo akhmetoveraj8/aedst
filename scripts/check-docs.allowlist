@@ -33,3 +33,6 @@ paths apps/web/app/reports/mutation/
 # Docs site build output uploaded by docs-ci; absent in a clean clone.
 paths docs/.next
 paths docs/public/_pagefind
+# Generated or installed directories named by CI steps (semgrep excludes, cache keys); they do not exist in a fresh clone.
+paths apps/android/core/network/src/main/kotlin-gen
+paths docs/node_modules
