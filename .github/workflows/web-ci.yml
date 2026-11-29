@@ -126,10 +126,10 @@ jobs:
       - name: Generate ConnectRPC client stubs
         run: pnpm connect:generate
 
-      # The generated stubs directory is gitignored, so a `git diff` on it can
-      # never fail. Drift against apps/server/api/proto is caught here instead:
-      # the type check below breaks on a removed/renamed message, and the
-      # contract test (unit job) checks the mock API against the descriptors.
+      # The generated client is committed (apps/web/shared/.gitignore): a stale copy fails here, so
+      # a proto change and its regenerated client always land in the same commit.
+      - name: Generated client matches the protos
+        run: git diff --exit-code --stat -- ../shared/api/connect/generated && test -z "$(git status --porcelain -- ../shared/api/connect/generated)"
 
       # `next typegen` emits the route types (PageProps, RouteContext, …) the
       # source relies on, which a plain `tsc` on a fresh checkout would miss.

@@ -1,3 +1,3 @@
-# generated ConnectRPC client stubs (run `task app:generate`): sourced from
-# apps/server/api/proto, regenerated rather than hand-edited.
-/api/connect/generated
+# The generated ConnectRPC client (api/connect/generated) is COMMITTED, like apps/server/gen: a fresh
+# clone or agent worktree typechecks without buf, and web-ci fails when it drifts from the protos
+# (`pnpm connect:generate` then `git diff --exit-code`). Regenerate it, never hand-edit it.

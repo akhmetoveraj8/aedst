@@ -34,7 +34,7 @@ while IFS= read -r f; do
 
   case "$f" in
     # --- Generated code: naming is owned by the generator, not us ---
-    apps/server/gen/*)
+    apps/server/gen/*|apps/web/shared/api/*/generated/*)
       ;;
 
     # --- Web (apps/web: shared, app, admin, marketing) ---
