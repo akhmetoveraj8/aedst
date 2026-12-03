@@ -6,7 +6,7 @@ import { graph, webApplication } from "@/app/config/structured-data";
 import { PrivacySettingsButton } from "@/app/providers/privacy-settings-button";
 import { LocaleSwitcherLazy } from "@/app/shell/locale-switcher-lazy";
 import { AuthGate } from "@/modules/auth/public";
-import { toLanguageTag } from "@/shared/i18n/locales";
+
 import { requireLocale } from "@/shared/i18n/require-locale";
 import { parseAuthError } from "@/shared/lib/auth/auth-errors";
 import { safeRedirectPath } from "@/shared/lib/auth/safe-redirect";
@@ -59,7 +59,7 @@ export default async function LocaleRootPage({
         data={graph(
           webApplication({
             locale,
-            inLanguage: toLanguageTag(locale),
+            inLanguage: locale,
             name: tCommon("appName"),
             description: tCommon("appDescription"),
           }),

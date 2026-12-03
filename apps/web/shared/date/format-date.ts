@@ -15,12 +15,12 @@ type DateFnsLocale = typeof enUS;
 // Locale data is loaded on demand: only English (date-fns's own default, so
 // already in the bundle) is static; the active non-English locale is one
 // small chunk fetched the first time it is needed instead of all four in
-// every route. date-fns has no Tajik locale, so "tj" uses "ru" (closest
+// every route. date-fns has no Tajik locale, so "tg" uses "ru" (closest
 // shared date/number conventions of the app's supported locales) rather than
 // silently defaulting to English formatting.
 const LOADERS: Record<Exclude<Locale, "en">, () => Promise<DateFnsLocale>> = {
   ru: async () => (await import("date-fns/locale/ru")).ru,
-  tj: async () => (await import("date-fns/locale/ru")).ru,
+  tg: async () => (await import("date-fns/locale/ru")).ru,
   uz: async () => (await import("date-fns/locale/uz")).uz,
   ar: async () => (await import("date-fns/locale/ar")).ar,
 };

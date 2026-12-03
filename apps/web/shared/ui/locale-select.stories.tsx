@@ -6,7 +6,7 @@ import { LocaleSelect } from "@/shared/ui/locale-select";
 const options = [
   { value: "en", label: "English" },
   { value: "ru", label: "Русский" },
-  { value: "tj", label: "Тоҷикӣ" },
+  { value: "tg", label: "Тоҷикӣ" },
   { value: "uz", label: "O'zbekcha" },
   { value: "ar", label: "العربية" },
 ];

@@ -5,7 +5,7 @@ import { LocaleProviders } from "@/app/providers/locale-providers";
 import { LocaleError } from "@/app/shell/locale-error";
 import { LocaleNotFound } from "@/app/shell/locale-not-found";
 import { SkipLink } from "@/app/shell/skip-link";
-import { getLocaleDirection, toLanguageTag } from "@/shared/i18n/locales";
+import { getLocaleDirection } from "@/shared/i18n/locales";
 
 export const Route = createFileRoute("/$locale")({
   // Only the active locale's catalogues are fetched, once per locale.
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/$locale")({
     const { locale } = context;
     const messages = await loadMessages(locale);
     const root = document.documentElement;
-    root.lang = toLanguageTag(locale);
+    root.lang = locale;
     root.dir = getLocaleDirection(locale);
     return { messages };
   },

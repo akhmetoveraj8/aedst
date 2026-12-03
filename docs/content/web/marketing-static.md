@@ -39,7 +39,7 @@ after every build. **Never edit the generated files and never hand-copy a hash.*
 
 1. Send the page's own `Content-Security-Policy` (and the common headers) on its document, including its 404.
 2. Serve `/<locale>` from `<locale>.html` (clean URLs, no trailing slash) and `/` as a redirect to the locale in
-   `Accept-Language` (`tg` is Tajik, the URL locale is `tj`), with `Vary: Accept-Language`. `index.html` (a
+   `Accept-Language` (the URL locales are the BCP 47 tags; old `/tj/...` links get a 308 to `/tg/...` from `out/_redirects`, nginx and `serve-out.mjs`), with `Vary: Accept-Language`. `index.html` (a
    zero-second meta refresh plus a link per language) is the fallback for hosts that cannot negotiate.
 3. Answer unknown paths with 404 and the document of the URL's locale: `/<locale>/404`, default locale otherwise. The
    unlocalized `_not-found` page Next emits is removed (it carries inline styles) and `404.html` is a copy of

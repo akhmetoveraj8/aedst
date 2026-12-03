@@ -8,7 +8,7 @@ import {
   moduleRoutes,
   navEntriesFor,
 } from "@/app/config/modules/registry";
-import { locales, sharedLocale } from "@/shared/i18n/locales";
+import { locales } from "@/shared/i18n/locales";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const modulesDir = path.join(root, "src/modules");
@@ -30,13 +30,7 @@ describe("module registry", () => {
         expect(namespace).toBe(module.id);
         for (const locale of locales) {
           expect(
-            existsSync(
-              path.join(
-                sharedI18nDir,
-                module.id,
-                `${sharedLocale(locale)}.json`,
-              ),
-            ),
+            existsSync(path.join(sharedI18nDir, module.id, `${locale}.json`)),
           ).toBe(true);
         }
       }

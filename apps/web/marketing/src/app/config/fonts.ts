@@ -2,7 +2,7 @@ import { Inter, Noto_Sans_Arabic } from "next/font/google";
 
 /**
  * Self-hosted at build time by `next/font` (no runtime request to Google, no
- * layout shift). Inter covers Latin and Cyrillic locales (en, uz, ru, tj);
+ * layout shift). Inter covers Latin and Cyrillic locales (en, uz, ru, tg);
  * Arabic gets its own family with `preload: false` so other visitors never
  * download it.
  *

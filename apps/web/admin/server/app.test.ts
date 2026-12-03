@@ -179,6 +179,13 @@ describe("HTML route: guard", () => {
     );
   });
 
+  it("308-redirects the retired /tj locale prefix to /tg before the guard", async () => {
+    const { app } = makeHarness();
+    const response = await app.request("/tj/admin/tasks?q=x");
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe("/tg/admin/tasks?q=x");
+  });
+
   it("guards the root too (a / request must pass the guard)", async () => {
     const { app } = makeHarness();
     const response = await app.request("/");

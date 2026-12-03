@@ -6,7 +6,7 @@ import {
 } from "@/app/config/seo";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { locales, toLanguageTag } from "@/shared/i18n/locales";
+import { locales } from "@/shared/i18n/locales";
 import { answerEngineBots, trainingBots } from "@/shared/lib/seo/ai-crawlers";
 
 describe("buildLanguageAlternates", () => {
@@ -14,9 +14,7 @@ describe("buildLanguageAlternates", () => {
     const alternates = buildLanguageAlternates("tasks");
 
     for (const locale of locales) {
-      expect(alternates[toLanguageTag(locale)]).toBe(
-        `http://localhost:3000/${locale}/tasks`,
-      );
+      expect(alternates[locale]).toBe(`http://localhost:3000/${locale}/tasks`);
     }
     expect(alternates["x-default"]).toBe("http://localhost:3000/en/tasks");
   });
@@ -24,7 +22,7 @@ describe("buildLanguageAlternates", () => {
   it("uses real BCP 47 tags: Tajik is tg, not the country code tj", () => {
     const alternates = buildLanguageAlternates("");
 
-    expect(alternates["tg"]).toBe("http://localhost:3000/tj");
+    expect(alternates["tg"]).toBe("http://localhost:3000/tg");
     expect(alternates["tj"]).toBeUndefined();
   });
 

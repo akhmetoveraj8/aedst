@@ -1,12 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import {
-  type Locale,
-  localeNames,
-  locales,
-  toLanguageTag,
-} from "@/shared/i18n/locales";
+import { type Locale, localeNames, locales } from "@/shared/i18n/locales";
 
 /**
  * Language picker as plain links. A client island only because the current
@@ -33,12 +28,12 @@ export function LocaleSwitcher({
           <li key={locale}>
             <a
               href={`/${locale}${rest}`}
-              hrefLang={toLanguageTag(locale)}
-              lang={toLanguageTag(locale)}
+              hrefLang={locale}
+              lang={locale}
               aria-current={locale === current ? "true" : undefined}
               className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md px-1.5 py-1 text-muted-foreground uppercase hover:text-foreground aria-[current=true]:font-medium aria-[current=true]:text-foreground"
             >
-              <span>{toLanguageTag(locale)}</span>
+              <span>{locale}</span>
               <span className="sr-only"> {localeNames[locale]}</span>
             </a>
           </li>

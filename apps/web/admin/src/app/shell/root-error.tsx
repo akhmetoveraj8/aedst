@@ -5,7 +5,7 @@ import {
   fallbackMessages,
   pickFallbackLocale,
 } from "@/app/config/i18n/fallback-messages";
-import { getLocaleDirection, toLanguageTag } from "@/shared/i18n/locales";
+import { getLocaleDirection } from "@/shared/i18n/locales";
 import { reportError } from "@/shared/lib/errors/report-error";
 
 /**
@@ -27,7 +27,7 @@ export function RootError({ error }: ErrorComponentProps) {
   }, [error]);
 
   useEffect(() => {
-    document.documentElement.lang = toLanguageTag(locale);
+    document.documentElement.lang = locale;
     document.documentElement.dir = getLocaleDirection(locale);
   }, [locale]);
 

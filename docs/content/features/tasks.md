@@ -93,7 +93,7 @@ No titles, descriptions or other free text, ever. Web sends events only after co
 
 ## i18n keys (namespace `tasks`, five locales)
 
-Web files are `i18n/{en,ru,tj,uz,ar}.json`; the other platforms map the same keys to their format (see
+The source files are `packages/i18n/tasks/{en,ru,tg,uz,ar}.json` (Web reads the generated copy); the other platforms map the same keys to their format (see
 [i18n](/i18n)). Groups and keys on web:
 
 - `dashboard`: title, totalTasks, todo, inProgress, completed, overdue

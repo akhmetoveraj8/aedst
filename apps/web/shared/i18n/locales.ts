@@ -1,4 +1,12 @@
-export const locales = ["en", "ru", "tj", "uz", "ar"] as const;
+/**
+ * The web locales, in the same codes every platform and the shared
+ * translation files use (`packages/i18n/<module>/<locale>.json`). Each code
+ * is also a valid BCP 47 language tag, so it goes as-is into `<html lang>`,
+ * `hreflang`, `og:locale`, JSON-LD and `Intl`. Tajik is `tg` (ISO 639-1);
+ * `tj` is Tajikistan's country code and only survives as a redirect of old
+ * `/tj/...` URLs (`legacyLocaleRedirect`).
+ */
+export const locales = ["en", "ru", "tg", "uz", "ar"] as const;
 
 export type Locale = (typeof locales)[number];
 
@@ -7,36 +15,29 @@ export const defaultLocale: Locale = "en";
 export const localeNames: Record<Locale, string> = {
   en: "English",
   ru: "Русский",
-  tj: "Тоҷикӣ",
+  tg: "Тоҷикӣ",
   uz: "O'zbekcha",
   ar: "العربية",
 };
 
-/**
- * The app's locale codes are shared across all five platforms, and `tj` is
- * Tajikistan's *country* code — the language's BCP 47 tag is `tg`. Anything a
- * browser or crawler reads (`<html lang>`, hreflang, og:locale, JSON-LD) must
- * use the real tag, or Lighthouse flags an invalid hreflang and screen readers
- * pick the wrong voice.
- */
-const LANGUAGE_TAGS: Record<Locale, string> = {
-  en: "en",
-  ru: "ru",
-  tj: "tg",
-  uz: "uz",
-  ar: "ar",
-};
-
-export function toLanguageTag(locale: Locale): string {
-  return LANGUAGE_TAGS[locale];
-}
+/** Retired URL prefixes and the locale that replaced them. */
+const LEGACY_LOCALES: Readonly<Record<string, Locale>> = { tj: "tg" };
 
 /**
- * File name of a locale in the shared translation files (`packages/i18n/<module>/<name>.json`).
- * Every platform names Tajik `tg` there; only this app keeps `tj` as its internal locale code.
+ * Where an old locale-prefixed path now lives (`/tj/tasks?x=1` ->
+ * `/tg/tasks?x=1`), or null when the path does not start with a retired
+ * prefix. Servers answer it with a permanent redirect so bookmarks and
+ * indexed links keep working.
  */
-export function sharedLocale(locale: Locale): string {
-  return LANGUAGE_TAGS[locale];
+export function legacyLocaleRedirect(pathWithQuery: string): string | null {
+  const match = /^\/([a-z]{2})(?=[/?#]|$)/.exec(pathWithQuery);
+  if (!match) {
+    return null;
+  }
+  const replacement = LEGACY_LOCALES[match[1] ?? ""];
+  return replacement
+    ? `/${replacement}${pathWithQuery.slice(match[0].length)}`
+    : null;
 }
 
 export const rtlLocales: readonly Locale[] = ["ar"];

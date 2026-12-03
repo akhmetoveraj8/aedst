@@ -8,7 +8,7 @@ import {
   stepKeys,
   tierKeys,
 } from "@/modules/marketing/entries/content-keys";
-import { type Locale, locales, sharedLocale } from "@/shared/i18n/locales";
+import { locales } from "@/shared/i18n/locales";
 
 const catalogRoot = path.resolve(
   import.meta.dirname,
@@ -17,19 +17,10 @@ const catalogRoot = path.resolve(
 
 const catalogs = {
   common: (locale: string) =>
-    path.join(
-      catalogRoot,
-      "marketing-common",
-      `${sharedLocale(locale as Locale)}.json`,
-    ),
+    path.join(catalogRoot, "marketing-common", `${locale}.json`),
   marketing: (locale: string) =>
-    path.join(
-      catalogRoot,
-      "marketing",
-      `${sharedLocale(locale as Locale)}.json`,
-    ),
-  legal: (locale: string) =>
-    path.join(catalogRoot, "legal", `${sharedLocale(locale as Locale)}.json`),
+    path.join(catalogRoot, "marketing", `${locale}.json`),
+  legal: (locale: string) => path.join(catalogRoot, "legal", `${locale}.json`),
 };
 
 type Json = string | { [key: string]: Json };

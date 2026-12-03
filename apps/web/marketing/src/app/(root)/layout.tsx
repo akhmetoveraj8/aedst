@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { fontSans } from "@/app/config/fonts";
 import { ThemeScript } from "@/app/providers/theme-script";
-import { defaultLocale, toLanguageTag } from "@/shared/i18n/locales";
+import { defaultLocale } from "@/shared/i18n/locales";
 
 import "@app/styles/globals.css";
 
@@ -14,7 +14,7 @@ import "@app/styles/globals.css";
 export default function RootIndexLayout({ children }: { children: ReactNode }) {
   return (
     <html
-      lang={toLanguageTag(defaultLocale)}
+      lang={defaultLocale}
       className={`${fontSans.variable} h-full antialiased`}
       suppressHydrationWarning
     >

@@ -23,7 +23,7 @@ describes the intended, statically reviewed shape (never compiled); the Desktop 
 | 3 | **Data** | `lib/<f>-writes.ts`, `lib/use-<f>-writes.ts`, `outbox.ts` + `lib/outbox-handlers.ts` | `data/Connect<Entity>Repository.kt` (the only file with proto types), `<Entity>OutboxHandlers.kt` | `Sources/<F>Data/Connect<Entity>Repository.swift`, `<Entity>OutboxHandlers.swift` | `src/data/connect_repository.rs` (the only file with `aedst-contract` types), `mapping.rs`, `outbox.rs` |
 | 4 | **Presentation** | `ui/<Screen>.tsx` (hooks are the view model) | `presentation/<screen>/<Screen>ViewModel.kt` + `<Screen>Screen.kt` | `Sources/<F>Presentation/<Screen>ViewModel.swift` (shared) + `<Screen>View.swift` twice: `Sources/<F>UIiOS/` and `Sources/<F>UIMac/` | `src/presentation/controller.rs` + `<screen>_state.rs`; view `ui/<f>.slint`, bound in `src/ui_glue.rs` |
 | 5 | **Navigation** | `manifest.ts` (routes, access, nav entry); pages in `src/app/(pages)/[locale]/(app)/<f>` | `navigation/<F>NavGraph.kt` + typed key in `core/navigation` | `<F>Destinations.swift` in `Sources/<F>UIiOS/` and `Sources/<F>UIMac/`; route enum in `Core/AedstNavigation/AedstRoutes.swift` | route name and constructor in `aedst-navigation/src/route.rs` (`names::*`, `routes::*`); `nav_graph()` in `aedst-desktop/src/services.rs` |
-| 6 | **i18n**, five locales | `i18n/{en,ru,tj,uz,ar}.json` | `src/main/res/values{,-ar,-ru,-tg,-uz}/strings.xml` (`values/` is English) | `Resources/Localizable.xcstrings` | `i18n/{en,ru,tg,uz,ar}/LC_MESSAGES/aedst-feature-<f>.po` |
+| 6 | **i18n**, five locales | `packages/i18n/<m>/{en,ru,tg,uz,ar}.json` (Web reads the generated copy in `apps/web/shared/i18n/catalogs`) | `src/main/res/values{,-ar,-ru,-tg,-uz}/strings.xml` (`values/` is English) | `Resources/Localizable.xcstrings` | `i18n/{en,ru,tg,uz,ar}/LC_MESSAGES/aedst-feature-<f>.po` |
 | 7 | **Wire** (composition root) | one line in `src/app/config/modules/registry.ts` + catalogue type | `<F>Providers.kt` (a public `@BindingContainer @ContributesTo(AppScope::class)` interface) merged into the app graph; it `@Provides` the use cases (common code has no `@Inject`); the classes bind themselves with `@ContributesBinding` / `@ContributesIntoSet` / `@ContributesIntoMap` | registration in `AppDependencies` | construct the feature in `aedst-desktop/src/services.rs` and add its id to `client_build()` features; the id equals the feature id |
 | 8 | **Test** | `ui/<Screen>.test.tsx`, `lib/*.test.ts`, replay test in `src/test/contract` | `<Screen>ViewModelTest`, `Connect<Entity>RepositoryTest`, `<Behavior>ReplayTest` | `<Screen>ViewModelTests`, `<Behavior>ReplayTests` | `tests/<screen>_controller.rs`, `tests/service.rs`, `tests/layers.rs`, `tests/catalogs.rs`, replay test of the behavior fixture |
 
@@ -74,7 +74,7 @@ Web keeps its documented folder names (`ui/`, `lib/`; see [shared README](/web/a
 - **Capabilities**: a `flagged` feature shows only when the server enables it. Today only `admin` is flagged, on
   every client (see [cross-cutting decisions](/decisions/cross-cutting)).
 - **Strings** live with their module, never in shared code; all five locales or `task check:i18n` fails.
-  Web calls Tajik `tj`; the other platforms use `tg` (`toLanguageTag` maps it for `Intl`).
+  Every platform, Web included, calls Tajik `tg` (ISO 639-1).
 
 ## Desktop sign-in placement (exception)
 

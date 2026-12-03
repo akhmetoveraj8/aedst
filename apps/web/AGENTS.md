@@ -65,5 +65,5 @@ Every gate and build script used by two or more projects lives in `shared/script
 1. Name the project first (table above) and open its `AGENTS.md`. Never start by editing `shared/`.
 2. Copy the reference file the project's table names; do not invent a new pattern.
 3. Use `shared/ui` for UI, generated clients for the server, tokens for color, `shared/env` or the project's `env.ts` for variables.
-4. Keep files at or under 300 lines; every file name kebab-case (`task-form.tsx` exports `TaskForm`); English only; all five locales (`en ru tj uz ar`) for every string.
+4. Keep files at or under 300 lines; every file name kebab-case (`task-form.tsx` exports `TaskForm`); English only; all five locales (`en ru tg uz ar`) for every string.
 5. Run the project's gates, then `task check`; if you touched `shared/`, run `task web:lint web:test`. Claim only what ran.

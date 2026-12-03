@@ -1,6 +1,6 @@
 # @aedst/web-marketing
 
-Public marketing site for AEDST: static, five locales (en, ru, tj, uz, ar), SEO and GEO first. Own domain, port 3002,
+Public marketing site for AEDST: static, five locales (en, ru, tg, uz, ar), SEO and GEO first. Own domain, port 3002,
 independent of `../app` (the signed-in product) and `../admin`. Shares only `../shared` (source-only kit).
 
 ```

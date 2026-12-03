@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // i18n parity check across Web (JSON), Android (strings.xml), Apple (.xcstrings) and
-// Desktop (gettext .po in apps/desktop). Locales: en, ru, tg (Web calls Tajik `tj`; canonical here is `tg`, ISO 639-1),
+// Desktop (gettext .po in apps/desktop). Locales: en, ru, tg (Tajik, ISO 639-1; every platform including Web uses `tg`),
 // uz, ar. Documented in docs/content/i18n.md ("Parity check").
 //
 // Within one platform, every bundle (a Web `i18n/` dir, an Android module `res/`, an Apple
@@ -38,7 +38,6 @@ const onlyPlatform = process.argv.includes('--platform') ? process.argv[process.
 const strictCross = args.has('--strict-cross');
 const cross = args.has('--cross') || strictCross;
 
-const canon = (l) => (l === 'tj' ? 'tg' : l);
 const read = (f) => readFileSync(path.join(root, f), 'utf8');
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 })
   .split('\n')
@@ -73,7 +72,7 @@ function loadWeb() {
       }
     };
     walk(JSON.parse(read(f)), '');
-    dirs.get(id).set(canon(m[4]), flat);
+    dirs.get(id).set(m[4], flat);
   }
   return [...dirs].map(([id, entries]) => ({ id, entries, ph: phWeb, module: webModule(id) }));
 }
@@ -88,7 +87,7 @@ function loadAndroid() {
     if (!m) continue;
     // `values/` (no qualifier) is the default locale of the project = English (see docs/content/android/i18n.md);
     // Russian is `values-ru/`, like every other locale.
-    const locale = canon(m[2] ?? 'en');
+    const locale = m[2] ?? 'en';
     const flat = new Map();
     const xml = read(f).replace(/<!--[\s\S]*?-->/g, '');
     for (const s of xml.matchAll(/<string\s+([^>]*?)>([\s\S]*?)<\/string>/g)) {
@@ -177,7 +176,7 @@ function loadDesktop() {
       if (m[2] !== REFERENCE && v === '') continue;
       flat.set(k, m[2] === REFERENCE && v === '' ? k : v);
     }
-    entries.set(canon(m[2]), flat);
+    entries.set(m[2], flat);
     fam.set(m[1], entries);
   }
   return [...fam].map(([id, entries]) => ({ id, entries, ph: phBraces, module: null }));

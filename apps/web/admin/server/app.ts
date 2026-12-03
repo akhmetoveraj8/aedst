@@ -3,6 +3,8 @@ import { compress } from "hono/compress";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
+
+import { legacyLocaleRedirect } from "@/shared/i18n/locales";
 import { staticFiles } from "./http/static";
 import { authRoutes } from "./routes/auth";
 import { healthRoutes } from "./routes/health";
@@ -94,6 +96,14 @@ export function createApp(deps: AppDeps) {
       "cache-control": "public, max-age=3600",
     }),
   );
+
+  // Tajik moved from the country code `/tj` to its language tag `/tg`: old
+  // bookmarks land on the same page (permanent, 308) before the guard runs.
+  app.get("*", async (c, next) => {
+    const url = new URL(c.req.url);
+    const legacy = legacyLocaleRedirect(`${url.pathname}${url.search}`);
+    return legacy ? c.redirect(legacy, 308) : next();
+  });
 
   app.use("*", staticFiles(deps.staticDir));
   app.get("*", htmlHandler(deps));

@@ -15,7 +15,7 @@
 - [ ] No hand-edited generated files (server `gen/`, web `generated/`, `packages/design-tokens/dist/`, token palettes); the source was changed and regenerated instead
 - [ ] No contradiction of a recorded decision (`docs/content/decisions.md` and `docs/content/decisions/<platform>.md`); if a decision changes, both pages are updated here
 - [ ] Docs updated where behaviour changed; everything new is in English (Russian only in `docs/archive` and locale files)
-- [ ] User-facing strings exist in all five locales (en, ru, tg/tj, uz, ar)
+- [ ] User-facing strings exist in all five locales (en, ru, tg, uz, ar)
 - [ ] No unrelated changes bundled from other apps
 - [ ] Verification claims are honest: Android was verified on the JVM only, Apple and Desktop were not built (see `docs/content/status.md`)
 

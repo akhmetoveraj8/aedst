@@ -1,11 +1,6 @@
 import type { Metadata } from "next";
 import { clientEnv } from "@/env";
-import {
-  defaultLocale,
-  type Locale,
-  locales,
-  toLanguageTag,
-} from "@/shared/i18n/locales";
+import { defaultLocale, type Locale, locales } from "@/shared/i18n/locales";
 import type { AiCrawlerConfig } from "@/shared/lib/seo/ai-crawlers";
 
 /**
@@ -49,7 +44,7 @@ function localizedUrl(locale: string, pathname: string): string {
 export function buildLanguageAlternates(pathname: string) {
   const languages: Record<string, string> = {};
   for (const locale of locales) {
-    languages[toLanguageTag(locale)] = localizedUrl(locale, pathname);
+    languages[locale] = localizedUrl(locale, pathname);
   }
   languages["x-default"] = localizedUrl(defaultLocale, pathname);
   return languages;
@@ -78,7 +73,7 @@ export function buildOpenGraph(
     siteName: text.siteName,
     title: text.title,
     description: text.description,
-    locale: toLanguageTag(locale),
+    locale: locale,
     url: localizedUrl(locale, pathname),
   };
 }

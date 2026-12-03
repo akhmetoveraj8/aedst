@@ -72,7 +72,7 @@ Estimate: 3 to 4 days including i18n (five locales) and tests.
 Proposed files (all new unless noted):
 
 - `src/modules/site/{manifest.ts,public.ts}` with `routes: [{ path: "/about", access: "public" }, ...]`, registered in `config/modules/registry.ts` and `messages.d.ts`
-- `src/modules/site/i18n/{en,ru,tj,uz,ar}.json`
+- `packages/i18n/marketing/{en,ru,tg,uz,ar}.json`
 - `src/modules/site/ui/{SiteHeader,SiteFooter,FaqList,ChangelogEntry}.tsx`
 - `src/app/(pages)/[locale]/(public)/layout.tsx` and `about|faq|changelog|privacy/page.tsx`; FAQ uses `faqPage()`, changelog uses `article()`, all use `breadcrumbList()` and `buildAlternates()`
 - `src/modules/site/lib/changelog.ts` reading `CHANGELOG.md` at build time

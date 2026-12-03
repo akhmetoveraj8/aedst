@@ -8,7 +8,7 @@ import { ErrorMessagesProvider } from "@/app/providers/error-messages";
 import { ThemeScript } from "@/app/providers/theme-script";
 import { SiteFooter } from "@/modules/marketing/entries/site-footer";
 import { SiteHeader } from "@/modules/marketing/entries/site-header";
-import { getLocaleDirection, toLanguageTag } from "@/shared/i18n/locales";
+import { getLocaleDirection } from "@/shared/i18n/locales";
 import { requireLocale } from "@/shared/i18n/require-locale";
 import { routing } from "@/shared/i18n/routing";
 import { appIcons } from "@/shared/lib/seo/app-icons";
@@ -38,7 +38,7 @@ export async function generateMetadata({
       siteName: t("appName"),
       title: t("appName"),
       description: t("appDescription"),
-      locale: toLanguageTag(locale),
+      locale: locale,
       url: `/${locale}`,
     },
     twitter: {
@@ -73,19 +73,14 @@ export default async function RootLayout({
   // dynamic. The site is fully static (see next.config.ts for the CSP).
   return (
     <html
-      lang={toLanguageTag(locale)}
+      lang={locale}
       dir={direction}
       className={`${fontSans.variable} ${fontArabic.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
         <ThemeScript />
-        <JsonLd
-          data={graph(
-            organization(),
-            webSite({ inLanguage: toLanguageTag(locale) }),
-          )}
-        />
+        <JsonLd data={graph(organization(), webSite({ inLanguage: locale }))} />
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground"

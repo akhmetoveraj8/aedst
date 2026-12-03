@@ -33,7 +33,7 @@ describe("splitLocale", () => {
       locale: "en",
       rest: "/admin/tasks",
     });
-    expect(splitLocale("/tj")).toEqual({ locale: "tj", rest: "" });
+    expect(splitLocale("/tg")).toEqual({ locale: "tg", rest: "" });
     expect(splitLocale("/xx/admin")).toBeNull();
   });
 });

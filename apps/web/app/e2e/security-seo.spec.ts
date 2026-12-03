@@ -215,7 +215,7 @@ test.describe("SEO", () => {
     request,
   }) => {
     const body = await (await request.get("/sitemap.xml")).text();
-    for (const locale of ["en", "ru", "tj", "uz", "ar"]) {
+    for (const locale of ["en", "ru", "tg", "uz", "ar"]) {
       expect(body).toContain(`/${locale}<`);
     }
     expect(body).toMatch(/<lastmod>\d{4}-\d{2}-\d{2}/);

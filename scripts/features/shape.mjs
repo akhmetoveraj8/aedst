@@ -5,8 +5,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-const WEB_LOCALES = ['en', 'ru', 'tj', 'uz', 'ar'];
-const NATIVE_LOCALES = ['en', 'ru', 'tg', 'uz', 'ar'];
+// One locale set everywhere (Web switched from `tj` to `tg` on 2026-11-29).
+const LOCALES = ['en', 'ru', 'tg', 'uz', 'ar'];
+const NATIVE_LOCALES = LOCALES;
 // `values/` is the default locale (English); Russian and the others are qualified.
 const ANDROID_RES = ['values', 'values-ru', 'values-tg', 'values-uz', 'values-ar'];
 
@@ -51,7 +52,8 @@ function platformChecks(root, platform, featureId, dir) {
         public: () => (has(root, `${base}/public.ts`) ? null : `missing ${base}/public.ts`),
         ui: () => (hasDir(root, `${base}/ui`) ? null : `missing ${base}/ui`),
         lib: () => (hasDir(root, `${base}/lib`) ? null : `missing ${base}/lib`),
-        i18n: locales(WEB_LOCALES, (l) => `${base}/i18n/${l}.json`),
+        // Module strings live in packages/i18n/<module>/ and are generated into the web kit.
+        i18n: locales(LOCALES, (l) => `apps/web/shared/i18n/catalogs/${id}/${l}.json`),
         tests: () => (files().some((f) => /\.test\.[cm]?[jt]sx?$/.test(f)) ? null : `no co-located *.test.* file under ${base}`),
         navigation: () => (has(root, `${base}/manifest.ts`) && /routes:\s*\[/.test(read(root, `${base}/manifest.ts`)) ? null : `${base}/manifest.ts declares no routes`),
       };
@@ -223,7 +225,7 @@ export function checkShape(root, doc, knownOutboxTypes) {
       if (!ns.includes(`"${f.i18n_namespace}"`)) errors.push(`feature ${feature}: web manifest i18nNamespaces ${ns.trim()} does not list "${f.i18n_namespace}"`);
       // The namespace is typed in the web message catalogue type (src/app/config/i18n/messages.d.ts).
       const types = `${featureDir(root, doc, 'web', f.web).replace(/\/modules\/[^/]+$/, '')}/app/config/i18n/messages.d.ts`;
-      if (has(root, types) && !read(root, types).includes(`/modules/${f.web}/i18n/en.json`)) errors.push(`feature ${feature}: ${types} does not import the module catalogue`);
+      if (has(root, types) && !read(root, types).includes(`/${f.i18n_namespace}/en.json`)) errors.push(`feature ${feature}: ${types} does not import the module catalogue`);
     }
     if (has(root, `${featureDir(root, doc, 'web', f.web)}/manifest.ts`)) {
       const manifest = read(root, `${featureDir(root, doc, 'web', f.web)}/manifest.ts`);

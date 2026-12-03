@@ -1,5 +1,5 @@
 import { i18nModules } from "@/app/config/i18n/modules";
-import { type Locale, sharedLocale } from "@/shared/i18n/locales";
+import type { Locale } from "@/shared/i18n/locales";
 
 type JsonModule = { default: Record<string, unknown> };
 
@@ -37,17 +37,14 @@ export async function loadMessages(
   const requested = new Set(namespaces);
   const wanted = i18nModules.filter((module) => requested.has(module));
   const [common, ...moduleEntries] = await Promise.all([
-    load(
-      moduleCatalogues,
-      `${SHARED_CATALOGUES}/admin-common/${sharedLocale(locale)}.json`,
-    ),
+    load(moduleCatalogues, `${SHARED_CATALOGUES}/admin-common/${locale}.json`),
     ...wanted.map(
       async (module) =>
         [
           module,
           await load(
             moduleCatalogues,
-            `${SHARED_CATALOGUES}/${module}/${sharedLocale(locale)}.json`,
+            `${SHARED_CATALOGUES}/${module}/${locale}.json`,
           ),
         ] as const,
     ),

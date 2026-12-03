@@ -11,6 +11,7 @@
 //
 // Outputs (generated, never edited, git-ignored with `out/`):
 //   out/_headers                   Netlify / Cloudflare Pages format
+//   out/_redirects                 the same hosts: retired `/tj` URLs -> `/tg` (308)
 //   headers/pages.json             URL -> headers, read by scripts/serve-out.mjs
 //   headers/nginx-pages.conf       one exact `location` per page, for deployments/nginx
 //   headers/nginx-common.conf      the headers every response carries
@@ -131,6 +132,14 @@ const blocks = [
   ),
 ];
 writeFileSync(join(outDir, "_headers"), `${blocks.join("\n\n")}\n`);
+
+// --- out/_redirects ---
+// Tajik used the country code `/tj` before 2026-11-29; its pages are `/tg` now.
+// (deployments/nginx and scripts/serve-out.mjs implement the same rule.)
+writeFileSync(
+  join(outDir, "_redirects"),
+  "/tj /tg 308\n/tj/* /tg/:splat 308\n",
+);
 
 // --- headers/nginx-*.conf ---
 // nginx drops every inherited add_header as soon as a block declares its own,
