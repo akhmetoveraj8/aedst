@@ -36,6 +36,14 @@ export const ALL_PRIORITIES = [
   TaskPriority.URGENT,
 ] as const;
 
+/** A priority a user may pick: tasks.proto forbids UNSPECIFIED on every write. */
+export type SettablePriority = (typeof ALL_PRIORITIES)[number];
+
+/** Narrows a number (a select value, a stored payload, a server enum) without a cast. */
+export function isSettablePriority(value: unknown): value is SettablePriority {
+  return ALL_PRIORITIES.some((priority) => priority === value);
+}
+
 /**
  * Badge variants (design tokens, `shared/ui/badge.tsx`) per status/priority;
  * no palette classes in modules (`task check:colors`). Priority reads

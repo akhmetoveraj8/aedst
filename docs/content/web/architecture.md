@@ -30,7 +30,7 @@ onto.
 - React Hook Form + Zod, date-fns, dnd-kit, and the rest of the approved
   stack in [library-first.md](/library-first).
 - Sentry, Vitest + Testing Library, Playwright.
-- **Biome is the only linter/formatter** (no ESLint/Prettier); feature isolation is enforced by `apps/web/app/scripts/check-feature-boundaries.sh`; **knip** (`apps/web/app/knip.jsonc`) fails CI on unused dependencies/exports, its allowlist being the approved-not-yet-used libraries (adding to it requires a [library-first](/library-first) update).
+- **Biome is the only linter/formatter** (no ESLint/Prettier); feature isolation is enforced by `apps/web/shared/scripts/check-feature-boundaries.sh`; **knip** (`apps/web/app/knip.jsonc`) fails CI on unused dependencies/exports, its allowlist being the approved-not-yet-used libraries (adding to it requires a [library-first](/library-first) update).
 - **No RxJS**: use TanStack Query, `AbortController`, async iterators, or Connect server streaming.
 - Environment variables are parsed with Zod in `apps/web/shared/env/{client,server}.ts`.
 - The nonce-based CSP is built per request in `apps/web/app/src/proxy.ts` only (not in `apps/web/app/next.config.ts`); any new third-party origin must be added to it. Storybook 10 (devDependencies) documents every `apps/web/shared/ui` component and fails on a11y violations.
@@ -73,7 +73,7 @@ Android/Apple/Desktop use their own navigation abstractions for
 (`AedstNavGraph`, `AedstRoute`/`Router`, `Aedst::Navigation`).
 
 Each module has an explicit public surface, enforced by
-`apps/web/app/scripts/check-feature-boundaries.sh`:
+`apps/web/shared/scripts/check-feature-boundaries.sh`:
 
 - `modules/<id>/public.ts`: the components/loaders pages and the shell may use. Code outside the module (`apps/web/app/src/app`, `e2e`) imports a module only through `@/modules/<id>/public`, `@/modules/<id>/manifest` or a single-export `@/modules/<id>/entries/<name>` (see below); `apps/web/shared` imports no module at all.
 - `modules/<id>/manifest.ts`: UI-free data (`ModuleManifest` in `apps/web/shared/modules/manifest.ts`): `id`, `routes` (access, required role), `nav` entries, `i18nNamespaces`, `featureFlags`, `capabilities`, `permissions`. It may import only `@/shared/**`.

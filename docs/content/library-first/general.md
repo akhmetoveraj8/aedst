@@ -165,10 +165,10 @@ Documentation is not enough; the rules are checked automatically wherever possib
 
 | Platform | Tool |
 |---|---|
-| Web | Biome (the only linter/formatter), TypeScript, knip (`apps/web/app/knip.jsonc`), `apps/web/app/scripts/check-feature-boundaries.sh` |
+| Web | Biome (the only linter/formatter), TypeScript, knip (`apps/web/app/knip.jsonc`), `apps/web/shared/scripts/check-feature-boundaries.sh` |
 | Server | golangci-lint (`depguard`), `go vet`, `go mod tidy` diff, `architecturetest`, `sqlc vet`, squawk (`task lint:migrations`) |
 | Android | Detekt 2.x (JDK 21), ktlint |
-| Apple | swift-format (`make format-check`) + SwiftLint 0.65.1 (semantic rules), `apps/web/app/scripts/check-feature-boundaries.sh` (first run at the first Xcode build) |
+| Apple | swift-format (`make format-check`) + SwiftLint 0.65.1 (semantic rules), `apps/web/shared/scripts/check-feature-boundaries.sh` (first run at the first Xcode build) |
 | Desktop | clang-format, clang-tidy, `check-proto-freshness.sh`, `check-protovalidate-pin.sh`, `contract/methods.hpp` drift test |
 | All | dependency scanners, CI, `scripts/check-naming.sh` |
 

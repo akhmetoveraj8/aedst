@@ -28,7 +28,7 @@ Decision rule, in this order:
 - `shared` NEVER imports a project (`@/app/*`, `@/modules/*`); in tests only `@/test/*` of the host project `app`.
 - Inside a project: `app -> modules -> shared`; modules never import each other. Code outside a module imports only its `public.ts`, `manifest.ts` or `entries/*`.
 - Inside a module ([modules-and-features](../../docs/content/architecture/modules-and-features.md)): `features/<feature>/{ui,lib}` holds one capability; a feature never imports another feature; code two features share lives in the module's own `lib/` or `ui/`, which import no feature. A module with one capability stays flat (`ui/`, `lib/`).
-- Gate for all of the above in all three projects: `bash apps/web/app/scripts/check-feature-boundaries.sh <project-dir>` (`pnpm check:feature-boundaries` in each project, `task check:boundaries` for all). Import cycles: Biome `noImportCycles`; unused (orphan) files: knip. dependency-cruiser was removed on 2026-11-25 ([decisions/web](../../docs/content/decisions/web.md)).
+- Gate for all of the above in all three projects: `bash apps/web/shared/scripts/check-feature-boundaries.sh <project-dir>` (`pnpm check:feature-boundaries` in each project, `task check:boundaries` for all). Import cycles: Biome `noImportCycles`; unused (orphan) files: knip. dependency-cruiser was removed on 2026-11-25 ([decisions/web](../../docs/content/decisions/web.md)).
 - Storybook of `shared/ui` and the vitest of `shared/**` tests are hosted by `app`; a `shared/` change must pass all three projects.
 
 ## Validation boundary (mandatory, machine-enforced)
@@ -40,7 +40,7 @@ API-message forms: Protovalidate through `protovalidateResolver`, rules only in 
 - Product feature: `app/src/modules/tasks` is the reference module and `app/src/modules/tasks/features/list` the reference feature. Admin screen: `admin/src/modules/admin`. Marketing section: `marketing/src/modules/marketing`.
 - New feature in an existing module (`app`, `admin`): `node scripts/new-feature-web.mjs MODULE=<m> NAME=<f> [--project=admin]` (the web part of `task new:feature`).
 - New primitive: `shared/ui` with a `.stories.tsx`. New shared lib: copy a sibling in `shared/lib`.
-- New RPC client / proto change: `task app:generate` regenerates `shared/api/connect/generated` (gitignored, never hand-edit).
+- New RPC client / proto change: `task app:generate` regenerates `shared/api/connect/generated` (committed; web-ci fails on drift; never hand-edit).
 - New module on all platforms: `task new:module -- NAME=<id>` ([new-module.md](../../docs/agent/new-module.md)).
 
 ## Versions: one place
@@ -58,7 +58,7 @@ project's knip allowlist and [library-first/web.md](../../docs/content/library-f
 | marketing | `task marketing:dev` | `task marketing:lint marketing:knip marketing:test` (+ `marketing:build`, `marketing:check:bundle`, `marketing:test:e2e`, `marketing:lighthouse`) |
 | all       | `task web:dev`       | `task web:lint web:knip web:test web:build web:check:bundle web:check:source`, then `task check`                                                  |
 
-Build tooling used by two or more projects lives in `shared/scripts/` (bundle budget, SEO placeholder guard, source bans); each project calls it from its own `package.json`.
+Every gate and build script used by two or more projects lives in `shared/scripts/` (boundaries, file size, colors, forms, validation, the gate self-test, bundle budget, SEO placeholder guard, source bans), the Biome GritQL plugins and the self-test fixtures in `shared/lint/`, and the e2e mock of apps/server in `shared/e2e/`. Each project calls them from its own `package.json` and they check the directory they run from (`AEDST_WEB_ROOT` overrides it); no project runs another project's scripts. Only `app/scripts/check-{forms,color-literals,selftest}.mjs` remain as one-line forwards for `lefthook.yml` (hook-protected), to delete once it points at `shared/scripts`.
 
 ## Vibe coding checklist
 

@@ -280,7 +280,7 @@ export component AedstAiChat inherits Rectangle {
     in property <string> empty-title;
     in property <string> empty-description;
     in property <image> empty-media;
-    out property <bool> at-bottom: list.viewport-y <= list.visible-height - list.viewport-height + root.stick-threshold;
+    out property <bool> at-bottom: list.content-y <= list.visible-height - list.content-height + root.stick-threshold;
     callback action(string, string);
     public function scroll-to-end();
 }

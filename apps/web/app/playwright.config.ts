@@ -47,9 +47,9 @@ export default defineConfig({
 
   webServer: [
     {
-      // In-memory stand-in for apps/server (see e2e/mock-api/server.mjs), so
+      // In-memory stand-in for apps/server (see ../shared/e2e/mock-api/server.mjs), so
       // the flows behind authentication run in CI with no Postgres/Go.
-      command: "node e2e/mock-api/server.mjs",
+      command: "node ../shared/e2e/mock-api/server.mjs",
       env: { MOCK_API_PORT: String(MOCK_API_PORT) },
       url: `${mockApiURL}/__test/health`,
       timeout: 30_000,
@@ -61,7 +61,7 @@ export default defineConfig({
         : `pnpm dev --port ${WEB_PORT}`,
       env: {
         API_BASE_URL: mockApiURL,
-        // The mock API doubles as the OpenID Connect provider (e2e/mock-api/oidc.mjs).
+        // The mock API doubles as the OpenID Connect provider (../shared/e2e/mock-api/oidc.mjs).
         OIDC_ISSUER: `${mockApiURL}/oidc`,
         OIDC_CLIENT_ID: "aedst-web-e2e",
         OIDC_PROJECT_ID: "aedst-api-e2e",

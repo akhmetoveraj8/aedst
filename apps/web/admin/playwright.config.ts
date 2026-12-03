@@ -39,7 +39,7 @@ export default defineConfig({
       // product code). It serves both OIDC clients: aedst-web-e2e and aedst-admin.
       // The app's config starts the same command; with `reuseExistingServer`
       // a second run attaches to the first.
-      command: "node ../app/e2e/mock-api/server.mjs",
+      command: "node ../shared/e2e/mock-api/server.mjs",
       env: { MOCK_API_PORT: String(MOCK_API_PORT) },
       url: `${mockApiURL}/__test/health`,
       timeout: 30_000,

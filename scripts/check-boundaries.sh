@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs every platform's module-boundary check and reports one result per platform.
-#   web      apps/web/app/scripts/check-feature-boundaries.sh, once per project (app, admin, marketing)
+#   web      apps/web/shared/scripts/check-feature-boundaries.sh, once per project (app, admin, marketing)
 #   android  apps/android/scripts/check-feature-boundaries.sh
 #   apple    apps/apple/scripts/check-feature-boundaries.sh
 #   desktop  apps/desktop/scripts/check-feature-boundaries.sh (bash + node, no cargo; also the Rust
@@ -38,7 +38,7 @@ for p in "${want[@]}"; do
       [[ "$p" == desktop ]] && dir="apps/desktop" # the platform id stays `desktop`; the Rust app lives in apps/desktop
       if [[ -d "$dir" ]]; then
         script="$dir/scripts/check-feature-boundaries.sh"
-        [[ "$p" == web ]] && script="apps/web/app/scripts/check-feature-boundaries.sh" # web hosts its gate in the app project
+        [[ "$p" == web ]] && script="apps/web/shared/scripts/check-feature-boundaries.sh" # one web gate for all three projects, in the neutral shared/scripts
         if [[ "$p" == web && -f "$script" ]]; then
           # One run per web project; a project removed by a template profile is skipped.
           for project in app admin marketing; do

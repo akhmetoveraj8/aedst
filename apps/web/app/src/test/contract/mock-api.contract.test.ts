@@ -13,12 +13,12 @@ import { MediaService } from "@/shared/api/connect/generated/aedst/media/v1/medi
 import { NotificationsService } from "@/shared/api/connect/generated/aedst/notifications/v1/notifications_pb";
 import { SearchService } from "@/shared/api/connect/generated/aedst/search/v1/search_pb";
 import { TasksService } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
-// The Playwright mock API (plain ESM, shared with e2e/mock-api/server.mjs).
+// The Playwright mock API (plain ESM, shared with ../shared/e2e/mock-api/server.mjs).
 import {
   control,
   services as mockServices,
   RpcError,
-} from "../../../e2e/mock-api/handlers.mjs";
+} from "../../../../shared/e2e/mock-api/handlers.mjs";
 
 /**
  * Contract test: the in-memory mock that the whole Playwright suite runs
@@ -208,7 +208,9 @@ describe("mock API responses parse strictly as the declared messages", () => {
     }) as unknown as { media?: { id: string }; uploadUrl: string };
     mediaId = upload.media?.id ?? "";
     expect(upload.uploadUrl).toMatch(/^http/);
-    const { storeObject } = await import("../../../e2e/mock-api/handlers.mjs");
+    const { storeObject } = await import(
+      "../../../../shared/e2e/mock-api/handlers.mjs"
+    );
     storeObject(mediaId, Buffer.from([1, 2, 3]));
     call(MediaService, "CompleteUpload", { id: mediaId });
     call(MediaService, "GetMedia", { id: mediaId });

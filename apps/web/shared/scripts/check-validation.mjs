@@ -4,7 +4,7 @@
 //   pnpm check:validation
 //
 // Rule page: docs/content/web/validation.md. The import and register() rules
-// are Biome plugins (app/lint/no-*.grit); this script covers what Biome cannot
+// are Biome plugins (shared/lint/no-*.grit); this script covers what Biome cannot
 // express (a property of the whole file):
 //
 //   1. a file that uses protovalidateResolver must not import Zod or use
@@ -21,12 +21,10 @@
 // stories and generated code are skipped. Uses only node built-ins.
 // AEDST_WEB_ROOT points it at another tree (`pnpm check:selftest`).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, relative, resolve, sep } from "node:path";
 
-const rootDir =
-  process.env.AEDST_WEB_ROOT ??
-  dirname(dirname(fileURLToPath(import.meta.url)));
+// The project it runs from: AEDST_WEB_ROOT, else the working directory.
+const rootDir = resolve(process.env.AEDST_WEB_ROOT ?? process.cwd());
 const webDir = join(rootDir, "..");
 
 /** `file` is relative to apps/web; `rule` is 1, 2 or 3 (see above). */

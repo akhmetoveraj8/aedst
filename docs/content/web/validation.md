@@ -49,10 +49,10 @@ Protovalidate violations carry the rule's `message` (English) and a rule id. The
 | `@hookform/resolvers` root and every subpath except `standard-schema` | `shared/lib/forms/**`; `@hookform/resolvers/standard-schema` is allowed in feature code for client-only forms | Biome plugin `no-hookform-resolvers-subpath.grit` |
 | `zod`, `zod/mini` | env files, `lib/`, `shared/lib`, route handlers, actions; NOT `ui/**`, `shared/ui/**`, `src/app/**/*.tsx` | Biome plugin `no-zod-in-ui.grit` |
 | `register(name, { rules })`, `rules=` | nowhere | Biome plugins `no-inline-form-rules.grit`, `no-inline-form-rules-jsx.grit` |
-| `useForm` without `resolver`, Zod or `standardSchemaResolver` plus `protovalidateResolver` in one file, `validateX` / `isValidX` / `*_REGEX` helpers | nowhere (exceptions: `ALLOWLIST` with a reason) | `apps/web/app/scripts/check-validation.mjs` (`pnpm check:validation`) |
+| `useForm` without `resolver`, Zod or `standardSchemaResolver` plus `protovalidateResolver` in one file, `validateX` / `isValidX` / `*_REGEX` helpers | nowhere (exceptions: `ALLOWLIST` with a reason) | `apps/web/shared/scripts/check-validation.mjs` (`pnpm check:validation`) |
 | `react-hook-form` in every form file | all forms | `pnpm check:forms` |
 
-The Biome plugins and the script cover app, admin and marketing (they share `apps/web/biome.json`; the script walks all three plus `shared`). `pnpm check:selftest` proves each gate fails on a broken fixture in `apps/web/app/lint/fixtures`.
+The Biome plugins and the script cover app, admin and marketing (they share `apps/web/biome.json`; the script walks all three plus `shared`). `pnpm check:selftest` proves each gate fails on a broken fixture in `apps/web/shared/lint/fixtures`.
 
 ## Adding an exception
 

@@ -1,11 +1,12 @@
 import { test as base, expect, type Page } from "@playwright/test";
-// The mock API client and the mock IdP form helper are single-sourced in the
-// app project (test infrastructure for apps/server's contract).
+// The mock API client and the mock IdP form helper are single-sourced in
+// ../shared/e2e (test infrastructure for apps/server's contract, used by app too).
 import {
+  MOCK_API_URL,
   mockApi,
   type SeededUser,
   submitIdpForm,
-} from "../../../app/e2e/support/fixtures";
+} from "../../../shared/e2e/support/mock-api-client";
 
 export { expect, mockApi, type SeededUser };
 
@@ -18,8 +19,6 @@ export async function signInToAdmin(page: Page, user: SeededUser) {
   await page.goto("/api/auth/login?next=/admin");
   await submitIdpForm(page, user.email, user.password, "Continue");
 }
-
-const MOCK_API_URL = "http://127.0.0.1:8181";
 
 /**
  * The titles in a user's notification inbox, read straight from the mock API

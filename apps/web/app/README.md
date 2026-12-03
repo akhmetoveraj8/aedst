@@ -188,7 +188,7 @@ Cross-feature infrastructure is NOT in `src/`: it is the sibling directory `apps
 
 Feature modules only ever import from `shared/**` (or from `app/**`, which
 composes them) — never from another module directly. This is enforced by
-`pnpm check:feature-boundaries` (see [`scripts/check-feature-boundaries.sh`](scripts/check-feature-boundaries.sh)),
+`pnpm check:feature-boundaries` (see [`../shared/scripts/check-feature-boundaries.sh`](../shared/scripts/check-feature-boundaries.sh)),
 the same rule Android/Apple/Desktop enforce between their own feature
 modules.
 

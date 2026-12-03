@@ -160,7 +160,7 @@ function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// CLI for the negative self-test (app/scripts/check-selftest.mjs, run kind
+// CLI for the negative self-test (shared/scripts/check-selftest.mjs, run kind
 // "ratchet"): compares two budget files without git and exits 1 on an
 // unjustified raise.
 //   node bundle-ratchet.mjs <base-budget.json> <head-budget.json>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
-import { TaskAttachments } from "@/modules/media/public";
+import { TaskAttachments } from "@/modules/media/entries/task-attachments";
 import { TaskDetailsFallback } from "@/modules/tasks/entries/task-details-fallback";
 import { TaskDetailsSection } from "@/modules/tasks/entries/task-details-section";
 import { requireLocale } from "@/shared/i18n/require-locale";

@@ -3,7 +3,7 @@
 // users actually live in, which lighthouserc.json (public pages only) cannot reach.
 //
 // How: start the e2e mock API (it doubles as the OpenID Connect provider, see
-// e2e/mock-api) and the production server, sign a seeded user in through the
+// ../shared/e2e/mock-api) and the production server, sign a seeded user in through the
 // real redirect flow with Playwright (already a dev dependency), then run
 // Lighthouse CI with the session cookies as a request header. Lighthouse
 // resets storage between runs, so a header is the reliable way to stay signed
@@ -118,7 +118,7 @@ function writeConfig(cookie) {
 
 let exitCode = 1;
 try {
-  start("node", ["e2e/mock-api/server.mjs"], {
+  start("node", ["../shared/e2e/mock-api/server.mjs"], {
     MOCK_API_PORT: String(API_PORT),
   });
   start("pnpm", ["start", "--port", String(WEB_PORT)], {
