@@ -11,7 +11,7 @@ describe("offline fallback page", () => {
   });
 
   it("uses the real BCP 47 tag for Tajik", () => {
-    expect(renderOfflinePage("tj")).toContain('lang="tg"');
+    expect(renderOfflinePage("tg")).toContain('lang="tg"');
   });
 
   it("serves with a locked-down CSP and 404s unknown locales", async () => {

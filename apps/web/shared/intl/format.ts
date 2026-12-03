@@ -1,8 +1,7 @@
-import { type Locale, toLanguageTag } from "@/shared/i18n/locales";
+import type { Locale } from "@/shared/i18n/locales";
 
-// THE ONLY PLACE `new Intl.*` may appear (Biome plugin lint/no-intl-constructors.grit).
-// Every formatter is keyed by the real BCP 47 tag from `toLanguageTag` (the
-// app's internal Tajik code `tj` is not a valid tag: Intl needs `tg`) and is
+// THE ONLY PLACE `new Intl.*` may appear (Biome plugin shared/lint/no-intl-constructors.grit).
+// Every formatter is keyed by the locale (each code is a BCP 47 tag) and is
 // cached, because constructing an Intl object is the expensive part.
 // Dates stay in `@/shared/date/format-date` (date-fns).
 
@@ -13,11 +12,10 @@ function numberFormat(
   locale: Locale,
   options?: Intl.NumberFormatOptions,
 ): Intl.NumberFormat {
-  const tag = toLanguageTag(locale);
-  const key = `${tag}|${JSON.stringify(options ?? {})}`;
+  const key = `${locale}|${JSON.stringify(options ?? {})}`;
   let format = numberFormats.get(key);
   if (!format) {
-    format = new Intl.NumberFormat(tag, options);
+    format = new Intl.NumberFormat(locale, options);
     numberFormats.set(key, format);
   }
   return format;
@@ -44,11 +42,10 @@ export function formatRelativeTime(
   unit: Intl.RelativeTimeFormatUnit,
   locale: Locale,
 ): string {
-  const tag = toLanguageTag(locale);
-  let format = relativeFormats.get(tag);
+  let format = relativeFormats.get(locale);
   if (!format) {
-    format = new Intl.RelativeTimeFormat(tag, { numeric: "auto" });
-    relativeFormats.set(tag, format);
+    format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    relativeFormats.set(locale, format);
   }
   return format.format(value, unit);
 }

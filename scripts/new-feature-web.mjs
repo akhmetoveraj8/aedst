@@ -159,7 +159,7 @@ export function scaffoldWebFeature({ module, name, project = 'app', root, dryRun
     if (others.length === 0) {
       log('  note: this is the module\'s first features/ folder. Move the capability that already lives in its ui/ and lib/ into a feature in the same change (rule 5 of modules-and-features.md).');
     }
-    log(`  next: translate ${c.module}.${c.featureKey}.title in ru, tj, uz, ar; render it from a page through public.ts, or add a single-export ${moduleRel}/entries/${name}-view.ts when a Server Component imports it; run the project gates and task check:boundaries.`);
+    log(`  next: translate ${c.module}.${c.featureKey}.title in ru, tg, uz, ar; render it from a page through public.ts, or add a single-export ${moduleRel}/entries/${name}-view.ts when a Server Component imports it; run the project gates and task check:boundaries.`);
   }
   return result;
 }

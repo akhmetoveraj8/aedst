@@ -5,7 +5,7 @@ files (`dist/`) by a small Hono BFF (`server/`) on its own domain (for example `
 (`../app`) and the marketing site (`../marketing`). It shares only the source-only kit in `../shared` (UI, generated Connect
 clients, auth helpers, i18n).
 
-- URLs: `/{locale}/admin`, `/tasks`, `/broadcast`, `/audit` (en, ru, tj, uz, ar). `/` and a path without a known locale
+- URLs: `/{locale}/admin`, `/tasks`, `/broadcast`, `/audit` (en, ru, tg, uz, ar; old `/tj/...` URLs get a 308 to `/tg/...` from the BFF). `/` and a path without a known locale
   redirect (client-side) to the negotiated locale; `/{locale}` redirects to `/{locale}/admin`. `ar` sets `dir="rtl"`.
 - The SPA never sees tokens. The BFF owns the OIDC flow and the httpOnly `__Host-` cookies:
   - `GET /api/auth/session` -> `200 {"authenticated":true,"email","name"?,"sub"?,"roles":[]}` or `401` (probed once, in the root route);

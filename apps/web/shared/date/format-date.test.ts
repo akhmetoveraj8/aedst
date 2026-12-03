@@ -36,7 +36,7 @@ describe("formatDate / formatDateTime", () => {
     }
     expect(formatDate(date, "ru")).toContain("2026");
     expect(formatDate(date, "ru")).not.toBe(formatDate(date, "en"));
-    expect(formatDate(date, "tj")).toBe(formatDate(date, "ru"));
+    expect(formatDate(date, "tg")).toBe(formatDate(date, "ru"));
     expect(formatRelative(new Date(), "ru")).not.toBe(
       formatRelative(new Date(), "en"),
     );

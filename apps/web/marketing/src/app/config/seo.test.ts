@@ -5,14 +5,14 @@ import {
   buildOpenGraph,
   siteConfig,
 } from "@/app/config/seo";
-import { locales, toLanguageTag } from "@/shared/i18n/locales";
+import { locales } from "@/shared/i18n/locales";
 
 describe("buildOpenGraph", () => {
   it("points og:url at the page's own canonical, not the locale root", () => {
     const text = { siteName: "S", title: "T", description: "D" };
-    const openGraph = buildOpenGraph("privacy", "tj", text);
-    expect(openGraph.url).toBe(buildAlternates("privacy", "tj").canonical);
-    expect(openGraph.url).toBe("http://localhost:3002/tj/privacy");
+    const openGraph = buildOpenGraph("privacy", "tg", text);
+    expect(openGraph.url).toBe(buildAlternates("privacy", "tg").canonical);
+    expect(openGraph.url).toBe("http://localhost:3002/tg/privacy");
     expect(openGraph.locale).toBe("tg");
     expect(openGraph).toMatchObject({ siteName: "S", title: "T" });
   });
@@ -22,7 +22,7 @@ describe("buildLanguageAlternates", () => {
   it("emits an absolute hreflang URL for every locale plus x-default", () => {
     const alternates = buildLanguageAlternates("privacy");
     for (const locale of locales) {
-      expect(alternates[toLanguageTag(locale)]).toBe(
+      expect(alternates[locale]).toBe(
         `http://localhost:3002/${locale}/privacy`,
       );
     }
@@ -31,7 +31,7 @@ describe("buildLanguageAlternates", () => {
 
   it("uses real BCP 47 tags: Tajik is tg, not the country code tj", () => {
     const alternates = buildLanguageAlternates("");
-    expect(alternates["tg"]).toBe("http://localhost:3002/tj");
+    expect(alternates["tg"]).toBe("http://localhost:3002/tg");
     expect(alternates["tj"]).toBeUndefined();
   });
 

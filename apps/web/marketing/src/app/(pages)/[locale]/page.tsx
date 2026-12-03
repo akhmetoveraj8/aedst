@@ -17,7 +17,7 @@ import { Features } from "@/modules/marketing/entries/features";
 import { Hero } from "@/modules/marketing/entries/hero";
 import { HowItWorks } from "@/modules/marketing/entries/how-it-works";
 import { Pricing } from "@/modules/marketing/entries/pricing";
-import { toLanguageTag } from "@/shared/i18n/locales";
+
 import { requireLocale } from "@/shared/i18n/require-locale";
 
 export async function generateMetadata({
@@ -52,7 +52,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         data={graph(
           softwareApplication({
             locale,
-            inLanguage: toLanguageTag(locale),
+            inLanguage: locale,
             name: tCommon("appName"),
             description: tCommon("appDescription"),
             appUrl: signInUrl(locale),

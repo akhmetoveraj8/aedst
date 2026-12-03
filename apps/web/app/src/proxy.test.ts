@@ -258,3 +258,14 @@ describe("proxy: trailing-slash normalisation", () => {
     expect(response.status).not.toBe(308);
   });
 });
+
+describe("proxy: retired /tj locale prefix", () => {
+  it("308-redirects /tj pages to /tg, keeping the path and query", async () => {
+    const response = await proxy(request("/tj/tasks?status=done"));
+
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/tg/tasks?status=done",
+    );
+  });
+});

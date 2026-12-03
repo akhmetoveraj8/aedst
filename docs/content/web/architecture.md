@@ -23,7 +23,7 @@ onto.
   gateway of any kind in between; GraphQL was removed (see
   [ADR-0002](/decisions/0002-connectrpc)).
 - **TanStack Query** for client-side caching around Connect calls.
-- **next-intl** for i18n across five locales (`ar`, `en`, `ru`, `tj`, `uz`) —
+- **next-intl** for i18n across five locales (`ar`, `en`, `ru`, `tg`, `uz`) —
   see [i18n.md](/i18n) for the per-module pattern every platform now follows.
 - **shadcn/ui** (`apps/web/shared/ui/`) — the UI-kit source of truth every native
   platform's design system is built to match; see [ui-kit.md](/ui-kit).

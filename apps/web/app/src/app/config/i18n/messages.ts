@@ -1,5 +1,5 @@
 import { i18nModules } from "@/app/config/i18n/modules";
-import { type Locale, sharedLocale } from "@/shared/i18n/locales";
+import type { Locale } from "@/shared/i18n/locales";
 
 /**
  * Assembles the request-scoped `messages` object for a locale by merging:
@@ -21,11 +21,9 @@ export async function loadMessages(
   const requested = new Set(namespaces);
   const wanted = i18nModules.filter((module) => requested.has(module));
   const [common, ...moduleEntries] = await Promise.all([
-    import(`@i18n/common/${sharedLocale(locale)}.json`).then((m) => m.default),
+    import(`@i18n/common/${locale}.json`).then((m) => m.default),
     ...wanted.map(async (module) => {
-      const messages = await import(
-        `@i18n/${module}/${sharedLocale(locale)}.json`
-      );
+      const messages = await import(`@i18n/${module}/${locale}.json`);
       return [module, messages.default] as const;
     }),
   ]);

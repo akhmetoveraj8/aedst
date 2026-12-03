@@ -3,7 +3,7 @@ import { Geist_Mono, Inter, Noto_Sans_Arabic } from "next/font/google";
 /**
  * Self-hosted at build time by `next/font` (no runtime request to Google, no
  * layout shift: the fallback is metric-adjusted). Inter covers the Latin and
- * Cyrillic locales (en, uz, ru, tj); Arabic gets its own family, which is
+ * Cyrillic locales (en, uz, ru, tg); Arabic gets its own family, which is
  * `preload: false` so non-Arabic visitors never download it — the browser
  * only fetches it when Arabic glyphs actually appear.
  */

@@ -3,7 +3,7 @@ import path from "node:path";
 
 /**
  * Fonts for `next/og` (satori). Satori's built-in font is Latin only, so the
- * Cyrillic (ru, tj) and Arabic (ar) cards need real glyphs. satori reads
+ * Cyrillic (ru, tg) and Arabic (ar) cards need real glyphs. satori reads
  * ttf/otf/woff but NOT woff2, hence the `.woff` files of the OFL-licensed
  * @fontsource packages. Several files share one family name: satori falls
  * back across them glyph by glyph. `cyrillic-ext` carries the Tajik letters

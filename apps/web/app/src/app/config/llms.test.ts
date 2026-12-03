@@ -8,7 +8,7 @@ describe("llms.txt", () => {
 
     expect(body.startsWith("# AEDST\n\n> ")).toBe(true);
     expect(body).toContain("## Pages");
-    for (const locale of ["en", "ru", "tj", "uz", "ar"]) {
+    for (const locale of ["en", "ru", "tg", "uz", "ar"]) {
       expect(body).toContain(`(http://localhost:3000/${locale})`);
     }
     expect(body).toContain("(http://localhost:3000/sitemap.xml)");

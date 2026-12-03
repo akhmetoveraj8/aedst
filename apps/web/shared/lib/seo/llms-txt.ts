@@ -1,4 +1,4 @@
-import { locales, toLanguageTag } from "@/shared/i18n/locales";
+import { locales } from "@/shared/i18n/locales";
 import {
   type PublicRoute,
   publicRouteUrl,
@@ -22,7 +22,7 @@ export function buildLlmsTxt({
   const pages = routes.flatMap((route) =>
     locales.map(
       (locale) =>
-        `- [${route.label} (${toLanguageTag(locale)})](${publicRouteUrl(locale, route.pathname, site.url)})`,
+        `- [${route.label} (${locale})](${publicRouteUrl(locale, route.pathname, site.url)})`,
     ),
   );
   const machine = [

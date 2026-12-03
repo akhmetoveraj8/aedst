@@ -28,8 +28,8 @@ describe("pickFallbackLocale", () => {
       pickFallbackLocale({ pathname: "/x", languages: ["fr-FR", "uz-UZ"] }),
     ).toBe("uz");
     expect(
-      pickFallbackLocale({ languages: "de;q=0.9, tj-TJ;q=0.8, en;q=0.7" }),
-    ).toBe("tj");
+      pickFallbackLocale({ languages: "de;q=0.9, tg-TJ;q=0.8, en;q=0.7" }),
+    ).toBe("tg");
   });
 
   it("defaults to English when nothing matches", () => {

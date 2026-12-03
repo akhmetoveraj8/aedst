@@ -55,14 +55,14 @@ describe("structured-data", () => {
   it("builds a localized WebApplication", () => {
     expect(
       webApplication({
-        locale: "tj",
+        locale: "tg",
         inLanguage: "tg",
         name: "AEDST",
         description: "d",
       }),
     ).toMatchObject({
-      "@id": "http://localhost:3000/tj#webapp",
-      url: "http://localhost:3000/tj",
+      "@id": "http://localhost:3000/tg#webapp",
+      url: "http://localhost:3000/tg",
       inLanguage: "tg",
     });
   });

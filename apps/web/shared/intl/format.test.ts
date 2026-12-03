@@ -13,7 +13,7 @@ describe("formatNumber", () => {
   });
 
   it("accepts the app's Tajik code, which is not a valid BCP 47 tag", () => {
-    expect(() => formatNumber(1234, "tj")).not.toThrow();
+    expect(() => formatNumber(1234, "tg")).not.toThrow();
   });
 });
 
@@ -31,7 +31,7 @@ describe("formatRelativeTime", () => {
 });
 
 describe("Tajik locale", () => {
-  it("hands Intl the BCP 47 tag `tg`, never the app code `tj`", async () => {
+  it("hands Intl the BCP 47 tag `tg` (the locale code itself)", async () => {
     vi.resetModules();
     const tags: unknown[] = [];
     const NumberFormat = Intl.NumberFormat;
@@ -52,9 +52,9 @@ describe("Tajik locale", () => {
     } as unknown as typeof Intl.RelativeTimeFormat);
 
     const fresh = await import("@/shared/intl/format");
-    fresh.formatNumber(1, "tj");
-    fresh.formatBytes(1, "tj");
-    fresh.formatRelativeTime(1, "day", "tj");
+    fresh.formatNumber(1, "tg");
+    fresh.formatBytes(1, "tg");
+    fresh.formatRelativeTime(1, "day", "tg");
 
     expect(tags).toEqual(["tg", "tg", "tg"]);
     expect(new NumberFormat("tg").resolvedOptions().locale).toBe("tg");

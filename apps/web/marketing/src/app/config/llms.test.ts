@@ -15,6 +15,6 @@ describe("buildLlmsTxt", () => {
     expect(body.match(/^- \[.*\]\(http/gm)).toHaveLength(
       publicRoutes.length * locales.length + 2,
     );
-    expect(body).toContain("http://localhost:3002/tj/privacy");
+    expect(body).toContain("http://localhost:3002/tg/privacy");
   });
 });

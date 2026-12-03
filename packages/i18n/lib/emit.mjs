@@ -162,7 +162,7 @@ export function poFile(mod, locale, byLocale, enOrder, local = {}) {
   return out.join('\n');
 }
 
-/** Web: a verbatim, normalised copy of the shared file (Web resolves `tj` to `tg.json` itself). */
+/** Web: a verbatim, normalised copy of the shared file (same locale codes as every platform). */
 export const webPath = (mod, locale) => `../../apps/web/shared/i18n/catalogs/${mod}/${locale}.json`;
 
 export const poPath = (mod, locale) => `desktop/${mod}/${locale}/LC_MESSAGES/${mod}.po`;

@@ -18,7 +18,7 @@ import { ConsentLayer } from "@/app/providers/consent-layer";
 import { PwaProvider } from "@/app/providers/pwa-provider";
 import { WebVitals } from "@/app/providers/web-vitals";
 import { OfflineBanner } from "@/app/shell/offline-banner";
-import { getLocaleDirection, toLanguageTag } from "@/shared/i18n/locales";
+import { getLocaleDirection } from "@/shared/i18n/locales";
 import { routing } from "@/shared/i18n/routing";
 import { AuthProvider } from "@/shared/lib/auth/auth-provider";
 import { getSessionRoles, getSessionUserId } from "@/shared/lib/auth/session";
@@ -57,7 +57,7 @@ export async function generateMetadata({
       siteName: t("appName"),
       title: t("appName"),
       description: t("appDescription"),
-      locale: toLanguageTag(locale),
+      locale: locale,
       url: `/${locale}`,
     },
     twitter: {
@@ -98,18 +98,13 @@ export default async function RootLayout({
 
   return (
     <html
-      lang={toLanguageTag(locale)}
+      lang={locale}
       dir={direction}
       className={`${fontSans.variable} ${fontArabic.variable} ${fontMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
-        <JsonLd
-          data={graph(
-            organization(),
-            webSite({ inLanguage: toLanguageTag(locale) }),
-          )}
-        />
+        <JsonLd data={graph(organization(), webSite({ inLanguage: locale }))} />
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring"

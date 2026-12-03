@@ -23,9 +23,10 @@ const { common, fallbackCsp, pages } = JSON.parse(
   readFileSync(join(root, "headers", "pages.json"), "utf8"),
 );
 
-const LOCALES = ["en", "ru", "tj", "uz", "ar"];
-// Accept-Language uses BCP 47 `tg` for Tajik; the URL locale is `tj`.
-const TAG_TO_LOCALE = { en: "en", ru: "ru", tg: "tj", uz: "uz", ar: "ar" };
+// URL locales; each is also the BCP 47 tag Accept-Language uses.
+const LOCALES = ["en", "ru", "tg", "uz", "ar"];
+// Tajik used the country code `/tj` before 2026-11-29; old links move to `/tg`.
+const LEGACY_PREFIX = /^\/tj(?=\/|$)/;
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -43,7 +44,7 @@ const TYPES = {
 /** First listed language wins (browsers list by preference). */
 function negotiateLocale(header = "") {
   const first = header.split(",")[0]?.trim().toLowerCase().split(/[-;]/)[0];
-  return TAG_TO_LOCALE[first] ?? "en";
+  return LOCALES.includes(first) ? first : "en";
 }
 
 function send(res, status, headers, file) {
@@ -83,6 +84,13 @@ createServer((req, res) => {
     });
     return;
   }
+  if (LEGACY_PREFIX.test(pathname)) {
+    send(res, 308, {
+      ...common,
+      Location: `${pathname.replace(LEGACY_PREFIX, "/tg")}${url.search}`,
+    });
+    return;
+  }
   if (pathname.length > 1 && pathname.endsWith("/")) {
     send(res, 308, { ...common, Location: pathname.slice(0, -1) });
     return;
@@ -106,7 +114,7 @@ createServer((req, res) => {
 
   const file = normalize(join(outDir, pathname));
   const inside = file.startsWith(outDir + sep);
-  const hidden = /\/(_headers)$/.test(pathname);
+  const hidden = /\/(_headers|_redirects)$/.test(pathname);
   if (!inside || hidden || !existsSync(file) || !statSync(file).isFile()) {
     notFound(res, pathname);
     return;

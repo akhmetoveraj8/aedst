@@ -19,6 +19,7 @@ import {
 import { withoutTrailingSlash } from "@/app/config/trailing-slash";
 import { clientEnv, isProduction } from "@/shared/env/client";
 import { edgeEnv } from "@/shared/env/edge";
+import { legacyLocaleRedirect } from "@/shared/i18n/locales";
 import { routing } from "@/shared/i18n/routing";
 import { refreshSession } from "@/shared/lib/auth/refresh-session";
 import { decodeSessionRoles } from "@/shared/lib/auth/session-claims";
@@ -73,6 +74,13 @@ export default async function proxy(request: NextRequest) {
       new URL(`${canonicalPath}${request.nextUrl.search}`, request.url),
       308,
     );
+  }
+
+  // Tajik moved from the country code `/tj` to its language tag `/tg`: old
+  // bookmarks and indexed links land on the same page (permanent, 308).
+  const legacy = legacyLocaleRedirect(`${pathname}${request.nextUrl.search}`);
+  if (legacy) {
+    return NextResponse.redirect(new URL(legacy, request.url), 308);
   }
 
   const nonce = generateNonce();

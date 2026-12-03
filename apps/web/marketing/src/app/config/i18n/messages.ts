@@ -2,7 +2,7 @@ import {
   type I18nNamespace,
   i18nNamespaces,
 } from "@/app/config/modules/registry";
-import { type Locale, sharedLocale } from "@/shared/i18n/locales";
+import type { Locale } from "@/shared/i18n/locales";
 
 /**
  * Request-scoped `messages` for a locale: `common` (nav, footer, errors) plus
@@ -15,16 +15,13 @@ import { type Locale, sharedLocale } from "@/shared/i18n/locales";
  * from the registry: a registered module without a loader here fails `tsc`.
  */
 const moduleCatalogs = {
-  marketing: (locale: Locale) =>
-    import(`@i18n/marketing/${sharedLocale(locale)}.json`),
-  legal: (locale: Locale) => import(`@i18n/legal/${sharedLocale(locale)}.json`),
+  marketing: (locale: Locale) => import(`@i18n/marketing/${locale}.json`),
+  legal: (locale: Locale) => import(`@i18n/legal/${locale}.json`),
 } satisfies Record<I18nNamespace, (locale: Locale) => Promise<unknown>>;
 
 export async function loadMessages(locale: Locale) {
   const [common, ...entries] = await Promise.all([
-    import(`@i18n/marketing-common/${sharedLocale(locale)}.json`).then(
-      (m) => m.default,
-    ),
+    import(`@i18n/marketing-common/${locale}.json`).then((m) => m.default),
     ...i18nNamespaces.map(async (module) => {
       const messages = await moduleCatalogs[module](locale);
       return [module, messages.default] as const;

@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const LOCALES = ["en", "ru", "tj", "uz", "ar"];
+const LOCALES = ["en", "ru", "tg", "uz", "ar"];
 // Route pathname -> key of the legal catalogue that prints its date.
 const LEGAL_KEYS = { privacy: "privacy", terms: "terms" };
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -106,10 +106,7 @@ function main() {
       locale,
       JSON.parse(
         readFileSync(
-          join(
-            root,
-            `../shared/i18n/catalogs/legal/${locale === "tj" ? "tg" : locale}.json`,
-          ),
+          join(root, `../shared/i18n/catalogs/legal/${locale}.json`),
           "utf8",
         ),
       ),

@@ -72,7 +72,7 @@ Short definitions, alphabetical within each group. For the big picture start at 
 | **Kit / UI kit** | The shared component set with a manifest (`ui-kit.yaml`) and a parity matrix ([UI kit](/ui-kit)). |
 | **Design tokens** | Colors, spacing and type defined once in `packages/design-tokens` and generated for each platform; generated files are never hand-edited. |
 | **Style Dictionary** | The tool that generates the token files. |
-| **i18n** | Internationalization. Locales: en, ru, tg (web calls it `tj`), uz, ar; keys must stay in parity ([i18n](/i18n)). |
+| **i18n** | Internationalization. Locales: en, ru, tg, uz, ar (the same codes on every platform); keys must stay in parity ([i18n](/i18n)). |
 | **Compose / SwiftUI / Slint** | UI toolkits of Android, Apple and Desktop. |
 | **Metro** | Dependency injection on Android. |
 | **Tuist** | Generates and manages the Apple Xcode project. |

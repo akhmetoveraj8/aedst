@@ -106,7 +106,7 @@ describe("LocaleRootPage", () => {
     expect(metadata.alternates?.canonical).toBe("http://localhost:3000/ru");
     expect(metadata.alternates?.languages).toMatchObject({
       en: "http://localhost:3000/en",
-      tg: "http://localhost:3000/tj",
+      tg: "http://localhost:3000/tg",
     });
   });
 

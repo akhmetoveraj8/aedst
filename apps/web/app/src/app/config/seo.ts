@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { clientEnv } from "@/shared/env/client";
-import { defaultLocale, locales, toLanguageTag } from "@/shared/i18n/locales";
+import { defaultLocale, locales } from "@/shared/i18n/locales";
 import type { AiCrawlerConfig } from "@/shared/lib/seo/ai-crawlers";
 
 /**
@@ -52,7 +52,7 @@ function localizedUrl(locale: string, pathname: string): string {
 export function buildLanguageAlternates(pathname: string) {
   const languages: Record<string, string> = {};
   for (const locale of locales) {
-    languages[toLanguageTag(locale)] = localizedUrl(locale, pathname);
+    languages[locale] = localizedUrl(locale, pathname);
   }
   // next-intl's `localeDetection` negotiates a locale for `/`, so an
   // x-default pointing at the default locale's URL is the closest

@@ -1,12 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import {
-  LANGUAGE_TAGS,
-  LOCALES,
-  PAGES,
-  pagePath,
-  SITE_WIDE_TYPES,
-} from "./support/pages";
+import { LOCALES, PAGES, pagePath, SITE_WIDE_TYPES } from "./support/pages";
 
 /**
  * The SEO contract of docs/content/web/seo-by-project.md, asserted on the
@@ -34,10 +28,7 @@ for (const locale of LOCALES) {
       const response = await page.goto(path);
       expect(response?.status()).toBe(200);
 
-      await expect(page.locator("html")).toHaveAttribute(
-        "lang",
-        LANGUAGE_TAGS[locale],
-      );
+      await expect(page.locator("html")).toHaveAttribute("lang", locale);
       await expect(page.locator("html")).toHaveAttribute(
         "dir",
         locale === "ar" ? "rtl" : "ltr",
@@ -62,7 +53,7 @@ for (const locale of LOCALES) {
         );
       const expected = [
         ...LOCALES.map((code) => [
-          LANGUAGE_TAGS[code],
+          code,
           new URL(pagePath(code, pathname), canonicalUrl.origin).toString(),
         ]),
         [

@@ -33,7 +33,7 @@ export const fallbackMessages: Record<Locale, FallbackMessages> = {
     notFoundDescription: "Такой страницы нет или она была перемещена.",
     goHome: "На главную",
   },
-  tj: {
+  tg: {
     errorLabel: "Хато",
     errorTitle: "Чизе нодуруст рафт",
     errorDescription: "Ба мо хабар расид ва мо дар ин бора кор карда истодаем.",
