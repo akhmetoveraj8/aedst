@@ -51,7 +51,7 @@ exists for one purpose (ADR-0021): `internal/platform/natsbridge` forwards allow
 event types (`AEDST_NATS_FORWARD_TYPES`) to the Rust realtime gateway (`apps/gateway`)
 as a River-delivered consumer (no dual write, the event id is the `Nats-Msg-Id`); only
 that package imports the NATS client, and Go consumers still use River. The body is the Protobuf
-`aedst.events.v1.EventEnvelope` (ADR-0026); a new backend component in Rust needs the criteria of ADR-0025. Deferred or scheduled work of a module's
+`aedst.events.v1.EventEnvelope` (ADR-0026); a new backend component in Rust needs the criteria of ADR-0025 (the full Rust backend `apps/server-rust` is ADR-0027: this Go server stays the reference, a feature lands here first). Deferred or scheduled work of a module's
 own is a plain River job of its own kind (`internal/platform/jobs`). See
 `internal/modules/tasks/features/completion/infrastructure/postgres/postgres.go`'s `Complete`
 method for the reference implementation.

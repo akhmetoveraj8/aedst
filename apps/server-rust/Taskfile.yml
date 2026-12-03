@@ -1,0 +1,44 @@
+# Tasks of the Rust backend (ADR-0027). Run from the repo root with `task -d apps/server-rust <name>`.
+# Kept here instead of the root Taskfile.yml while that file is being changed by other work; the root file can
+# include it later (`includes: server-rust: ./apps/server-rust`). Every task prints SKIPPED without cargo.
+version: "3"
+
+tasks:
+  fmt:
+    desc: Format with rustfmt.
+    cmds:
+      - cargo fmt
+
+  lint:
+    desc: rustfmt --check and clippy -D warnings; prints SKIPPED without cargo.
+    cmds:
+      - |
+        command -v cargo >/dev/null 2>&1 || { echo "SKIPPED: cargo not installed (server-rust:lint)"; exit 0; }
+        cargo fmt --check
+        cargo clippy --all-targets -- -D warnings
+
+  test:
+    desc: Unit, golden, guard and server tests. tests/postgres.rs runs only with AEDST_TEST_DATABASE_URL set (a database migrated by apps/server); prints SKIPPED without cargo.
+    cmds:
+      - |
+        command -v cargo >/dev/null 2>&1 || { echo "SKIPPED: cargo not installed (server-rust:test)"; exit 0; }
+        cargo test
+
+  build:
+    desc: Build (debug, or RELEASE=1); prints SKIPPED without cargo.
+    cmds:
+      - |
+        command -v cargo >/dev/null 2>&1 || { echo "SKIPPED: cargo not installed (server-rust:build)"; exit 0; }
+        cargo build {{if .RELEASE}}--release{{end}}
+
+  deny:
+    desc: cargo-deny (licenses, advisories, bans, sources); prints SKIPPED when cargo-deny is missing.
+    cmds:
+      - |
+        command -v cargo-deny >/dev/null 2>&1 || { echo "SKIPPED: cargo-deny not installed (cargo install --locked cargo-deny@0.20.2)"; exit 0; }
+        cargo deny check
+
+  run:
+    desc: Run the server against a database migrated by apps/server (task migrate there); needs AEDST_DATABASE_URL and AEDST_OIDC_*.
+    cmds:
+      - cargo run

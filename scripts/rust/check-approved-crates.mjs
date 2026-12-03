@@ -1,17 +1,18 @@
-// Dependency policy of the two Rust projects (apps/desktop workspace, apps/gateway), checked without cargo.
+// Dependency policy of the Rust projects (apps/desktop workspace, apps/gateway, apps/server-rust), checked without cargo.
 // cargo-deny cannot express "only approved DIRECT dependencies" (its `[bans] allow` list covers the whole
 // tree, transitive crates included), so this script makes the Library-First claim true for direct ones.
 //
 //   A1  desktop: every external dependency of a member crate is `{ workspace = true }` and is declared in
 //       `[workspace.dependencies]` (one version, one place)
-//   A2  every declared dependency (desktop `[workspace.dependencies]`, gateway `[*dependencies]`) is listed
+//   A2  every declared dependency (desktop `[workspace.dependencies]`, gateway/server-rust `[*dependencies]`) is listed
 //       in `approved-crates.txt` next to that project's `deny.toml`
 //   A3  every line of `approved-crates.txt` is named on the project's Library-First page (`name` in
 //       backticks or bold) and is still declared in the manifest (no stale approvals)
 //   A4  no declared dependency is banned in `deny.toml` (`[bans] deny`)
-//   V1  a crate declared by both projects has the same version requirement in both
-//   L1  the clippy / rustc lint levels of the two projects are equal, except EXPECTED_LINT_DIFFERENCES
-//   T1  both `rust-toolchain.toml` files pin the same channel
+//   V1  a crate declared by two projects has the same version requirement in both
+//   L1  the clippy / rustc lint levels of every project equal desktop's, except EXPECTED_LINT_DIFFERENCES
+//       (gateway and server-rust must be identical to each other)
+//   T1  every `rust-toolchain.toml` pins the same channel
 //
 // Usage: node check-approved-crates.mjs [--self-test] [REPO_ROOT]
 
@@ -23,8 +24,9 @@ import { directDependencies, readManifest, subdirectories } from './cargo-manife
 const PROJECTS = {
   desktop: { dir: 'apps/desktop', page: 'docs/content/library-first/desktop.md' },
   gateway: { dir: 'apps/gateway', page: 'docs/content/library-first/gateway.md' },
+  'server-rust': { dir: 'apps/server-rust', page: 'docs/content/library-first/server-rust.md' },
 };
-// Lint levels that differ on purpose (desktop value, gateway value). Reasons: docs/content/desktop/boundaries.md.
+// Lint levels that differ on purpose (desktop value, value of a service project: gateway, server-rust). Reasons: docs/content/desktop/boundaries.md.
 export const EXPECTED_LINT_DIFFERENCES = {
   'rust.unsafe_code': ['deny', 'forbid'], // Slint-generated code carries #[allow(unsafe_code)]; forbid overrules it
   'clippy.panic': [undefined, 'deny'], // not applied on desktop until a compiler shows Slint-generated code passes
@@ -56,7 +58,7 @@ function declared(root, id, report) {
   const manifestFile = path.join(dir, 'Cargo.toml');
   const manifest = readManifest(manifestFile);
   const versions = new Map();
-  if (id === 'gateway') {
+  if (id !== 'desktop') {
     for (const dep of directDependencies(manifest)) versions.set(dep.name, dep.spec.version);
     return versions;
   }
@@ -113,31 +115,35 @@ function lintLevels(manifest) {
 }
 
 function checkShared(root, versions, report) {
-  const [desktopDir, gatewayDir] = [path.join(root, PROJECTS.desktop.dir), path.join(root, PROJECTS.gateway.dir)];
-  const gatewayManifest = path.join(gatewayDir, 'Cargo.toml');
-  for (const [name, version] of versions.gateway) {
-    const other = versions.desktop.get(name);
-    if (other !== undefined && other !== version) {
-      report('V1', gatewayManifest, `${name} is "${version}" here and "${other}" in apps/desktop/Cargo.toml; use one requirement in both`);
-    }
-  }
-  const desktop = lintLevels(readManifest(path.join(desktopDir, 'Cargo.toml')));
-  const gateway = lintLevels(readManifest(gatewayManifest));
-  for (const lint of new Set([...Object.keys(desktop), ...Object.keys(gateway)])) {
-    const expected = EXPECTED_LINT_DIFFERENCES[lint];
-    const same = desktop[lint] === gateway[lint];
-    const asExpected = expected && expected[0] === desktop[lint] && expected[1] === gateway[lint];
-    if (!same && !asExpected) {
-      report('L1', gatewayManifest, `lint ${lint} is ${desktop[lint] ?? 'unset'} on desktop and ${gateway[lint] ?? 'unset'} on the gateway`);
-    }
-  }
-  const channel = (dir) => {
-    const file = path.join(dir, 'rust-toolchain.toml');
+  const ids = Object.keys(PROJECTS).filter((id) => versions[id]);
+  const manifestOf = (id) => path.join(root, PROJECTS[id].dir, 'Cargo.toml');
+  const label = (id) => (id === 'desktop' ? 'desktop' : `the ${id}`);
+  const levels = Object.fromEntries(ids.map((id) => [id, lintLevels(readManifest(manifestOf(id)))]));
+  const channel = (id) => {
+    const file = path.join(root, PROJECTS[id].dir, 'rust-toolchain.toml');
     return existsSync(file) ? readManifest(file).toolchain?.channel : undefined;
   };
-  if (channel(desktopDir) !== channel(gatewayDir)) {
-    report('T1', path.join(gatewayDir, 'rust-toolchain.toml'), `toolchain channel ${channel(gatewayDir)} differs from desktop ${channel(desktopDir)}`);
-  }
+  ids.forEach((first, i) => {
+    for (const second of ids.slice(i + 1)) {
+      for (const [name, version] of versions[second]) {
+        const other = versions[first].get(name);
+        if (other !== undefined && other !== version) {
+          report('V1', manifestOf(second), `${name} is "${version}" here and "${other}" in ${PROJECTS[first].dir}/Cargo.toml; use one requirement in both`);
+        }
+      }
+      const [a, b] = [levels[first], levels[second]];
+      for (const lint of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        const expected = first === 'desktop' ? EXPECTED_LINT_DIFFERENCES[lint] : undefined;
+        const asExpected = expected && expected[0] === a[lint] && expected[1] === b[lint];
+        if (a[lint] !== b[lint] && !asExpected) {
+          report('L1', manifestOf(second), `lint ${lint} is ${a[lint] ?? 'unset'} on ${label(first)} and ${b[lint] ?? 'unset'} on ${label(second)}`);
+        }
+      }
+      if (channel(first) !== channel(second)) {
+        report('T1', path.join(root, PROJECTS[second].dir, 'rust-toolchain.toml'), `toolchain channel ${channel(second)} differs from ${first} ${channel(first)}`);
+      }
+    }
+  });
 }
 
 /** Returns the violations for the repository at `root` as `{ rule, where, message }`. */
@@ -149,7 +155,7 @@ export function check(root) {
     // A template profile may remove a whole app (task template:new); the other one is still checked.
     if (existsSync(path.join(root, PROJECTS[id].dir, 'Cargo.toml'))) versions[id] = checkProject(root, id, report);
   }
-  if (versions.desktop && versions.gateway) checkShared(root, versions, report);
+  if (Object.keys(versions).length > 1) checkShared(root, versions, report);
   return { violations, checked: Object.entries(versions).map(([id, map]) => `${id} ${map.size}`) };
 }
 

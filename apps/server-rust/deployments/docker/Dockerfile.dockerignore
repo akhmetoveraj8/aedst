@@ -1,0 +1,8 @@
+# BuildKit reads this file for deployments/docker/Dockerfile (context: the repository root). Send only what the
+# build copies; never a local target/ directory.
+**
+!apps/server/api/proto
+!apps/server/buf.yaml
+!apps/server/buf.lock
+!apps/server-rust
+apps/server-rust/target

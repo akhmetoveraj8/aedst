@@ -3,6 +3,9 @@
 - Status: Accepted (2026-11-28). Narrows the owner decision quoted in
   [ADR-0021](0021-nats-jetstream-and-rust-gateway.md) ("CPU-heavy, latency-critical and systems parts
   may be written in Rust") into a rule that can be checked. Reverses nothing: the gateway stays.
+- **Superseded for `apps/server-rust` by [ADR-0027](0027-backend-profiles-go-hybrid-rust.md)** (owner decision,
+  2026-11-29: a full Rust backend as a deployment profile). Everything below still applies to any other new
+  Rust component next to the Go server.
 - Scope: everything that runs on the server side (`apps/server`, `apps/gateway`, any future service).
   `apps/desktop` is a client and keeps its own ADR-0001.
 

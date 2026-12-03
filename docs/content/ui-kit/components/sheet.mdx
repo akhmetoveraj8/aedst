@@ -147,6 +147,7 @@ public struct AedstSheetModifier<SheetContent: View>: ViewModifier {
     public init(
         isPresented: Binding<Bool>,
         detents: Set<AedstSheetDetent> = [.medium, .large],
+        returnFocus: AedstFocusReturn? = nil,
         @ViewBuilder content: () -> SheetContent
     )
 
@@ -157,6 +158,7 @@ public struct AedstItemSheetModifier<Item: Identifiable, SheetContent: View>: Vi
     public init(
         item: Binding<Item?>,
         detents: Set<AedstSheetDetent> = [.medium, .large],
+        returnFocus: AedstFocusReturn? = nil,
         @ViewBuilder content: @escaping (Item) -> SheetContent
     )
 
@@ -167,12 +169,14 @@ extension View {
     public func aedstSheet<Content: View>(
         isPresented: Binding<Bool>,
         detents: Set<AedstSheetDetent> = [.medium, .large],
+        returnFocus: AedstFocusReturn? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View
 
     public func aedstSheet<Item: Identifiable, Content: View>(
         item: Binding<Item?>,
         detents: Set<AedstSheetDetent> = [.medium, .large],
+        returnFocus: AedstFocusReturn? = nil,
         @ViewBuilder content: @escaping (Item) -> Content
     ) -> some View
 }

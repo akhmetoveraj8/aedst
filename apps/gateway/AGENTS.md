@@ -1,6 +1,6 @@
 # apps/gateway - AI agent instructions
 
-The realtime gateway: Rust 1.100.0, edition 2024 (ADR-0021). Read the root [AGENTS.md](../../AGENTS.md) and
+The realtime gateway: Rust 1.100.1 (patch bump 2026-11-29, one channel with `apps/server-rust`), edition 2024 (ADR-0021). Read the root [AGENTS.md](../../AGENTS.md) and
 [CONVENTIONS.md](../../CONVENTIONS.md) first. Spec: [specs/realtime/ws-gateway.md](../server/specs/realtime/ws-gateway.md).
 Approved crates: [library-first/gateway](../../docs/content/library-first/gateway.md). Why NATS and Rust:
 [ADR-0021](../server/docs/adr/0021-nats-jetstream-and-rust-gateway.md); how authentication and the envelope work:

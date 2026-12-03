@@ -1,0 +1,5 @@
+[toolchain]
+# Owner decision 2026-11-29 (ADR-0027): Rust 1.100.1 = latest stable (2026-11-25), verified via the
+# static.rust-lang.org channel manifest on 2026-11-29. All Rust projects pin the same channel (rule T1).
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]

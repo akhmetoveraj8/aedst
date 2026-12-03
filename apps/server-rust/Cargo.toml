@@ -1,0 +1,85 @@
+[package]
+name = "aedst-server-rust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+description = "AEDST backend in Rust (ADR-0027): the same API, schema, configuration and behaviour as apps/server."
+build = "build.rs"
+
+# Versions verified against crates.io (and Rust against static.rust-lang.org) on 2026-11-29; every feature name
+# below exists in that version's `features` map. NEVER COMPILED: there was no Rust toolchain on the authoring
+# machine (docs/content/status.md). A crate must also be in approved-crates.txt and on
+# docs/content/library-first/server-rust.md; a version shared with apps/desktop or apps/gateway must be identical
+# (scripts/rust/check-approved-crates.sh, no cargo needed). One TLS crypto provider: aws-lc-rs (as Desktop's reqwest).
+[dependencies]
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync", "io-util"] }
+# `http2` is required: gRPC runs over HTTP/2 only (the Connect and gRPC-Web protocols also work on HTTP/1.1).
+axum = { version = "0.8.9", default-features = false, features = ["http1", "http2", "tokio"] }
+# The accept loop (src/platform/httpserver/server.rs): `axum::serve` cannot set a header-read timeout (slowloris),
+# a connection cap or HTTP/2 keep-alive, so the server drives hyper's auto (HTTP/1 + HTTP/2) connection
+# builder itself, with per-connection graceful shutdown and an idle timeout. Same version requirement as
+# apps/gateway (rule V1).
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio", "server", "server-auto", "http1", "http2", "service"] }
+# Request body limit and panic isolation as Tower layers (one panicking handler must not end the process).
+tower-http = { version = "0.7.1", default-features = false, features = ["limit", "catch-panic"] }
+# The API: generated at build time from apps/server/api/proto by build.rs (ADR-0027 section 2). Pre-1.0, so
+# pinned exactly like apps/desktop and apps/gateway. `axum` mounts the Connect router into the axum app.
+connectrpc = { version = "=0.9.1", default-features = false, features = ["json", "gzip", "axum"] }
+buffa = "0.9.2"
+buffa-types = { version = "0.9.2", features = ["json"] }
+# PostgreSQL 19. No `migrate`: Goose in apps/server owns the schema for every profile. No `macros` yet: the
+# compile-time-checked `query_as!` needs a database or an offline .sqlx cache (first follow-up, ADR-0027).
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "derive", "uuid", "time"] }
+# `v7`: request ids (src/platform/httpserver/observe.rs).
+uuid = { version = "1.29.3", features = ["v7"] }
+time = "0.3.55"
+# DragonflyDB speaks RESP; `redis` is the RESP client (the Go side uses go-redis for the same reason).
+# `script`: the cluster-wide GCRA rate limiter runs Go's redis_rate Lua script (src/platform/cache/ratelimit.rs).
+redis = { version = "1.8.3", default-features = false, features = ["aio", "tokio-comp", "connection-manager", "script"] }
+# OIDC resource server (src/platform/auth only): JWT verification and JWKS parsing; reqwest fetches discovery
+# and the key set.
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs"] }
+# `http2`: the server tests speak HTTP/2 prior knowledge to prove gRPC works; the JWKS fetch negotiates it too.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "http2"] }
+sha2 = "0.11.1"
+base64 = "0.23.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+opentelemetry = "0.33.1"
+opentelemetry_sdk = { version = "0.33.1", features = ["rt-tokio"] }
+# `reqwest-blocking-client`: the SDK's batch span processor and periodic metric reader run on threads of their own,
+# outside Tokio, where the async client finds no reactor (src/platform/observability.rs). `reqwest-rustls`: https
+# collectors. `metrics`: the metric exporter (default features are off).
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "metrics", "http-proto", "reqwest-blocking-client", "reqwest-rustls"] }
+# The W3C trace-context extractor over `http::HeaderMap` (src/platform/httpserver/observe.rs).
+opentelemetry-http = { version = "0.33.1", default-features = false }
+tracing-opentelemetry = "0.34.0"
+
+[build-dependencies]
+# Runs `buf build` in apps/server and generates Rust from the descriptor set (same pin as Desktop and gateway).
+# 0.9.0 is the newest connectrpc-build on crates.io (checked 2026-12-01); it generates code for the 0.9.x runtime.
+connectrpc-build = "=0.9.0"
+
+# Identical to apps/gateway (rule L1 of scripts/rust/check-approved-crates.mjs).
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+
+# No `panic = "abort"`: a panic in one handler must cost one request (CatchPanicLayer answers `internal`),
+# not the process and every other request in flight. The panic hook in observability.rs logs it as JSON.
+[profile.release]
+lto = "thin"
+codegen-units = 1

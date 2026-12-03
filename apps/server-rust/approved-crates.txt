@@ -1,0 +1,31 @@
+# Approved direct dependencies of apps/server-rust (crates.io names), one per line.
+# Machine source of the Library-First rule "approved before first use": scripts/rust/check-approved-crates.mjs
+# fails when a declared dependency is missing here, when a line here is not named on
+# docs/content/library-first/server-rust.md, or when a line is no longer declared in Cargo.toml.
+# Adding a line: add-dependency skill (registry-verified version, the Library-First page in the same change).
+axum
+base64
+buffa
+buffa-types
+connectrpc
+connectrpc-build
+hyper-util
+jsonwebtoken
+opentelemetry
+opentelemetry-http
+opentelemetry-otlp
+opentelemetry_sdk
+redis
+reqwest
+serde
+serde_json
+sha2
+sqlx
+thiserror
+time
+tokio
+tower-http
+tracing
+tracing-opentelemetry
+tracing-subscriber
+uuid

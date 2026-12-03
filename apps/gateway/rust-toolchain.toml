@@ -1,4 +1,5 @@
 [toolchain]
-# Owner decision 2026-11-18 (ADR-0021). 1.100.0 is UNVERIFIED on the authoring machine (no rustup there).
-channel = "1.100.0"
+# Owner decision 2026-11-18 (ADR-0021); patch bump to 1.100.1 on 2026-11-29 with apps/server-rust (ADR-0027, one
+# channel for all Rust projects). UNVERIFIED on the authoring machine (no rustup there).
+channel = "1.100.1"
 components = ["clippy", "rustfmt"]

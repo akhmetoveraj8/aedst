@@ -5,8 +5,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-const WEB_LOCALES = ['en', 'ru', 'tj', 'uz', 'ar'];
+// Locale file names of the shared catalogs (packages/i18n/<module>/<locale>.json) and their web copies. Web keeps `tj`
+// as its URL identifier only and reads `tg.json` (docs/content/i18n.md, "Locales and the tj / tg convention").
 const NATIVE_LOCALES = ['en', 'ru', 'tg', 'uz', 'ar'];
+const SHARED_I18N = 'packages/i18n';
+const WEB_I18N_COPIES = 'apps/web/shared/i18n/catalogs';
 // `values/` is the default locale (English); Russian and the others are qualified.
 const ANDROID_RES = ['values', 'values-ru', 'values-tg', 'values-uz', 'values-ar'];
 
@@ -32,7 +35,7 @@ const has = (root, rel) => existsSync(path.join(root, rel));
 const hasDir = (root, rel) => has(root, rel) && statSync(path.join(root, rel)).isDirectory();
 
 /** Per platform: the checks (id -> function returning a problem string or null) for one feature directory. */
-function platformChecks(root, platform, featureId, dir) {
+function platformChecks(root, platform, featureId, dir, namespace) {
   const id = featureId;
   const files = () => walk(root, dir);
   const layers = (base) => Object.fromEntries(['data', 'domain', 'presentation'].map((l) => [
@@ -51,7 +54,8 @@ function platformChecks(root, platform, featureId, dir) {
         public: () => (has(root, `${base}/public.ts`) ? null : `missing ${base}/public.ts`),
         ui: () => (hasDir(root, `${base}/ui`) ? null : `missing ${base}/ui`),
         lib: () => (hasDir(root, `${base}/lib`) ? null : `missing ${base}/lib`),
-        i18n: locales(WEB_LOCALES, (l) => `${base}/i18n/${l}.json`),
+        // The module's text is the shared catalog of its namespace; web reads the generated copy of it.
+        i18n: locales(NATIVE_LOCALES.flatMap((l) => [`${SHARED_I18N}/${namespace}/${l}`, `${WEB_I18N_COPIES}/${namespace}/${l}`]), (f) => `${f}.json`),
         tests: () => (files().some((f) => /\.test\.[cm]?[jt]sx?$/.test(f)) ? null : `no co-located *.test.* file under ${base}`),
         navigation: () => (has(root, `${base}/manifest.ts`) && /routes:\s*\[/.test(read(root, `${base}/manifest.ts`)) ? null : `${base}/manifest.ts declares no routes`),
       };
@@ -163,14 +167,33 @@ export function clientBuildOf(root, platform) {
     out.features = set('built');
     out.flagged = set('flagged');
   } else if (platform === 'desktop') {
-    // desktop declares the built and flagged sets in client_build(); read the same literals the code uses.
-    const f = 'apps/desktop/crates/aedst-desktop/src/services.rs';
-    const text = has(root, f) ? read(root, f) : '';
-    const set = (key) => new Set([...(new RegExp(`${key}:\\s*set\\(&\\[([^\\]]*)\\]`).exec(text)?.[1] ?? '').matchAll(/"([^"]+)"/g)].map((m) => m[1]));
-    out.features = set('features');
-    out.flagged = set('flagged');
+    Object.assign(out, desktopClientBuild(read(root, DESKTOP_FEATURES)));
   }
   return out;
+}
+
+const DESKTOP_FEATURES = 'apps/desktop/crates/aedst-desktop/src/features.rs';
+
+/**
+ * Desktop derives client_build() from the `FEATURES` table (one `FeatureSpec { id, .., flagged }` per feature) plus
+ * the ids it inserts itself (`features.insert("auth")`). Throws when the code no longer has that shape, so a refactor
+ * cannot turn the comparison into an empty set.
+ */
+export function desktopClientBuild(text) {
+  const fail = (why) => { throw new Error(`${DESKTOP_FEATURES}: ${why}`); };
+  const table = /const FEATURES:\s*\[FeatureSpec;\s*(\d+)\]\s*=\s*\[([\s\S]*?)\n\];/.exec(text) ?? fail('no `const FEATURES: [FeatureSpec; N]` table');
+  const specs = [...table[2].matchAll(/FeatureSpec\s*\{([^}]*)\}/g)].map(([, body]) => ({
+    id: /\bid:\s*"([^"]+)"/.exec(body)?.[1] ?? fail(`a FeatureSpec without a literal id: ${body.trim()}`),
+    flagged: /\bflagged:\s*(true|false)\b/.exec(body)?.[1] ?? fail(`a FeatureSpec without a literal flagged: ${body.trim()}`),
+  }));
+  if (specs.length !== Number(table[1])) fail(`FEATURES declares ${table[1]} entries but ${specs.length} were read`);
+  const body = /pub fn client_build\([^)]*\)[^{]*\{([\s\S]*?)\n\}/.exec(text)?.[1] ?? fail('no `pub fn client_build`');
+  if (!/features\b[\s\S]*FEATURES/.test(body) || !/flagged:\s*FEATURES/.test(body)) fail('client_build() no longer derives features and flagged from FEATURES');
+  const extra = [...body.matchAll(/features\.insert\("([^"]+)"/g)].map((m) => m[1]);
+  return {
+    features: new Set([...specs.map((s) => s.id), ...extra]),
+    flagged: new Set(specs.filter((s) => s.flagged === 'true').map((s) => s.id)),
+  };
 }
 
 const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
@@ -205,7 +228,7 @@ export function checkShape(root, doc, knownOutboxTypes) {
       if (!f[p]) continue; // `~` = not started on this platform (frozen desktop)
       const dir = featureDir(root, doc, p, f[p]);
       if (!hasDir(root, dir)) continue; // reported by the directory check
-      for (const [check, fn] of Object.entries(platformChecks(root, p, feature, dir))) {
+      for (const [check, fn] of Object.entries(platformChecks(root, p, feature, dir, f.i18n_namespace ?? f.web))) {
         const problem = fn();
         if (problem && !skipped(feature, p, check)) errors.push(`${feature} on ${p}: ${check}: ${problem}`);
         if (!problem && skipped(feature, p, check)) errors.push(`${feature} on ${p}: exception for ${check} is stale (the check passes now); remove it`);
@@ -221,9 +244,11 @@ export function checkShape(root, doc, knownOutboxTypes) {
       const manifest = read(root, `${featureDir(root, doc, 'web', f.web)}/manifest.ts`);
       const ns = /i18nNamespaces:\s*\[([^\]]*)\]/.exec(manifest)?.[1] ?? '';
       if (!ns.includes(`"${f.i18n_namespace}"`)) errors.push(`feature ${feature}: web manifest i18nNamespaces ${ns.trim()} does not list "${f.i18n_namespace}"`);
-      // The namespace is typed in the web message catalogue type (src/app/config/i18n/messages.d.ts).
+      // The namespace is typed in the web message catalogue type (src/app/config/i18n/messages.d.ts) by importing the
+      // English web copy, via the `@i18n` alias (app) or the shared path (admin).
       const types = `${featureDir(root, doc, 'web', f.web).replace(/\/modules\/[^/]+$/, '')}/app/config/i18n/messages.d.ts`;
-      if (has(root, types) && !read(root, types).includes(`/modules/${f.web}/i18n/en.json`)) errors.push(`feature ${feature}: ${types} does not import the module catalogue`);
+      const imported = new RegExp(`from\\s+"(?:@i18n|[^"]*/shared/i18n/catalogs)/${f.i18n_namespace}/en\\.json"`);
+      if (has(root, types) && !imported.test(read(root, types))) errors.push(`feature ${feature}: ${types} does not import the module catalogue`);
     }
     if (has(root, `${featureDir(root, doc, 'web', f.web)}/manifest.ts`)) {
       const manifest = read(root, `${featureDir(root, doc, 'web', f.web)}/manifest.ts`);
