@@ -10,7 +10,9 @@ build = "build.rs"
 
 # Versions verified against crates.io on 2026-11-18. Every version and every feature name below was checked
 # against the crates.io API (`/api/v1/crates/<name>/<version>`, the `features` map) on 2026-11-21: all exist.
-# Compiled together on 2026-11-28 (Windows, Rust 1.99.1): build, clippy -D warnings, tests and cargo-deny pass. A crate must also be in approved-crates.txt and on
+# Compiled together on 2026-11-28 (Windows, Rust 1.99.1): build, clippy -D warnings, tests and cargo-deny pass.
+# UNVERIFIED since 2026-12-03: the opentelemetry-otlp feature switch to `reqwest-blocking-client` + `reqwest-rustls`
+# (and the manual runtime in src/main.rs) was written without cargo; Cargo.lock was not regenerated. A crate must also be in approved-crates.txt and on
 # docs/content/library-first/gateway.md; versions shared with apps/desktop/Cargo.toml must be identical
 # (scripts/rust/check-approved-crates.sh, no cargo needed).
 [dependencies]
@@ -35,13 +37,13 @@ serde_json = { version = "1.0.154", features = ["raw_value"] }
 thiserror = "2.0.21"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-# Telemetry: traces and metrics over OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT is set. Feature names exist
-# (checked); `http-proto` enables the `metrics` signal of opentelemetry-otlp.
-# UNVERIFIED at run time: `reqwest-client` (async) together with the SDK's thread-based batch processor and
-# periodic reader used in src/telemetry.rs; if the exporter cannot reach a Tokio reactor, switch to `reqwest-blocking-client`.
+# Telemetry: traces and metrics over OTLP/HTTP when OTEL_EXPORTER_OTLP_ENDPOINT is set.
 opentelemetry = "0.33.1"
 opentelemetry_sdk = { version = "0.33.1", features = ["rt-tokio"] }
-opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-client"] }
+# `reqwest-blocking-client`: the SDK's batch span processor and periodic metric reader run on threads of their own,
+# outside Tokio, where the async client finds no reactor (src/telemetry.rs, src/main.rs). `reqwest-rustls`: https
+# collectors. `trace` and `metrics`: the two signals the gateway exports (default features are off).
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "metrics", "http-proto", "reqwest-blocking-client", "reqwest-rustls"] }
 tracing-opentelemetry = "0.34.0"
 
 [build-dependencies]

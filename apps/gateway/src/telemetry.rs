@@ -2,6 +2,12 @@
 //! when `OTEL_EXPORTER_OTLP_ENDPOINT` (or a signal-specific variant) is set, with the standard
 //! `OTEL_*` variables read by the SDK itself, like the Go server. Without an endpoint the
 //! instruments (`consumer.rs`) record nothing.
+//!
+//! **Call [`Telemetry::init`] before the Tokio runtime exists, and [`Telemetry::shutdown`] after it is
+//! gone.** The SDK's batch span processor and periodic metric reader run on threads of their own, outside
+//! any Tokio runtime, so the exporters use the blocking HTTP client (`reqwest-blocking-client`); an async
+//! client there finds no reactor and every export fails. The blocking client must in turn be built and
+//! dropped outside a runtime, which is why `main` builds the runtime itself.
 
 use opentelemetry::trace::TracerProvider as _;
 use opentelemetry_sdk::Resource;

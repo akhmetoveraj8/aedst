@@ -16,16 +16,30 @@ use tokio_util::sync::CancellationToken;
 /// How often the shutdown path looks whether every socket has closed.
 const DRAIN_POLL: Duration = Duration::from_millis(50);
 
-#[tokio::main]
-async fn main() -> ExitCode {
+/// Telemetry starts before the Tokio runtime and is flushed after it is dropped: the OTLP exporters run
+/// on SDK threads outside Tokio with reqwest's blocking client, which must be built and dropped outside a
+/// runtime. That is why the runtime is built here instead of with `#[tokio::main]`.
+fn main() -> ExitCode {
     let telemetry = Telemetry::init();
-    let code = match run().await {
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            tracing::error!(%error, "could not start the async runtime");
+            telemetry.shutdown();
+            return ExitCode::FAILURE;
+        }
+    };
+    let code = match runtime.block_on(run()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!(%error, "gateway stopped");
             ExitCode::FAILURE
         }
     };
+    drop(runtime);
     telemetry.shutdown();
     code
 }
