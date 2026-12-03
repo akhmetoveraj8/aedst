@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkShape } from '../features/shape.mjs';
+import { checkShape, desktopClientBuild } from '../features/shape.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const { parse } = createRequire(import.meta.url)('yaml');
@@ -61,4 +61,24 @@ test('missing per-feature declarations and wrong web routes or namespace are rep
   assert.ok(errors.some((e) => e.includes('feature search: missing declaration `routes`')));
   assert.ok(errors.some((e) => e.includes('feature admin: web manifest routes')));
   assert.ok(errors.some((e) => e.includes('feature auth: web manifest i18nNamespaces')));
+});
+
+test('a web namespace without shared catalogs or a typed import is reported', () => {
+  const doc = load();
+  doc.features.search.i18n_namespace = 'nope';
+  const errors = errorsOf(doc);
+  assert.ok(errors.some((e) => e.startsWith('search on web: i18n: missing locale catalog(s): packages/i18n/nope/en.json')));
+  assert.ok(errors.some((e) => e.includes('apps/web/shared/i18n/catalogs/nope/tg.json')));
+  assert.ok(errors.some((e) => e.startsWith('feature search: apps/web/app/src/app/config/i18n/messages.d.ts does not import')));
+});
+
+test('the desktop client build is read from the FEATURES table and an unreadable shape throws', () => {
+  const real = readFileSync(path.join(root, 'apps/desktop/crates/aedst-desktop/src/features.rs'), 'utf8');
+  const build = desktopClientBuild(real);
+  assert.ok(build.features.has('auth') && build.features.has('tasks'));
+  assert.deepEqual([...build.flagged], ['admin']);
+  assert.throws(() => desktopClientBuild(real.replace('pub const FEATURES', 'pub const ROWS')), /no `const FEATURES/);
+  assert.throws(() => desktopClientBuild(real.replace('flagged: true', 'flagged: ADMIN_FLAG')), /without a literal flagged/);
+  assert.throws(() => desktopClientBuild(real.replace(/pub const FEATURES: \[FeatureSpec; \d+\]/, 'pub const FEATURES: [FeatureSpec; 9]')), /declares 9 entries/);
+  assert.throws(() => desktopClientBuild(real.replace('pub fn client_build', 'pub fn build_info')), /no `pub fn client_build`/);
 });

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Dependency policy of the two Rust projects, apps/desktop and apps/gateway (Library-First, machine-enforced
+# Dependency policy of the Rust projects, apps/desktop, apps/gateway and apps/server-rust (Library-First, machine-enforced
 # without cargo). Rules A1-A4, V1, L1, T1 are described at the top of check-approved-crates.mjs:
 #   - every direct dependency is in that project's approved-crates.txt (next to deny.toml) and named on its
 #     Library-First page; desktop crates take versions from the workspace only; nothing banned in deny.toml;
 #   - a crate both projects declare has the same version requirement; lint levels and the toolchain agree.
-# It lives in scripts/rust because it serves both Rust projects, so removing one (task template:new)
+# It lives in scripts/rust because it serves every Rust project, so removing one (task template:new)
 # never removes the other's gate.
 #
 # Usage: check-approved-crates.sh                  check the real tree, then the negative self-test

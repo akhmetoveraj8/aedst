@@ -1,0 +1,110 @@
+# The Rust backend on Kubernetes (ADR-0027 profile `rust`, or the Rust half of `hybrid`). Plain manifests, applied
+# with `kubectl apply -n <namespace> -f`; the Go server's Helm chart (apps/server/deployments/helm) stays the
+# production path until the Rust backend leaves EXPERIMENTAL status.
+#
+# Before applying: create the Secret `aedst-server-rust` with AEDST_DATABASE_URL (the aedst_app role, never the
+# owner), AEDST_CACHE_PASSWORD and, if used, AEDST_DATABASE_READ_URL; set the image; run apps/server's migration
+# image first (Goose owns the schema).
+#
+# UNVERIFIED: never applied (no cluster where it was written); `kubeconform -strict` is the first check to run.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aedst-server-rust
+  labels: {app.kubernetes.io/name: aedst-server-rust}
+data:
+  AEDST_ENV: production
+  AEDST_HTTP_ADDR: ":8080"
+  AEDST_OIDC_ISSUER: "https://idp.example.invalid"
+  AEDST_OIDC_AUDIENCE: "aedst-api"
+  AEDST_CACHE_ADDR: "dragonfly:6379"
+  # One reverse proxy (the ingress) appends to X-Forwarded-For; must equal the real hop count.
+  AEDST_TRUSTED_PROXY_HOPS: "1"
+  # Fail fast instead of queueing: 2 x AEDST_DATABASE_MAX_CONNS operations may hold or wait for a connection.
+  AEDST_DATABASE_MAX_CONNS: "20"
+  AEDST_DATABASE_MAX_CONCURRENCY: "40"
+  AEDST_HTTP_IDLE_TIMEOUT_SECONDS: "120"
+  # Readiness fails at once on SIGTERM; serve for drain (>= probe period x failure threshold), then finish requests.
+  AEDST_SHUTDOWN_DRAIN_SECONDS: "10"
+  AEDST_SHUTDOWN_TIMEOUT_SECONDS: "15"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aedst-server-rust
+  labels: {app.kubernetes.io/name: aedst-server-rust}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app.kubernetes.io/name: aedst-server-rust}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: aedst-server-rust}
+    spec:
+      # drain (10) + shutdown timeout (15) + telemetry flush, with headroom.
+      terminationGracePeriodSeconds: 35
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app.kubernetes.io/name: aedst-server-rust}
+      containers:
+        - name: server
+          image: ghcr.io/aedst/aedst-server-rust:CHANGE-ME
+          ports:
+            - {name: http, containerPort: 8080}
+          envFrom:
+            - configMapRef: {name: aedst-server-rust}
+            - secretRef: {name: aedst-server-rust}
+          resources:
+            requests: {cpu: 250m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          # Liveness never touches dependencies: a database outage must not restart every pod.
+          livenessProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:
+            httpGet: {path: /livez, port: http}
+            periodSeconds: 2
+            failureThreshold: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aedst-server-rust
+  labels: {app.kubernetes.io/name: aedst-server-rust}
+spec:
+  selector: {app.kubernetes.io/name: aedst-server-rust}
+  ports:
+    # appProtocol h2c would force HTTP/2 to the pods; the server speaks both, so the default (HTTP/1.1 or h2c) is left.
+    - {name: http, port: 80, targetPort: http}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aedst-server-rust
+  labels: {app.kubernetes.io/name: aedst-server-rust}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: aedst-server-rust}

@@ -9,7 +9,7 @@ description: "Approved crates of apps/gateway, the Rust realtime WebSocket gatew
 
 | Responsibility | Tool | Notes |
 |---|---|---|
-| Toolchain | Rust 1.100.0, edition 2024 (`rust-toolchain.toml`) | Owner decision; 1.100.0 UNVERIFIED locally |
+| Toolchain | Rust 1.100.1, edition 2024 (`rust-toolchain.toml`) | Owner decision; patch bump with `apps/server-rust` 2026-11-29; UNVERIFIED locally |
 | Async runtime | `tokio` 1.54.1, `tokio-util` 0.7.20, `futures` 0.3.34 | |
 | WebSocket and HTTP | `axum` 0.8.9 (`ws`, `http1`, `tokio`) + `hyper-util` 0.1.21 (`tokio`, `server`, `http1`, `service`) | Compared with tokio-tungstenite 0.30.0 (axum's `ws` builds on 0.29; not a dependency: it was declared and unused, removed 2026-11-21) and `fastwebsockets` 0.10.0 (6.6M downloads, one release in 2026). axum gives the upgrade and `/livez` `/readyz` with no hand-written protocol. `axum::serve` has no configuration, so the accept loop (`src/server.rs`) serves connections through `hyper-util`, the crate axum itself uses, to set a header-read timeout and a cap on connections in the HTTP phase |
 | Broker client | `async-nats` 0.53.0 (JetStream pull consumer, explicit ack) | Ephemeral consumer per replica, `DeliverPolicy::New` |

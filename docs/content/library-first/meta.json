@@ -4,6 +4,7 @@
     "general",
     "web",
     "server",
+    "server-rust",
     "android",
     "apple",
     "gateway",

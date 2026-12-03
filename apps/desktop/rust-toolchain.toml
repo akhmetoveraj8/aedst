@@ -1,5 +1,6 @@
 [toolchain]
-# Latest stable 1.100.0 (2026-11-09), verified via static.rust-lang.org channel manifest 2026-11-18.
+# Latest stable 1.100.1 (2026-11-25), verified via static.rust-lang.org channel manifest 2026-11-29 (patch bump with
+# apps/server-rust, ADR-0027: all Rust projects pin one channel). UNVERIFIED here: no cargo on the authoring machine.
 # Slint 1.19.0 needs Rust >= 1.95 (crates.io rust_version).
-channel = "1.100.0"
+channel = "1.100.1"
 components = ["clippy", "rustfmt"]
