@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { fakeJwt } from "../test/jwt";
 import { classifySession, decideRoute, splitLocale } from "./route-guard";
 
@@ -105,37 +106,6 @@ describe("decideRoute", () => {
         roles: [],
       }),
     ).toEqual({ type: "redirect", location: "/forbidden" });
-  });
-
-  it("serves the locale-less forbidden page (auth error marketing) without a session", () => {
-    expect(
-      decideRoute({ pathname: "/forbidden", session: "anonymous" }),
-    ).toEqual({
-      type: "next",
-    });
-  });
-
-  it("guards paths without a locale too (fail closed) and keeps the query", () => {
-    expect(decideRoute({ pathname: "/", session: "anonymous" })).toEqual({
-      type: "redirect",
-      location: "/api/auth/login?next=%2F",
-    });
-    expect(
-      decideRoute({
-        pathname: "/en/admin",
-        search: "?q=1",
-        session: "anonymous",
-      }),
-    ).toEqual({
-      type: "redirect",
-      location: "/api/auth/login?next=%2Fen%2Fadmin%3Fq%3D1",
-    });
-    expect(
-      decideRoute({ pathname: "/", session: "active", roles: [] }),
-    ).toEqual({
-      type: "redirect",
-      location: "/forbidden",
-    });
   });
 
   it("serves the locale-less forbidden page (auth error marketing) without a session", () => {

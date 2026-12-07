@@ -205,7 +205,7 @@ export function TaskForm({
       </div>
 
       {submitErrorKind && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-sm text-destructive">
           {t("error", { message: tErrors(errorMessageKey(submitErrorKind)) })}
         </p>
       )}

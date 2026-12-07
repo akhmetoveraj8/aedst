@@ -39,12 +39,18 @@ const SHARED_METADATA_CACHE =
  * do not drop events and the CSP needs no PostHog origin. Only wired when a
  * project key is configured.
  */
+/** An env var, with "" (set but empty, as CI often passes it) treated as unset. */
+function env(name: string): string | undefined {
+  const value = process.env[name];
+  return value === "" ? undefined : value;
+}
+
 function posthogRewrites() {
   if (!process.env.NEXT_PUBLIC_POSTHOG_KEY) {
     return [];
   }
   const ingest = new URL(
-    process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com",
+    env("NEXT_PUBLIC_POSTHOG_HOST") ?? "https://eu.i.posthog.com",
   );
   const assets = new URL(ingest);
   assets.hostname = ingest.hostname.replace(
@@ -132,9 +138,7 @@ const nextConfig: NextConfig = {
 };
 
 const releaseName =
-  process.env.SENTRY_RELEASE ||
-  process.env.GITHUB_SHA ||
-  process.env.VERCEL_GIT_COMMIT_SHA;
+  env("SENTRY_RELEASE") ?? env("GITHUB_SHA") ?? env("VERCEL_GIT_COMMIT_SHA");
 
 export default withSentryConfig(withSerwist(withNextIntl(nextConfig)), {
   ...(process.env.SENTRY_ORG ? { org: process.env.SENTRY_ORG } : {}),
@@ -166,6 +170,7 @@ export default withSentryConfig(withSerwist(withNextIntl(nextConfig)), {
   // matcher to exclude this path (next-intl's middleware would otherwise
   // 30x-redirect it to add a locale prefix, breaking the tunnel) — see the
   // `monitoring` exclusion there.
+  // oxlint-disable-next-line typescript/no-deprecated -- moving to `tunnel: true` + serveTunnelIntegration() changes the client Sentry.init in shared/ and the server route; a separate change
   tunnelRoute: "/monitoring",
   // Replay's iframe/shadow-DOM recording is unused here; dropping it trims the
   // (lazy, consent-gated) replay chunk.

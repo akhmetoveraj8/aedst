@@ -49,16 +49,21 @@ export function AuthProvider({
   const [userId, setUserId] = useState<string | null>(initialUserId);
   const [roles, setRoles] = useState<readonly string[]>(initialRoles);
 
-  useEffect(() => {
-    setUserId(initialUserId);
-  }, [initialUserId]);
-
-  // Compared by value: a fresh array from every server render must not
-  // reset state that has not changed.
+  // A new session from the server (a layout re-render) replaces local state,
+  // adjusted during render (react.dev "Adjusting some state when a prop
+  // changes"). Roles compare by value: a fresh array from every server render
+  // must not reset state that has not changed.
   const rolesKey = initialRoles.join(",");
-  useEffect(() => {
-    setRoles(rolesKey ? rolesKey.split(",") : NO_ROLES);
-  }, [rolesKey]);
+  const [seeded, setSeeded] = useState({ userId: initialUserId, rolesKey });
+  if (seeded.userId !== initialUserId || seeded.rolesKey !== rolesKey) {
+    setSeeded({ userId: initialUserId, rolesKey });
+    if (seeded.userId !== initialUserId) {
+      setUserId(initialUserId);
+    }
+    if (seeded.rolesKey !== rolesKey) {
+      setRoles(rolesKey ? rolesKey.split(",") : NO_ROLES);
+    }
+  }
 
   useEffect(() => {
     setErrorUser(userId);

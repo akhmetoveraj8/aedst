@@ -2,6 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+
 import { logoutAction } from "@/modules/auth/lib/auth-actions";
 import { useRouter } from "@/shared/i18n/navigation";
 import { useAuth } from "@/shared/lib/auth/auth-provider";
@@ -17,7 +18,7 @@ export function SignOutButton() {
     // Cleanup that needs the session (push unregistration, …) runs first.
     mutationFn: async () => {
       await runBeforeSignOut();
-      return await logoutAction();
+      return logoutAction();
     },
     // Signed out locally whether or not the IdP call succeeded: the cookies
     // are already cleared by then. With an end_session endpoint the browser

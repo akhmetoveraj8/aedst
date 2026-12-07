@@ -12,9 +12,7 @@ type BadgingNavigator = {
 };
 
 function badging(): BadgingNavigator | null {
-  return typeof navigator === "undefined"
-    ? null
-    : (navigator as unknown as BadgingNavigator);
+  return typeof navigator === "undefined" ? null : navigator;
 }
 
 /** Shows `count` on the app icon, or the plain dot when `count` is omitted. Zero clears. */

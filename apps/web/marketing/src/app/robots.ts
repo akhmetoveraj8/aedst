@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+
 import { siteConfig } from "@/app/config/seo";
 import {
   answerEngineBots,

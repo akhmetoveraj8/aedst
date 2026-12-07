@@ -14,16 +14,15 @@ describe("browser transport", () => {
   it("sends connect-timeout-ms so the BFF and server share the deadline", async () => {
     const seen: string[] = [];
     const original = globalThis.fetch;
-    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+    globalThis.fetch = async (_input: unknown, init?: RequestInit) => {
       seen.push(new Headers(init?.headers).get("connect-timeout-ms") ?? "");
       return Response.json({}, { status: 200 });
-    }) as typeof fetch;
+    };
     try {
       const { createClient } = await import("@connectrpc/connect");
       const { TasksService } = await import("@/shared/api/connect/client");
-      const { createConnectTransport } = await import(
-        "@connectrpc/connect-web"
-      );
+      const { createConnectTransport } =
+        await import("@connectrpc/connect-web");
       // Same options as createBrowserTransport, minus the connect-query key wrapper.
       const client = createClient(
         TasksService,

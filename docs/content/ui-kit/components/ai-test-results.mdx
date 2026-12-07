@@ -59,13 +59,17 @@ interface AiTestCounts {
   skipped: number;
 }
 
-interface AiTestResultsHeaderProps
-  extends Omit<AiChainOfThoughtHeaderProps, "status"> {
+interface AiTestResultsHeaderProps extends Omit<
+  AiChainOfThoughtHeaderProps,
+  "status"
+> {
   status: AiTestStatus;
 }
 
-interface AiTestResultsProgressProps
-  extends Omit<React.ComponentProps<typeof Progress>, "value" | "max"> {
+interface AiTestResultsProgressProps extends Omit<
+  React.ComponentProps<typeof Progress>,
+  "value" | "max"
+> {
   counts: AiTestCounts;
   /** Visible label, e.g. "Passed". */
   label: string;
@@ -94,7 +98,9 @@ interface AiTestProps {
   copiedLabel?: string;
 }
 
-function countTests(tests: readonly { status: AiTestStatus }[]): AiTestCounts
+function countTests(
+  tests: ReadonlyArray<{ status: AiTestStatus }>,
+): AiTestCounts
 
 function AiTestResults(props: AiChainOfThoughtProps)
 

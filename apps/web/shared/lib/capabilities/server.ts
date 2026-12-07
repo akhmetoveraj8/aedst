@@ -1,5 +1,4 @@
 import "server-only";
-
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
@@ -61,7 +60,7 @@ export async function getServerCapabilities(
     .finally(() => {
       inFlight = null;
     });
-  return await inFlight;
+  return inFlight;
 }
 
 /** Test seam: forget everything cached in this process. */

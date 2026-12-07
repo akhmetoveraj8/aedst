@@ -5,12 +5,14 @@ import { useQuery } from "@connectrpc/connect-query";
 import { keepPreviousData } from "@tanstack/react-query";
 import { lazy, Suspense, useId, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
+
 import { useCursorPages } from "@/modules/admin/lib/use-cursor-pages";
 import { useKeysetTable } from "@/modules/admin/lib/use-keyset-table";
 import { AdminService } from "@/shared/api/connect/client";
 import type { AdminTask } from "@/shared/api/connect/generated/aedst/admin/v1/admin_pb";
 import { TaskStatus } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import { formatDate, useDateLocale } from "@/shared/date/format-date";
+import type { Locale } from "@/shared/i18n/locales";
 import { useDebouncedValue } from "@/shared/lib/hooks/use-debounced-value";
 import { Button } from "@/shared/ui/button";
 import { DataTable, type DataTableColumn } from "@/shared/ui/data-table";
@@ -33,6 +35,58 @@ const STATUS_KEYS: Partial<Record<number, "todo" | "inProgress" | "done">> = {
   [TaskStatus.DONE]: "done",
 };
 
+type TasksT = ReturnType<typeof useTranslations<"admin.tasks">>;
+
+/**
+ * Column definitions live outside the component so their cell renderers are
+ * not re-created as new component types on every render.
+ */
+function taskColumns(
+  t: TasksT,
+  locale: Locale,
+  onDelete: (task: AdminTask) => void,
+): Array<DataTableColumn<AdminTask>> {
+  return [
+    { accessorKey: "title", header: t("taskTitle") },
+    {
+      id: "owner",
+      header: t("owner"),
+      cell: ({ row }) => (
+        <code className="text-xs">{row.original.ownerId.slice(0, 8)}</code>
+      ),
+    },
+    {
+      id: "status",
+      header: t("status"),
+      cell: ({ row }) => {
+        const key = STATUS_KEYS[row.original.status];
+        return key ? t(`statuses.${key}`) : "—";
+      },
+    },
+    {
+      id: "createdAt",
+      header: t("createdAt"),
+      cell: ({ row }) =>
+        row.original.createdAt
+          ? formatDate(timestampDate(row.original.createdAt), locale)
+          : "—",
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">{t("actions")}</span>,
+      cell: ({ row }) => (
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => onDelete(row.original)}
+        >
+          {t("delete")}
+        </Button>
+      ),
+    },
+  ];
+}
+
 /** Every user's tasks (cross-tenant read) with delete-with-reason (audited). */
 export function AdminTasks() {
   const t = useTranslations("admin.tasks");
@@ -54,46 +108,8 @@ export function AdminTasks() {
 
   const keyset = useKeysetTable(pages, tasks.data?.nextPageToken);
 
-  const columns = useMemo<DataTableColumn<AdminTask>[]>(
-    () => [
-      { accessorKey: "title", header: t("taskTitle") },
-      {
-        id: "owner",
-        header: t("owner"),
-        cell: ({ row }) => (
-          <code className="text-xs">{row.original.ownerId.slice(0, 8)}</code>
-        ),
-      },
-      {
-        id: "status",
-        header: t("status"),
-        cell: ({ row }) => {
-          const key = STATUS_KEYS[row.original.status];
-          return key ? t(`statuses.${key}`) : "—";
-        },
-      },
-      {
-        id: "createdAt",
-        header: t("createdAt"),
-        cell: ({ row }) =>
-          row.original.createdAt
-            ? formatDate(timestampDate(row.original.createdAt), locale)
-            : "—",
-      },
-      {
-        id: "actions",
-        header: () => <span className="sr-only">{t("actions")}</span>,
-        cell: ({ row }) => (
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setDeleting({ task: row.original, open: true })}
-          >
-            {t("delete")}
-          </Button>
-        ),
-      },
-    ],
+  const columns = useMemo(
+    () => taskColumns(t, locale, (task) => setDeleting({ task, open: true })),
     [t, locale],
   );
 

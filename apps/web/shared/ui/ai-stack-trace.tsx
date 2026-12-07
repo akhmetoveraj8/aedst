@@ -8,6 +8,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "cn";
 import type * as React from "react";
+
 import { safeHref } from "@/shared/lib/url/safe-href";
 import {
   AiChainOfThought,
@@ -37,7 +38,7 @@ interface AiParsedStack {
 
 // V8 "at fn (file:1:2)" / "at file:1:2" and Firefox/Safari "fn@file:1:2".
 const V8_FRAME = /^at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?$/;
-const GECKO_FRAME = /^(.*?)@(.+?):(\d+):(\d+)$/;
+const GECKO_FRAME = /^([^@]*)@(.+):(\d+):(\d+)$/;
 
 function parseFrame(raw: string): AiStackFrame {
   const match = V8_FRAME.exec(raw) ?? GECKO_FRAME.exec(raw);
@@ -113,7 +114,7 @@ function AiStackTraceError({ className, ...props }: React.ComponentProps<"p">) {
       data-slot="ai-stack-trace-error"
       dir="ltr"
       className={cn(
-        "font-mono text-xs break-words text-destructive",
+        "font-mono text-xs wrap-break-word text-destructive",
         className,
       )}
       {...props}
@@ -121,8 +122,10 @@ function AiStackTraceError({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
-interface AiStackTraceFramesProps
-  extends Omit<React.ComponentProps<"div">, "children"> {
+interface AiStackTraceFramesProps extends Omit<
+  React.ComponentProps<"div">,
+  "children"
+> {
   frames: readonly AiStackFrame[];
   /** Turns an app frame into a link (open the file at the line). */
   getFrameHref?: (frame: AiStackFrame) => string | undefined;

@@ -9,9 +9,17 @@ const KEY = "aedst:capabilities:v1";
  * localStorage can be absent, full or blocked; every access is guarded and a
  * failure just means "nothing known".
  */
-export function readLastKnown(): CapabilitySnapshot | null {
+export function readLastKnownRaw(): string | null {
   try {
-    const raw = window.localStorage.getItem(KEY);
+    return window.localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Parses what `readLastKnownRaw` returned; a corrupt entry is "nothing known". */
+export function parseLastKnown(raw: string | null): CapabilitySnapshot | null {
+  try {
     return raw ? parseSnapshot(JSON.parse(raw)) : null;
   } catch {
     return null;

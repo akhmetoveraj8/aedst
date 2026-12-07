@@ -40,7 +40,7 @@ export function useCursorPages() {
   return {
     query: q,
     setQuery,
-    pageToken: cursors[cursors.length - 1] ?? "",
+    pageToken: cursors.at(-1) ?? "",
     page: cursors.length + 1,
     hasPrevious: cursors.length > 0,
     next,

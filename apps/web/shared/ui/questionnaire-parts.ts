@@ -1,6 +1,7 @@
 import { Questionnaire as QuestionnairePrimitive } from "@shadcn/react/questionnaire";
 import { cn } from "cn";
 import type * as React from "react";
+
 import { withSlot } from "@/shared/lib/utils/with-slot";
 import { type Button, buttonVariants } from "@/shared/ui/button";
 
@@ -36,8 +37,7 @@ const ChoiceShortcut = withSlot(
 /** Slot, button look and grid cell shared by the four navigation buttons. */
 function navButton(
   slot: string,
-  size: ButtonProps["size"],
-  variant: ButtonProps["variant"],
+  { size, variant }: Pick<ButtonProps, "size" | "variant">,
   cell: string,
   className: unknown,
 ) {
@@ -49,7 +49,8 @@ function navButton(
       buttonVariants({ size, variant }),
       "row-start-1 min-h-11 sm:min-h-0",
       cell,
-      className as string | undefined,
+      // Base UI also accepts a function of the state; only a string is merged.
+      typeof className === "string" ? className : undefined,
     ),
   };
 }

@@ -39,8 +39,8 @@ export function InstallPrompt() {
       className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <div>
-        <p className="font-medium text-sm">{t("installTitle")}</p>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-sm font-medium">{t("installTitle")}</p>
+        <p className="text-xs text-muted-foreground">
           {state.kind === "ios"
             ? t("iosInstructions")
             : t("installDescription")}

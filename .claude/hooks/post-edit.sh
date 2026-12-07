@@ -4,14 +4,14 @@
 # and remember which apps this session touched so the Stop gate checks only those.
 #
 #   apps/server   -> apps/server/.claude/hooks/post-edit.sh (gofumpt; task gen on .sql/.proto)
-#   apps/web      -> biome check --write from the workspace root (one biome.json for shared, app, admin, marketing);
+#   apps/web      -> oxfmt, then oxlint --fix, from the workspace root (one oxlint.config.ts for shared, app, admin, marketing);
 #                    unfixable findings go to stderr, exit 2, so the model sees them. Touched project is recorded
 #                    as web-app / web-admin / web-marketing / web-shared so the Stop gate lints the right project(s).
 #   apps/android  -> ktlint -F
 #   apps/apple    -> swift-format format -i
 #   apps/desktop -> rustfmt (single file, best effort)
 #
-# Formatting never fails an edit: every branch except biome's report is best effort and exits 0.
+# Formatting never fails an edit: every branch except oxlint's report is best effort and exits 0.
 set -uo pipefail
 
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,10 +67,18 @@ case "$app" in
       *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs | *.json | *.jsonc | *.css)
         [ -d "$ROOT/apps/web/node_modules" ] || exit 0
         command -v pnpm >/dev/null 2>&1 || exit 0
-        out="$(cd "$ROOT/apps/web" && pnpm --silent biome check --write --no-errors-on-unmatched "$abs" 2>&1)" || {
-          printf 'biome check --write left findings in %s:\n%s\n' "$rel" "$out" >&2
-          exit 2
-        }
+        # Formatting is best effort; only lint findings are reported back.
+        (cd "$ROOT/apps/web" && pnpm --silent exec oxfmt --no-error-on-unmatched-pattern "$abs" >/dev/null 2>&1) || true
+        case "$rel" in
+          *.json | *.jsonc | *.css) ;;
+          *)
+            # Not type-aware: one file has no project graph; `pnpm lint` and the Stop gate run that pass.
+            out="$(cd "$ROOT/apps/web" && pnpm --silent exec oxlint --fix --deny-warnings --no-error-on-unmatched-pattern "$abs" 2>&1)" || {
+              printf 'oxlint --fix left findings in %s:\n%s\n' "$rel" "$out" >&2
+              exit 2
+            }
+            ;;
+        esac
         ;;
     esac
     ;;

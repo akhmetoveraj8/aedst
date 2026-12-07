@@ -18,24 +18,24 @@ const (
 	unclassifiedMsg = "request failed"
 )
 
-// serverCause is the local-only cause attached to a *connect.Error (connect v2
+// serverCauseError is the local-only cause attached to a *connect.Error (connect v2
 // never serializes it). It carries the real server-side failure for
 // ErrorLogInterceptor and, optionally, a Retry-After hint that
 // ErrorHeadersInterceptor turns into a response header: a v2 error has no
 // metadata of its own, headers travel on the call's CallInfo.
-type serverCause struct {
+type serverCauseError struct {
 	cause      error
 	retryAfter string // seconds; empty = no header
 }
 
-func (e serverCause) Error() string {
+func (e serverCauseError) Error() string {
 	if e.cause == nil {
 		return "retry after " + e.retryAfter + "s"
 	}
 	return e.cause.Error()
 }
 
-func (e serverCause) Unwrap() error { return e.cause }
+func (e serverCauseError) Unwrap() error { return e.cause }
 
 // ToConnectError maps a module's domain error kinds onto ConnectRPC status
 // codes without leaking internal error details (see docs/content/server/architecture.md,
@@ -104,12 +104,12 @@ const rateLimitRetrySeconds = "1"
 // outside the interceptor that returns e.
 func withRetryAfter(e *connect.Error, seconds string) *connect.Error {
 	var cause error
-	if inner, ok := errors.AsType[serverCause](e); ok {
+	if inner, ok := errors.AsType[serverCauseError](e); ok {
 		cause = inner.cause
 	} else {
 		cause = e.Unwrap()
 	}
-	hinted := connect.NewError(e.Code(), e.Message()).WithCause(serverCause{cause: cause, retryAfter: seconds})
+	hinted := connect.NewError(e.Code(), e.Message()).WithCause(serverCauseError{cause: cause, retryAfter: seconds})
 	for _, d := range e.Details() {
 		hinted = hinted.WithDetail(d)
 	}
@@ -136,7 +136,7 @@ func ErrorHeadersInterceptor() connect.ServerInterceptor {
 			if err == nil {
 				return nil
 			}
-			if sc, ok := errors.AsType[serverCause](err); ok && sc.retryAfter != "" {
+			if sc, ok := errors.AsType[serverCauseError](err); ok && sc.retryAfter != "" {
 				callInfo(ctx).ResponseHeader().Set("Retry-After", sc.retryAfter)
 			}
 			return err
@@ -184,7 +184,7 @@ func ErrorLogInterceptor(logger *slog.Logger) connect.ServerInterceptor {
 
 // causeOf digs the server-side cause out of an error produced by ToConnectError.
 func causeOf(err error) error {
-	if sc, ok := errors.AsType[serverCause](err); ok && sc.cause != nil {
+	if sc, ok := errors.AsType[serverCauseError](err); ok && sc.cause != nil {
 		return sc.cause
 	}
 	if connErr, ok := errors.AsType[*connect.Error](err); ok && connErr != nil {

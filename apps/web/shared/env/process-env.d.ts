@@ -72,6 +72,8 @@ declare global {
     VITE_APP_URL?: string;
     VITE_SENTRY_RELEASE?: string;
     STORYBOOK_VISUAL?: string;
+    STORYBOOK_THEME?: string;
+    STORYBOOK_DIRECTION?: string;
   }
 }
 

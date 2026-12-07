@@ -84,8 +84,8 @@ describe("AuthProvider", () => {
       </AuthProvider>,
     );
 
-    expect(window.localStorage.length).toBe(0);
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage).toHaveLength(0);
+    expect(window.sessionStorage).toHaveLength(0);
   });
 
   it("throws a clear error when used outside the provider", () => {

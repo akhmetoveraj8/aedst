@@ -12,6 +12,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { cn } from "cn";
 import type * as React from "react";
 
+import { hasContent } from "@/shared/lib/utils/has-content";
 import { Badge } from "@/shared/ui/badge";
 import {
   Collapsible,
@@ -36,8 +37,8 @@ function StatusIcon({
   status,
   icon,
 }: {
-  status?: TraceStatus;
-  icon?: IconSvgElement;
+  status?: TraceStatus | undefined;
+  icon?: IconSvgElement | undefined;
 }) {
   const forced = status === "running" || status === "error";
   if (icon && !forced) {
@@ -62,14 +63,14 @@ function StatusIcon({
 }
 
 /** Status in words for assistive technology: the icon alone is not enough. */
-function StatusText({ label }: { label?: string }) {
+function StatusText({ label }: { label?: string | undefined }) {
   return label ? <span className="sr-only"> {label}</span> : null;
 }
 
 type AiChainOfThoughtProps = Omit<
   React.ComponentProps<typeof Collapsible>,
   "className"
-> & { className?: string };
+> & { className?: string | undefined };
 
 /** Collapsible reasoning trail: a header line and the steps the agent took. */
 function AiChainOfThought({ className, ...props }: AiChainOfThoughtProps) {
@@ -82,14 +83,16 @@ function AiChainOfThought({ className, ...props }: AiChainOfThoughtProps) {
   );
 }
 
-interface AiChainOfThoughtHeaderProps
-  extends Omit<React.ComponentProps<typeof CollapsibleTrigger>, "className"> {
-  className?: string;
+interface AiChainOfThoughtHeaderProps extends Omit<
+  React.ComponentProps<typeof CollapsibleTrigger>,
+  "className"
+> {
+  className?: string | undefined;
   /** Leading icon; a running or failed `status` replaces it. */
-  icon?: IconSvgElement;
-  status?: TraceStatus;
+  icon?: IconSvgElement | undefined;
+  status?: TraceStatus | undefined;
   /** Visually hidden status in words, e.g. "Running". */
-  statusLabel?: string;
+  statusLabel?: string | undefined;
   /** Short text after the title: a duration, "2 of 5 done". */
   description?: React.ReactNode;
 }
@@ -109,7 +112,7 @@ function AiChainOfThoughtHeader({
       data-slot="ai-chain-of-thought-header"
       data-status={status}
       className={cn(
-        "group/ai-header flex w-full pointer-coarse:min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring motion-reduce:transition-none",
+        "group/ai-header flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11",
         className,
       )}
       {...props}
@@ -119,7 +122,7 @@ function AiChainOfThoughtHeader({
         {children}
         <StatusText label={statusLabel} />
       </span>
-      {description ? (
+      {hasContent(description) ? (
         <span className="shrink-0 text-xs tabular-nums">{description}</span>
       ) : null}
       <HugeiconsIcon
@@ -135,7 +138,7 @@ function AiChainOfThoughtHeader({
 type AiChainOfThoughtContentProps = Omit<
   React.ComponentProps<typeof CollapsibleContent>,
   "className"
-> & { className?: string };
+> & { className?: string | undefined };
 
 /** Indented panel under a header (inline-start rule, mirrored in RTL). */
 function AiChainOfThoughtContent({
@@ -165,15 +168,17 @@ function AiChainOfThoughtSteps({
   );
 }
 
-interface AiChainOfThoughtStepProps
-  extends Omit<React.ComponentProps<"li">, "children"> {
+interface AiChainOfThoughtStepProps extends Omit<
+  React.ComponentProps<"li">,
+  "children"
+> {
   label: React.ReactNode;
   description?: React.ReactNode;
   /** Defaults to `success` (done). */
-  status?: TraceStatus;
-  icon?: IconSvgElement;
+  status?: TraceStatus | undefined;
+  icon?: IconSvgElement | undefined;
   /** Visually hidden status in words. */
-  statusLabel?: string;
+  statusLabel?: string | undefined;
   /** Extra content under the label: search results, an image, a file. */
   children?: React.ReactNode;
 }
@@ -210,7 +215,7 @@ function AiChainOfThoughtStep({
           {label}
           <StatusText label={statusLabel} />
         </span>
-        {description ? (
+        {hasContent(description) ? (
           <span className="text-xs text-muted-foreground">{description}</span>
         ) : null}
         {children}
@@ -265,7 +270,7 @@ function AiChainOfThoughtImage({
       {...props}
     >
       <div className="overflow-hidden rounded-lg bg-muted">{children}</div>
-      {caption ? (
+      {hasContent(caption) ? (
         <figcaption className="text-xs text-muted-foreground">
           {caption}
         </figcaption>

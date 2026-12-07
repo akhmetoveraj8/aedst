@@ -52,7 +52,7 @@ export const tasks = {
     const direction = body.sortDirection === "SORT_DIRECTION_ASC" ? 1 : -1;
     const key = (task) =>
       Date.parse(byDue ? (task.dueDate ?? "9999-01-01") : task.createdAt);
-    rows = [...rows].sort((a, b) => (key(a) - key(b)) * direction || 0);
+    rows = rows.toSorted((a, b) => (key(a) - key(b)) * direction || 0);
 
     const { page, nextPageToken } = paginate(rows, body);
     return {
@@ -67,11 +67,18 @@ export const tasks = {
       String(body.updateMask ?? "")
         .split(",")
         .filter(Boolean)) {
-      if (path === "title") task.title = body.title;
-      if (path === "description") task.description = body.description;
-      if (path === "priority") task.priority = body.priority;
-      if (path === "due_date" || path === "dueDate")
+      if (path === "title") {
+        task.title = body.title;
+      }
+      if (path === "description") {
+        task.description = body.description;
+      }
+      if (path === "priority") {
+        task.priority = body.priority;
+      }
+      if (path === "due_date" || path === "dueDate") {
         task.dueDate = body.dueDate;
+      }
     }
     task.version += 1;
     task.updatedAt = new Date().toISOString();

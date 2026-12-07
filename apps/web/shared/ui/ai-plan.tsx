@@ -55,8 +55,10 @@ function AiPlanHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-interface AiPlanTriggerProps
-  extends Omit<React.ComponentProps<typeof AiChainOfThoughtHeader>, "status"> {
+interface AiPlanTriggerProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "status"
+> {
   icon?: IconSvgElement;
 }
 

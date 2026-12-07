@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+
 import { buildLanguageAlternates, siteConfig } from "@/app/config/seo";
 import { defaultLocale, localeNames, locales } from "@/shared/i18n/locales";
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
 export default function RootIndexPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-24 text-center">
-      <h1 className="font-semibold text-2xl">{siteConfig.name}</h1>
+      <h1 className="text-2xl font-semibold">{siteConfig.name}</h1>
       <ul className="flex flex-wrap justify-center gap-4">
         {locales.map((locale) => (
           <li key={locale}>

@@ -116,6 +116,35 @@ tasks:
     cmds:
       - govulncheck ./...
 
+  # Report-only analyzers (not in `check`): each has a false-positive rate that
+  # needs a human to triage, so they print findings and never fail the build.
+  # Versions are pinned here and run with `go run` (no install, no go.mod entry).
+  # Why each one and how to read it: docs/content/server/quality-tooling.md.
+  analyze:nilaway:
+    desc: NilAway (Uber) inter-procedural nil-panic analysis of this module's packages; report only.
+    cmds:
+      - cmd: go run go.uber.org/nilaway/cmd/nilaway@v0.0.0-20261202182446-ebc0be1f5d12 -include-pkgs=github.com/aedst/server -exclude-file-docstrings="Code generated" ./...
+        ignore_error: true
+
+  analyze:deadcode:
+    desc: Functions unreachable from any main or test (golang.org/x/tools deadcode); report only (helpers of build-tagged tests show up).
+    cmds:
+      - go run golang.org/x/tools/cmd/deadcode@v0.53.0 -test ./...
+
+  analyze:fieldalignment:
+    desc: Struct padding report (govet fieldalignment, off in golangci); act only on structs held in large slices or caches.
+    cmds:
+      - cmd: go run golang.org/x/tools/go/analysis/passes/fieldalignment/cmd/fieldalignment@v0.53.0 ./internal/... ./cmd/...
+        ignore_error: true
+
+  analyze:escape:
+    desc: Escape analysis of one package (PKG, default ./internal/shared/...) - what moves to the heap and why (-gcflags=-m=2 for reasons).
+    vars:
+      PKG: '{{.PKG | default "./internal/shared/..."}}'
+      LEVEL: '{{.LEVEL | default "-m"}}'
+    cmds:
+      - go build -gcflags='{{.LEVEL}}' {{.PKG}} 2>&1 | grep -E 'escapes to heap|moved to heap' || true
+
   # Native Go fuzzing (func FuzzX) of the parsers that take attacker-controlled bytes:
   # App Attest CBOR/ASN.1/authData, OIDC claims and JWS header, pagination cursors.
   # Seed corpora live in <pkg>/testdata/fuzz and are replayed by plain `go test`.
@@ -231,7 +260,7 @@ tasks:
         if command -v k6 >/dev/null 2>&1; then
           k6 run {{.K6_ARGS}} -e SCENARIO={{.SCENARIO}} -e BASE_URL={{.BASE_URL}} -e RATE={{.RATE}} -e DURATION={{.DURATION}} {{if .TOKEN}}-e TOKEN={{.TOKEN}}{{end}} test/load/api.js
         else
-          docker run --rm -v "{{.REPO_ROOT}}/test/load:/scripts:ro" --network host grafana/k6:2.3.0 run \
+          docker run --rm -v "{{.REPO_ROOT}}/test/load:/scripts:ro" --network host grafana/k6:2.4.0 run \
             -e SCENARIO={{.SCENARIO}} -e BASE_URL={{.BASE_URL}} -e RATE={{.RATE}} -e DURATION={{.DURATION}} -e TOKEN={{.TOKEN}} /scripts/api.js
         fi
 

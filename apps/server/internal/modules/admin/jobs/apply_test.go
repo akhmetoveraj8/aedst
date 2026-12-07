@@ -23,9 +23,9 @@ func (a *applier) Apply(_ context.Context, id ids.ID, last bool) error {
 	return a.err
 }
 
-func job(auditID string, attempt, max int) *river.Job[jobs.ApplyArgs] {
+func job(auditID string, attempt, maxAttempts int) *river.Job[jobs.ApplyArgs] {
 	return &river.Job[jobs.ApplyArgs]{
-		JobRow: &rivertype.JobRow{Attempt: attempt, MaxAttempts: max},
+		JobRow: &rivertype.JobRow{Attempt: attempt, MaxAttempts: maxAttempts},
 		Args:   jobs.ApplyArgs{AuditID: auditID},
 	}
 }

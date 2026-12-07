@@ -122,7 +122,10 @@ func (r *Repository) BroadcastIdempotent(ctx context.Context, key string, userID
 		target = userID.String()
 	}
 	payload, err := json.Marshal(struct {
-		UserID, Title, Body, Link string
+		UserID string `json:"UserID"`
+		Title  string `json:"Title"`
+		Body   string `json:"Body"`
+		Link   string `json:"Link"`
 	}{target, b.Title, b.Body, b.Link})
 	if err != nil {
 		return 0, sharederrors.Wrap("notifications.OperatorBroadcast", err)

@@ -2,7 +2,7 @@ import { cn } from "cn";
 import type * as React from "react";
 
 /**
- * The one place a raw `<form>` element lives (Biome `noRestrictedElements`
+ * The one place a raw `<form>` element lives (Oxlint `aedst/no-raw-elements`
  * forbids it in modules and the app). Pair it with React Hook Form's
  * `handleSubmit`; `scripts/check-forms.mjs` fails when a file renders a form
  * without importing `react-hook-form`.

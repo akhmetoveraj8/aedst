@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
   buildAlternates,
   buildLanguageAlternates,
@@ -94,12 +95,12 @@ describe("siteConfig.aiCrawlers", () => {
 });
 
 describe("robots", () => {
-  const rules = () => {
+  const robotsRules = () => {
     const { rules } = robots();
     return Array.isArray(rules) ? rules : [rules];
   };
   const forAgent = (agent: string) =>
-    rules().find((rule) => [rule.userAgent ?? []].flat().includes(agent));
+    robotsRules().find((rule) => [rule.userAgent ?? []].flat().includes(agent));
 
   it("hides signed-in areas, the BFF proxy and fallbacks from everyone", () => {
     const star = forAgent("*");
@@ -140,7 +141,7 @@ describe("sitemap", () => {
   it("publishes a fixed lastModified date, not the request time", () => {
     const entries = sitemap();
 
-    expect(entries.length).toBe(locales.length);
+    expect(entries).toHaveLength(locales.length);
     for (const entry of entries) {
       expect(entry.lastModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }

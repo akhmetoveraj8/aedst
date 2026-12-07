@@ -8,7 +8,7 @@ publish = false
 description = "AEDST backend in Rust (ADR-0027): the same API, schema, configuration and behaviour as apps/server."
 build = "build.rs"
 
-# Versions verified against crates.io (and Rust against static.rust-lang.org) on 2026-11-29; every feature name
+# Versions verified against crates.io (and Rust against static.rust-lang.org) on 2026-11-29 (re-checked 2026-12-07); every feature name
 # below exists in that version's `features` map. NEVER COMPILED: there was no Rust toolchain on the authoring
 # machine (docs/content/status.md). A crate must also be in approved-crates.txt and on
 # docs/content/library-first/server-rust.md; a version shared with apps/desktop or apps/gateway must be identical
@@ -37,16 +37,16 @@ uuid = { version = "1.29.3", features = ["v7"] }
 time = "0.3.55"
 # DragonflyDB speaks RESP; `redis` is the RESP client (the Go side uses go-redis for the same reason).
 # `script`: the cluster-wide GCRA rate limiter runs Go's redis_rate Lua script (src/platform/cache/ratelimit.rs).
-redis = { version = "1.8.3", default-features = false, features = ["aio", "tokio-comp", "connection-manager", "script"] }
+redis = { version = "1.8.4", default-features = false, features = ["aio", "tokio-comp", "connection-manager", "script"] }
 # OIDC resource server (src/platform/auth only): JWT verification and JWKS parsing; reqwest fetches discovery
 # and the key set.
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs"] }
 # `http2`: the server tests speak HTTP/2 prior knowledge to prove gRPC works; the JWKS fetch negotiates it too.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "http2"] }
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 base64 = "0.23.1"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.156"
 thiserror = "2.0.21"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
@@ -62,7 +62,7 @@ tracing-opentelemetry = "0.34.0"
 
 [build-dependencies]
 # Runs `buf build` in apps/server and generates Rust from the descriptor set (same pin as Desktop and gateway).
-# 0.9.0 is the newest connectrpc-build on crates.io (checked 2026-12-01); it generates code for the 0.9.x runtime.
+# 0.9.0 is the newest connectrpc-build on crates.io (checked 2026-12-07); it generates code for the 0.9.x runtime.
 connectrpc-build = "=0.9.0"
 
 # Identical to apps/gateway (rule L1 of scripts/rust/check-approved-crates.mjs).
@@ -77,6 +77,13 @@ expect_used = "deny"
 panic = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
+# Restriction lints denied in all three Rust apps (rule L1; docs/content/desktop/quality-tooling.md). Added
+# 2026-12-07 without a compiler: a search found no dbg!, todo!, unimplemented!, process::exit or mem::forget.
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+exit = "deny"
+mem_forget = "deny"
 
 # No `panic = "abort"`: a panic in one handler must cost one request (CatchPanicLayer answers `internal`),
 # not the process and every other request in flight. The panic hook in observability.rs logs it as JSON.

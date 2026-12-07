@@ -36,7 +36,9 @@ describe("parseEnv", () => {
 
   it("requires the IdP settings and a 32+ char state secret in production", () => {
     expect(() => parseEnv({ NODE_ENV: "production" })).toThrow(/ADMIN_ORIGIN/);
-    expect(() => parseEnv({ ...PROD, OIDC_STATE_SECRET: "short" })).toThrow();
+    expect(() => parseEnv({ ...PROD, OIDC_STATE_SECRET: "short" })).toThrow(
+      /OIDC_STATE_SECRET/,
+    );
     expect(parseEnv(PROD).isProduction).toBe(true);
   });
 
@@ -61,8 +63,10 @@ describe("parseEnv", () => {
   });
 
   it("rejects malformed values", () => {
-    expect(() => parseEnv({ API_BASE_URL: "not a url" })).toThrow();
-    expect(() => parseEnv({ PORT: "70000" })).toThrow();
-    expect(() => parseEnv({ TRUST_PROXY: "maybe" })).toThrow();
+    expect(() => parseEnv({ API_BASE_URL: "not a url" })).toThrow(
+      /API_BASE_URL/,
+    );
+    expect(() => parseEnv({ PORT: "70000" })).toThrow(/PORT/);
+    expect(() => parseEnv({ TRUST_PROXY: "maybe" })).toThrow(/TRUST_PROXY/);
   });
 });

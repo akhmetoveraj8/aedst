@@ -48,7 +48,7 @@ func newWebPushHTTPClient(timeout time.Duration, control func(network, address s
 	transport.ForceAttemptHTTP2 = true
 	dialer := &net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second, Control: control}
 	transport.DialContext = dialer.DialContext
-	var rt http.RoundTripper = otelhttp.NewTransport(transport)
+	rt := otelhttp.NewTransport(transport)
 	rt = resilience.WrapRoundTripperPerHost(rt, resilience.Config{
 		BreakerName:  "push-webpush",
 		Timeout:      timeout,

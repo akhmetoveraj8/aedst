@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+
 import { type Locale, localeNames, locales } from "@/shared/i18n/locales";
 
 /**
@@ -31,7 +32,7 @@ export function LocaleSwitcher({
               hrefLang={locale}
               lang={locale}
               aria-current={locale === current ? "true" : undefined}
-              className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md px-1.5 py-1 text-muted-foreground uppercase hover:text-foreground aria-[current=true]:font-medium aria-[current=true]:text-foreground"
+              className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-md px-1.5 py-1 text-muted-foreground uppercase hover:text-foreground aria-current:font-medium aria-current:text-foreground"
             >
               <span>{locale}</span>
               <span className="sr-only"> {localeNames[locale]}</span>

@@ -1,4 +1,5 @@
 import { edgeEnv } from "@/shared/env/edge";
+import { isRecord } from "@/shared/lib/utils/is-record";
 
 /**
  * Unverified JWT claims — for UX decisions only (is this access token
@@ -35,16 +36,13 @@ function decodePayload(token: string): Record<string, unknown> | null {
     return null;
   }
   try {
-    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const base64 = payload.replaceAll("-", "+").replaceAll("_", "/");
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
     const json = new TextDecoder().decode(
-      Uint8Array.from(atob(padded), (char) => char.charCodeAt(0)),
+      Uint8Array.from(atob(padded), (char) => char.codePointAt(0) ?? 0),
     );
     const parsed: unknown = JSON.parse(json);
-    if (typeof parsed !== "object" || parsed === null) {
-      return null;
-    }
-    return parsed as Record<string, unknown>;
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -86,7 +84,7 @@ function rolesFromValue(value: unknown, org: string): string[] {
         );
       })
       .map(([role]) => role)
-      .sort();
+      .toSorted();
   }
   return [];
 }
@@ -113,10 +111,10 @@ export function decodeSessionRoles(
   }
   let value: unknown = claims;
   for (const part of claim.split(".")) {
-    if (typeof value !== "object" || value === null || !(part in value)) {
+    if (!isRecord(value) || !(part in value)) {
       return [];
     }
-    value = (value as Record<string, unknown>)[part];
+    value = value[part];
   }
   return rolesFromValue(value, org);
 }

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CONSENT_COOKIE } from "@/shared/lib/consent/consent-cookie";
 import { SIDEBAR_COOKIE_NAME } from "@/shared/ui/sidebar/constants";
+
 import { PRE_AUTH_COOKIE } from "./oidc/pre-auth-cookie";
 import {
   ACCESS_COOKIE,
@@ -29,7 +30,7 @@ function recordingJar() {
   const jar: CookieWriter = {
     set(name, value, options) {
       lines.set(name, serializeSetCookie(name, value, options));
-      if (options?.maxAge === 0) {
+      if (options.maxAge === 0) {
         live.delete(name);
       } else {
         live.set(name, value);
@@ -91,8 +92,8 @@ describe("session cookie budget", () => {
     const small = realisticMaxTokens(2);
     writeSessionCookies(jar, small, read);
 
-    expect([...live.keys()].sort()).toEqual(
-      [ACCESS_COOKIE, REFRESH_COOKIE, ID_COOKIE].sort(),
+    expect([...live.keys()].toSorted()).toEqual(
+      [ACCESS_COOKIE, REFRESH_COOKIE, ID_COOKIE].toSorted(),
     );
     expect(lines.get(`${ACCESS_COOKIE}.0`)).toContain("Max-Age=0");
     expect(lines.get(`${ACCESS_COOKIE}.1`)).toContain("Max-Age=0");

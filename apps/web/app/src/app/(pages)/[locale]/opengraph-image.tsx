@@ -1,5 +1,6 @@
-import { ImageResponse } from "next/og";
 import { getTranslations } from "next-intl/server";
+import { ImageResponse } from "next/og";
+
 import { siteConfig } from "@/app/config/seo";
 import { requireLocale } from "@/shared/i18n/require-locale";
 

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
+
 import { reportError } from "@/shared/lib/errors/report-error";
 import { PageMain } from "@/shared/lib/layout/page-main";
 import { Button } from "@/shared/ui/button";

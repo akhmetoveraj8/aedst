@@ -5,6 +5,7 @@ import { Notification03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useTranslations } from "next-intl";
 import { useEffect } from "react";
+
 import { useMarkNotifications } from "@/modules/notifications/lib/use-notifications";
 import { usePushKeyRotation } from "@/modules/notifications/lib/use-push-key-rotation";
 import { usePushSignOutCleanup } from "@/modules/notifications/lib/use-push-sign-out-cleanup";
@@ -14,8 +15,14 @@ import { track } from "@/shared/lib/analytics/analytics";
 import { reportError } from "@/shared/lib/errors/report-error";
 import { useOnlineStatus } from "@/shared/lib/hooks/use-online-status";
 import { setAppBadge } from "@/shared/lib/pwa/app-badge";
+import { isRecord } from "@/shared/lib/utils/is-record";
 
 const POLL_MS = 60_000;
+
+/** A string field of a service worker message (sw.ts posts only strings). */
+function textField(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
 
 /**
  * Header bell with the unread count. Polls while the tab is visible and
@@ -45,24 +52,29 @@ export function NotificationBell() {
   }, [unread]);
 
   useEffect(() => {
-    const container = navigator.serviceWorker;
-    if (!container) {
-      return;
+    // Typed as always present, but absent outside secure contexts.
+    if (!("serviceWorker" in navigator)) {
+      return undefined;
     }
-    const onMessage = (event: MessageEvent) => {
-      if (event.data?.type === "SW_ERROR") {
+    const container = navigator.serviceWorker;
+    const onMessage = (event: MessageEvent<unknown>) => {
+      const message = event.data;
+      if (!isRecord(message)) {
+        return;
+      }
+      if (message["type"] === "SW_ERROR") {
         reportError(
-          new Error(String(event.data.message ?? "service worker error")),
+          new Error(textField(message["message"], "service worker error")),
           {
             source: "service-worker",
-            feature: String(event.data.feature ?? "notifications"),
+            feature: textField(message["feature"], "notifications"),
           },
         );
         return;
       }
-      if (event.data?.type === "NOTIFICATION_CLICKED") {
+      if (message["type"] === "NOTIFICATION_CLICKED") {
         track("notification_opened", {
-          kind: String(event.data.kind ?? "unknown"),
+          kind: textField(message["kind"], "unknown"),
           via: "push",
         });
         void invalidate();
@@ -90,7 +102,7 @@ export function NotificationBell() {
       {unread > 0 && (
         <span
           aria-hidden="true"
-          className="absolute -end-0.5 -top-0.5 min-w-5 rounded-full bg-destructive px-1 text-center font-semibold text-[11px] text-white leading-5"
+          className="absolute -inset-e-0.5 -top-0.5 min-w-5 rounded-full bg-destructive px-1 text-center text-[11px]/5 font-semibold text-white"
         >
           {unread > 99 ? "99+" : unread}
         </span>

@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
+
 import type { Locale } from "@/shared/i18n/locales";
 import { buttonVariants } from "@/shared/ui/button";
+
 import { signInUrl } from "../lib/app-links";
 import { LocaleSwitcher } from "./locale-switcher";
 
@@ -19,9 +21,9 @@ export async function SiteHeader({ locale }: { locale: Locale }) {
   const t = await getTranslations({ locale, namespace: "common" });
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-        <a href={`/${locale}`} className="font-semibold text-lg tracking-tight">
+        <a href={`/${locale}`} className="text-lg font-semibold tracking-tight">
           {t("appName")}
         </a>
         <nav aria-label={t("a11y.mainNav")} className="hidden md:block">

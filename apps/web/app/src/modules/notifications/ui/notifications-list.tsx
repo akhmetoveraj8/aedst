@@ -4,6 +4,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useLocale, useTranslations } from "next-intl";
 import { type KeyboardEvent, useRef } from "react";
+
 import type { Notification } from "@/shared/api/connect/generated/aedst/notifications/v1/notifications_pb";
 import { formatRelative, useDateLocale } from "@/shared/date/format-date";
 import { useSentinel } from "@/shared/lib/hooks/use-sentinel";
@@ -44,6 +45,7 @@ export function NotificationsList({
   useDateLocale(locale);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual is the approved virtualizer; the compiler leaving this component unmemoised is correct, it re-renders on every scroll anyway
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollRef.current,
@@ -56,10 +58,8 @@ export function NotificationsList({
     enabled: hasNextPage && !isFetchingNextPage,
   });
 
-  function onKeyDown(event: KeyboardEvent<HTMLUListElement>) {
-    const current = Number(
-      (event.target as HTMLElement).closest("li")?.dataset["index"],
-    );
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const current = Number(event.currentTarget.closest("li")?.dataset["index"]);
     const last = items.length - 1;
     let next: number;
     if (event.key === "ArrowDown") {
@@ -89,7 +89,6 @@ export function NotificationsList({
     <div ref={scrollRef} style={{ maxHeight: "70vh", overflowY: "auto" }}>
       <ul
         aria-label={t("listLabel")}
-        onKeyDown={onKeyDown}
         style={{
           position: "relative",
           width: "100%",
@@ -120,7 +119,8 @@ export function NotificationsList({
                 type="button"
                 variant="ghost"
                 onClick={() => onOpen(item)}
-                className="h-auto w-full flex-col items-stretch justify-start gap-1 whitespace-normal rounded-lg border p-3 text-start font-normal hover:bg-muted data-[unread=true]:border-primary/40 data-[unread=true]:bg-primary/5"
+                onKeyDown={onKeyDown}
+                className="h-auto w-full flex-col items-stretch justify-start gap-1 rounded-lg border p-3 text-start font-normal whitespace-normal hover:bg-muted data-[unread=true]:border-primary/40 data-[unread=true]:bg-primary/5"
                 data-unread={!item.readAt}
               >
                 <span className="flex items-center gap-2">
@@ -132,13 +132,13 @@ export function NotificationsList({
                   <span className="font-medium">{item.title}</span>
                 </span>
                 {item.body && (
-                  <span className="text-foreground/70 text-sm">
+                  <span className="text-sm text-foreground/70">
                     {item.body}
                   </span>
                 )}
                 {item.createdAt && (
                   <time
-                    className="text-foreground/70 text-xs"
+                    className="text-xs text-foreground/70"
                     dateTime={timestampDate(item.createdAt).toISOString()}
                   >
                     {formatRelative(timestampDate(item.createdAt), locale)}

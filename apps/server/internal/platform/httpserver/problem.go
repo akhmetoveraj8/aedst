@@ -72,7 +72,7 @@ func WriteProblem(w http.ResponseWriter, r *http.Request, p Problem) {
 	w.WriteHeader(p.Status)
 	// A map of JSON-encodable values chosen by this package cannot fail to encode;
 	// a write error means the client went away.
-	_ = json.NewEncoder(w).Encode(body)
+	_ = json.NewEncoder(w).Encode(body) //nolint:errchkjson // values of this package cannot fail to encode; a write error is a gone client, the status is already sent
 }
 
 // problemFallback answers the requests no route matches (the mux's own 404 and

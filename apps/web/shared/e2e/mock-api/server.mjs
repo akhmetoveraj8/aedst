@@ -92,7 +92,7 @@ async function handleStorage(req, res, id) {
   return res.end();
 }
 
-createServer(async (req, res) => {
+async function handleRequest(req, res) {
   try {
     const url = new URL(req.url ?? "/", "http://mock");
     if (url.pathname === "/__test/health") {
@@ -144,6 +144,11 @@ createServer(async (req, res) => {
     console.error(error);
     return send(res, 500, { code: "internal", message: "mock server error" });
   }
+}
+
+createServer((req, res) => {
+  // Every failure is answered inside handleRequest's catch.
+  void handleRequest(req, res);
 }).listen(PORT, "127.0.0.1", () => {
   console.log(`mock API listening on http://127.0.0.1:${PORT}`);
 });

@@ -23,10 +23,12 @@ export function scrubUrl(url: string): string {
  * `warn` is dropped, and nothing that looks like a bearer token survives.
  */
 export function beforeBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
-  if (breadcrumb.category === "console") {
-    if (breadcrumb.level !== "warning" && breadcrumb.level !== "error") {
-      return null;
-    }
+  if (
+    breadcrumb.category === "console" &&
+    breadcrumb.level !== "warning" &&
+    breadcrumb.level !== "error"
+  ) {
+    return null;
   }
   const data = breadcrumb.data;
   if (data) {
@@ -37,7 +39,7 @@ export function beforeBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
     }
   }
   if (typeof breadcrumb.message === "string") {
-    breadcrumb.message = breadcrumb.message.replace(
+    breadcrumb.message = breadcrumb.message.replaceAll(
       /Bearer\s+[\w.~+/-]+=*/gi,
       "Bearer [Filtered]",
     );
@@ -56,9 +58,7 @@ export function beforeSend(event: ErrorEvent): ErrorEvent {
         }
       }
     }
-    if (event.request.url) {
-      event.request.url = scrubUrl(event.request.url);
-    }
+    event.request.url &&= scrubUrl(event.request.url);
     if (typeof event.request.query_string === "string") {
       event.request.query_string = scrubUrl(
         `?${event.request.query_string}`,

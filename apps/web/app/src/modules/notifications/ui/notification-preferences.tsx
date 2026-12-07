@@ -8,7 +8,7 @@ import {
 } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { toast } from "sonner";
 
 import { PushOptIn } from "@/modules/notifications/ui/push-opt-in";
@@ -20,7 +20,6 @@ import {
 import { Button } from "@/shared/ui/button";
 import { Label } from "@/shared/ui/label";
 import { LoadingSkeleton } from "@/shared/ui/loading-skeleton";
-
 import { Switch } from "@/shared/ui/switch";
 
 const TOGGLES = [
@@ -77,9 +76,38 @@ export function NotificationPreferences() {
 
   const current = preferences.data?.preferences;
 
+  let kinds: ReactNode;
+  if (preferences.isPending) {
+    kinds = <LoadingSkeleton className="h-32 w-full" />;
+  } else if (preferences.isError || !current) {
+    kinds = (
+      <div role="alert" className="flex flex-col items-start gap-2">
+        <p className="text-sm">{t("loadError")}</p>
+        <Button variant="outline" onClick={() => preferences.refetch()}>
+          {t("retry")}
+        </Button>
+      </div>
+    );
+  } else {
+    kinds = TOGGLES.map((toggle) => (
+      <PreferenceSwitch
+        key={toggle}
+        toggle={toggle}
+        label={t(`toggles.${toggle}`)}
+        checked={current[toggle]}
+        disabled={
+          update.isPending || (toggle !== "pushEnabled" && !current.pushEnabled)
+        }
+        onChange={(value) =>
+          update.mutate({ preferences: { ...current, [toggle]: value } })
+        }
+      />
+    ));
+  }
+
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <h1 className="font-semibold text-2xl">{t("title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("title")}</h1>
 
       <PushOptIn />
 
@@ -90,32 +118,7 @@ export function NotificationPreferences() {
         <h2 id="kinds-heading" className="font-medium">
           {t("kindsTitle")}
         </h2>
-        {preferences.isPending ? (
-          <LoadingSkeleton className="h-32 w-full" />
-        ) : preferences.isError || !current ? (
-          <div role="alert" className="flex flex-col items-start gap-2">
-            <p className="text-sm">{t("loadError")}</p>
-            <Button variant="outline" onClick={() => preferences.refetch()}>
-              {t("retry")}
-            </Button>
-          </div>
-        ) : (
-          TOGGLES.map((toggle) => (
-            <PreferenceSwitch
-              key={toggle}
-              toggle={toggle}
-              label={t(`toggles.${toggle}`)}
-              checked={current[toggle]}
-              disabled={
-                update.isPending ||
-                (toggle !== "pushEnabled" && !current.pushEnabled)
-              }
-              onChange={(value) =>
-                update.mutate({ preferences: { ...current, [toggle]: value } })
-              }
-            />
-          ))
-        )}
+        {kinds}
       </section>
     </div>
   );

@@ -26,9 +26,9 @@ const html = (strings, ...values) =>
   );
 
 function escapeHtml(value) {
-  return String(value ?? "").replace(
+  return String(value ?? "").replaceAll(
     /[&<>"']/g,
-    (c) => `&#${c.charCodeAt(0)};`,
+    (c) => `&#${c.codePointAt(0)};`,
   );
 }
 
@@ -51,7 +51,7 @@ function authorizePage(params, error) {
   const hidden = [...params.entries()]
     .map(
       ([name, value]) =>
-        html`<input type="hidden" name="${name}" value="${value}">`,
+        html`<input type="hidden" name="${name}" value="${value}" />`,
     )
     .join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mock identity provider</title></head>
@@ -99,7 +99,9 @@ function discovery() {
 
 async function readForm(req) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  for await (const chunk of req) {
+    chunks.push(chunk);
+  }
   return new URLSearchParams(Buffer.concat(chunks).toString());
 }
 
@@ -113,20 +115,22 @@ function handleAuthorizePost(params, res) {
 
   let user = state.users.get(email);
   if (registering) {
-    if (user)
+    if (user) {
       return send(
         res,
         200,
         authorizePage(params, "email already registered"),
         "text/html",
       );
-    if (password.length < 8)
+    }
+    if (password.length < 8) {
       return send(
         res,
         200,
         authorizePage(params, "password too short"),
         "text/html",
       );
+    }
     user = newUser({ email, password, tasks: 0 });
   } else if (!user || user.password !== password) {
     return send(
@@ -181,7 +185,9 @@ async function handleToken(req, res) {
   if (grant === "refresh_token") {
     const token = form.get("refresh_token") ?? "";
     const user = userById(state.refreshTokens.get(token));
-    if (!user) return tokenError(res, "invalid_grant");
+    if (!user) {
+      return tokenError(res, "invalid_grant");
+    }
     // Rotation: the presented token is single-use.
     state.refreshTokens.delete(token);
     return send(res, 200, issueTokens(user, { clientId }));
@@ -190,33 +196,57 @@ async function handleToken(req, res) {
   return tokenError(res, "unsupported_grant_type");
 }
 
-/** Returns true when the request belonged to the mock IdP. */
+/** The mock IdP's endpoints, keyed by `<method> <path below /oidc>`. */
+const oidcRoutes = new Map([
+  [
+    "GET /.well-known/openid-configuration",
+    (_req, res) => send(res, 200, discovery()),
+  ],
+  ["GET /keys", (_req, res) => send(res, 200, jwks())],
+  [
+    "GET /authorize",
+    (_req, res, url) => {
+      if (!validAuthorizeRequest(url.searchParams)) {
+        send(res, 400, "invalid authorization request", "text/plain");
+      } else {
+        send(res, 200, authorizePage(url.searchParams), "text/html");
+      }
+    },
+  ],
+  [
+    "POST /authorize",
+    async (req, res) => handleAuthorizePost(await readForm(req), res),
+  ],
+  ["POST /token", (req, res) => handleToken(req, res)],
+  [
+    "POST /revoke",
+    async (req, res) => {
+      const form = await readForm(req);
+      state.refreshTokens.delete(form.get("token") ?? "");
+      send(res, 200, {});
+    },
+  ],
+  [
+    "GET /end_session",
+    (_req, res, url) => {
+      const back = url.searchParams.get("post_logout_redirect_uri");
+      if (back) {
+        redirect(res, back);
+      } else {
+        send(res, 200, "signed out", "text/plain");
+      }
+    },
+  ],
+]);
+
+/** Answers a request below /oidc/ (404 for an unknown endpoint). */
 export async function handleOidc(req, res, url) {
   const path = url.pathname.slice("/oidc".length);
-
-  if (req.method === "GET" && path === "/.well-known/openid-configuration") {
-    send(res, 200, discovery());
-  } else if (req.method === "GET" && path === "/keys") {
-    send(res, 200, jwks());
-  } else if (req.method === "GET" && path === "/authorize") {
-    if (!validAuthorizeRequest(url.searchParams)) {
-      send(res, 400, "invalid authorization request", "text/plain");
-    } else {
-      send(res, 200, authorizePage(url.searchParams), "text/html");
-    }
-  } else if (req.method === "POST" && path === "/authorize") {
-    handleAuthorizePost(await readForm(req), res);
-  } else if (req.method === "POST" && path === "/token") {
-    await handleToken(req, res);
-  } else if (req.method === "POST" && path === "/revoke") {
-    const form = await readForm(req);
-    state.refreshTokens.delete(form.get("token") ?? "");
-    send(res, 200, {});
-  } else if (req.method === "GET" && path === "/end_session") {
-    const back = url.searchParams.get("post_logout_redirect_uri");
-    if (back) redirect(res, back);
-    else send(res, 200, "signed out", "text/plain");
-  } else {
+  const route = oidcRoutes.get(`${req.method} ${path}`);
+  if (!route) {
     send(res, 404, { error: "not_found" });
+    return;
   }
+  // Some endpoints answer synchronously, others after reading the body.
+  await Promise.resolve(route(req, res, url));
 }

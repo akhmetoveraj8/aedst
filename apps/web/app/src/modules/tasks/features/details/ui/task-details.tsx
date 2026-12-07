@@ -4,9 +4,12 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
-import dynamic from "next/dynamic";
 import { useLocale, useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { useState } from "react";
+
+import { TaskDetailsMeta } from "@/modules/tasks/features/details/ui/task-details-meta";
+import { TaskDetailsUnavailable } from "@/modules/tasks/features/details/ui/task-details-unavailable";
 import { isSettablePriority } from "@/modules/tasks/lib/labels";
 import { tasksQueryKey } from "@/modules/tasks/lib/task-query-keys";
 import {
@@ -19,24 +22,12 @@ import type { TaskFormValues } from "@/modules/tasks/ui/task-form";
 import { TasksService } from "@/shared/api/connect/client";
 import { TaskStatus } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import { mutationKeyFor } from "@/shared/api/connect/mutation-key";
-import {
-  formatDate,
-  formatDateInputValue,
-  formatDateTime,
-  useDateLocale,
-} from "@/shared/date/format-date";
+import { formatDateInputValue, useDateLocale } from "@/shared/date/format-date";
 import { Link, useRouter } from "@/shared/i18n/navigation";
 import { track } from "@/shared/lib/analytics/analytics";
 import { errorMessageKey, toAppError } from "@/shared/lib/errors/app-error";
 import { Badge } from "@/shared/ui/badge";
 import { Button, buttonVariants } from "@/shared/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/shared/ui/empty";
 import { LoadingSkeleton } from "@/shared/ui/loading-skeleton";
 import { Skeleton } from "@/shared/ui/skeleton";
 
@@ -60,7 +51,6 @@ function toDateInputValue(date: Date | undefined) {
 export function TaskDetails({ taskId }: { taskId: string }) {
   const t = useTranslations("tasks.details");
   const tForm = useTranslations("tasks.form");
-  const tList = useTranslations("tasks.list");
   const tSync = useTranslations("tasks.sync");
   const tErrors = useTranslations("common.errors");
   const locale = useLocale();
@@ -121,34 +111,22 @@ export function TaskDetails({ taskId }: { taskId: string }) {
 
   if (isError || !data?.task) {
     return (
-      <Empty role={isMissing ? undefined : "alert"}>
-        <EmptyHeader>
-          <EmptyTitle>
-            {isMissing ? t("notFoundTitle") : t("loadErrorTitle")}
-          </EmptyTitle>
-          {isMissing && (
-            <EmptyDescription>{t("notFoundDescription")}</EmptyDescription>
-          )}
-        </EmptyHeader>
-        {!isMissing && (
-          <EmptyContent>
-            <Button variant="outline" onClick={() => refetch()}>
-              {tList("retry")}
-            </Button>
-          </EmptyContent>
-        )}
-      </Empty>
+      <TaskDetailsUnavailable
+        isMissing={isMissing}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
   const task = data.task;
   // The server's text is diagnostic English: the user sees the translated
   // kind, and the mutation cache already sent the raw error to Sentry.
-  const actionError =
-    updateTask.error ??
-    completeTask.error ??
-    reopenTask.error ??
-    deleteTask.error;
+  const actionError = [
+    updateTask.error,
+    completeTask.error,
+    reopenTask.error,
+    deleteTask.error,
+  ].find((candidate) => candidate !== null);
 
   if (isEditing) {
     return (
@@ -196,7 +174,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
       </Link>
 
       <div className="flex items-start justify-between gap-3">
-        <h1 className="font-semibold text-xl">{task.title}</h1>
+        <h1 className="text-xl font-semibold">{task.title}</h1>
         <div className="flex shrink-0 items-center gap-2">
           {syncStatus && (
             <Badge
@@ -218,28 +196,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
         </p>
       )}
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-        <dt className="text-muted-foreground">{t("dueDate")}</dt>
-        <dd>
-          {task.dueDate
-            ? formatDate(timestampDate(task.dueDate), locale)
-            : t("noDueDate")}
-        </dd>
-        <dt className="text-muted-foreground">{t("createdBy")}</dt>
-        <dd>{t("you")}</dd>
-        <dt className="text-muted-foreground">{t("createdAt")}</dt>
-        <dd>
-          {task.createdAt
-            ? formatDateTime(timestampDate(task.createdAt), locale)
-            : "—"}
-        </dd>
-        <dt className="text-muted-foreground">{t("updatedAt")}</dt>
-        <dd>
-          {task.updatedAt
-            ? formatDateTime(timestampDate(task.updatedAt), locale)
-            : "—"}
-        </dd>
-      </dl>
+      <TaskDetailsMeta task={task} />
 
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" onClick={() => setIsEditing(true)}>
@@ -276,7 +233,7 @@ export function TaskDetails({ taskId }: { taskId: string }) {
       </div>
 
       {actionError && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-sm text-destructive">
           {tForm("error", {
             message: tErrors(errorMessageKey(toAppError(actionError).kind)),
           })}

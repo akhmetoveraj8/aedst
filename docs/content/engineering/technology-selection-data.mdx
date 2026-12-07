@@ -1,0 +1,154 @@
+---
+title: "Technology selection: data and storage"
+description: "Scenario table for databases, ledgers, caches, queues, streams, search, ranking, vectors, analytics, object storage and on-device databases: default, scale-up choice, trigger and what to avoid."
+---
+
+# Technology selection: data and storage
+
+Rules, status words and the scale ladder: [Technology selection standard](technology-selection.mdx).
+Every trigger is measured after tuning ([performance](performance.md), [scaling guide](../server/scaling.md)).
+Runtime in brackets: the language the engine is written in.
+
+## Sources of truth
+
+| Scenario | Default | Scale-up | Trigger to move | Avoid |
+|---|---|---|---|---|
+| Users, orders, permissions, anything relational and transactional | **PostgreSQL** [C], Adopted. pgx + sqlc, keyset pagination, partitioning ([ADR-0010](../decisions/0010-caching-and-data-partitioning.md)) | 1) read replica, 2) database per module, 3) **Citus** [C, Postgres extension] for sharding inside Postgres, 4) **YugabyteDB** [C++ storage, Postgres API] for multi-region writes | 1-2: [scaling guide](../server/scaling.md) and the [Postgres runbook](../server/runbook-postgres-scaling.md). Citus: one primary is above 60 % CPU or its write WAL rate is the limit after replicas and per-module databases, and the data shards by one tenant or user key. YugabyteDB: users in several regions need local writes with strong consistency (Candidate, both) | MongoDB as a system of record; CockroachDB [Go, proprietary licence since 2024]; an ORM |
+| Money: balances, double-entry ledger, transfers | **PostgreSQL** double-entry tables (`SERIALIZABLE` or row locks on account rows, idempotency keys), Adopted engine | **TigerBeetle** [Zig, static allocation, no GC] as the balance engine; PostgreSQL keeps customers, metadata and the audit trail | Lock contention on hot accounts (one merchant, one fee account) is the measured limit, or ledger transfers sustain thousands per second (Deferred, owner decision 2026-12-07, [decisions/server](../decisions/server.md)) | Floats for money; balances in a cache or in an eventually consistent store; a hand-written ledger engine |
+| Write-heavy data read by one key: messages, comments, likes, timelines, per-user feeds, event logs | PostgreSQL with time or hash partitioning | **ScyllaDB** [C++, Seastar, thread-per-core] | All three triggers of the Deferred row in [decisions/server](../decisions/server.md) hold: write volume beyond a tuned partitioned primary, access by partition key only, eventual consistency acceptable. Never for money or identity (Deferred) | Apache Cassandra [JVM, GC pauses, more nodes for the same load]; DynamoDB when portability matters |
+| Social graph: follows, friends, blocks | PostgreSQL edge tables `(src, dst, type, created_at)` with indexes in both directions, keyset reads | A **TAO-style layer**: edges in ScyllaDB partitioned by source id (one row per direction), DragonflyDB as a read-through cache in front, writes through one service | Fan-out reads of follower lists dominate primary CPU, or edge count reaches billions (Candidate) | Neo4j or another graph database for online fan-out at scale [JVM; built for traversal analytics, not hot edge lookups]. Graph analytics go offline (ClickHouse) |
+
+<Flow
+  direction="LR"
+  height={460}
+  minimap
+  caption="Three ladders for the source of truth. Bold animated arrows are scale-up steps; the label is the trigger."
+  nodes={[
+    { id: "pg", label: "PostgreSQL", sub: "one primary, partitioning", x: 0, y: 0, kind: "adopted", desc: "Covers more than most products ever need. Keyset pagination, indexes led by the owner key, ADR-0010 partitioning." },
+    { id: "rep", label: "Read replica", sub: "AEDST_DATABASE_READ_URL", x: 260, y: 0, kind: "optional", desc: "Moves a module's reads off the primary." },
+    { id: "dbm", label: "Database per module", sub: "schema per module already", x: 520, y: 0, kind: "optional", desc: "Each module's schema moves to its own database; the Postgres scaling runbook has the steps." },
+    { id: "citus", label: "Citus", sub: "C, sharded Postgres", x: 780, y: -60, kind: "candidate", desc: "Shards inside Postgres by tenant or user key; queries and extensions stay Postgres." },
+    { id: "yb", label: "YugabyteDB", sub: "C++, Postgres API", x: 780, y: 60, kind: "candidate", desc: "Multi-region writes with strong consistency." },
+    { id: "ledger", label: "Postgres ledger", sub: "double entry, row locks", x: 0, y: 190, kind: "adopted", desc: "Money starts here: SERIALIZABLE or row locks, idempotency keys, integers, never floats." },
+    { id: "tb", label: "TigerBeetle", sub: "Zig, balances only", x: 520, y: 190, kind: "deferred", desc: "Balances and transfers; Postgres keeps customers, metadata and the audit trail." },
+    { id: "part", label: "Partitioned Postgres", sub: "time or hash partitions", x: 0, y: 340, kind: "adopted", desc: "Messages, likes, comments and timelines start here." },
+    { id: "scylla", label: "ScyllaDB", sub: "C++, Seastar", x: 520, y: 340, kind: "deferred", desc: "Write-heavy data read by its partition key; eventual consistency acceptable; never money or identity." },
+    { id: "cass", label: "Cassandra", sub: "JVM", x: 780, y: 340, kind: "avoid", desc: "Same model as ScyllaDB with GC pauses and more nodes for the same load." },
+  ]}
+  edges={[
+    { from: "pg", to: "rep", label: "primary CPU over 60 %", trigger: true },
+    { from: "rep", to: "dbm", label: "one module dominates", trigger: true },
+    { from: "dbm", to: "citus", label: "one primary still the limit", trigger: true },
+    { from: "dbm", to: "yb", label: "multi-region writes", trigger: true },
+    { from: "ledger", to: "tb", label: "hot-account lock contention", trigger: true },
+    { from: "part", to: "scylla", label: "writes beyond a tuned primary", trigger: true },
+    { from: "scylla", to: "cass", label: "not this", dashed: true },
+  ]}
+/>
+
+### Social graph at scale (TAO-style layer)
+
+<Flow
+  direction="LR"
+  height={340}
+  caption="Follows and friends: one graph service owns the edges; reads hit the cache, writes go through the service."
+  nodes={[
+    { id: "api", label: "Graph service", sub: "module in the Go server", x: 0, y: 130, kind: "adopted", desc: "The only writer of edges. Writes both directions; idempotent on (src, dst, type)." },
+    { id: "cache", label: "DragonflyDB", sub: "read-through edge cache", x: 280, y: 30, kind: "adopted", desc: "Hot follower lists and counts; invalidated by the service on every write." },
+    { id: "out", label: "Edges out", sub: "ScyllaDB, partition = src", x: 560, y: 80, kind: "deferred", desc: "Whom a user follows, read by src." },
+    { id: "in", label: "Edges in", sub: "ScyllaDB, partition = dst", x: 560, y: 200, kind: "deferred", desc: "Who follows a user, read by dst." },
+    { id: "pge", label: "Postgres edge table", sub: "start here", x: 280, y: 250, kind: "adopted", desc: "(src, dst, type, created_at) with an index in each direction, until fan-out reads dominate the primary." },
+    { id: "neo", label: "Neo4j", sub: "JVM graph DB", x: 840, y: 140, kind: "avoid", desc: "Built for traversal analytics, not for hot edge lookups at fan-out scale." },
+  ]}
+  edges={[
+    { from: "api", to: "cache", label: "read" },
+    { from: "cache", to: "out", label: "miss", dashed: true },
+    { from: "cache", to: "in", label: "miss", dashed: true },
+    { from: "api", to: "pge", label: "today" },
+    { from: "pge", to: "out", label: "billions of edges", trigger: true },
+  ]}
+/>
+
+## Speed layers (never the source of truth)
+
+| Scenario | Default | Scale-up | Trigger to move | Avoid |
+|---|---|---|---|---|
+| Cache, rate limits, counters, sessions of the gateway | **DragonflyDB** [C++, multi-threaded], Adopted, optional at runtime, never correctness | DragonflyDB cluster mode or one instance per workload | One instance is above 70 % CPU or memory after TTL and key-size review | Redis and Valkey (owner decision: DragonflyDB is the only in-memory store); Memcached as a second cache |
+| Background jobs, integration events | **River** in PostgreSQL, Adopted ([ADR-0014](../decisions/0014-river-insert-tx-as-outbox.md)) | More worker replicas, separate queues, a separate River database | [Scaling guide](../server/scaling.md): event lag above 30 s after the queue split | A hand-built outbox; RabbitMQ |
+| High-volume event log with replay: clickstream, analytics firehose, change data feed for many consumers | River | **Redpanda** [C++, Seastar, Kafka API, no ZooKeeper or JVM], fed by a River-delivered consumer in one platform package (Deferred, owner decision 2026-12-07, [decisions/server](../decisions/server.md)) | Events per second or retention needs beyond River after its own database, or several independent services must replay one log | Apache Kafka [JVM]; Pulsar [JVM]; RabbitMQ |
+| Realtime fan-out between server and WebSocket gateways | **NATS JetStream** [Go], Optional, only in `internal/platform/natsbridge` ([ADR-0021](../../../apps/server/docs/adr/0021-nats-jetstream-and-rust-gateway.md)); the gateway is Rust | More gateway replicas, NATS cluster | Gateway connection count or fan-out latency (Optional) | Using NATS for business events; a second bus. NATS is GC-based but light; chosen for its simplicity and subject routing |
+
+<Flow
+  direction="LR"
+  height={420}
+  caption="Every secondary store is fed from River, inside the producer's transaction: no dual writes, retries converge."
+  nodes={[
+    { id: "api", label: "Go server", sub: "write + InsertTx", x: 0, y: 160, kind: "adopted", desc: "The state change and its event jobs commit together (ADR-0014)." },
+    { id: "river", label: "River", sub: "jobs in Postgres", x: 250, y: 160, kind: "adopted", desc: "One job per consumer; handlers idempotent." },
+    { id: "meili", label: "Meilisearch", sub: "Rust", x: 520, y: 0, kind: "optional", desc: "search.index jobs reload the row and index it." },
+    { id: "vec", label: "pgvector, then Qdrant", sub: "C extension, then Rust", x: 520, y: 110, kind: "deferred", desc: "Embeddings computed in a job; Qdrant past a few million vectors." },
+    { id: "nats", label: "NATS JetStream", sub: "Go", x: 520, y: 220, kind: "optional", desc: "Allowlisted events to the Rust gateway for live updates." },
+    { id: "rp", label: "Redpanda", sub: "C++, Kafka API", x: 520, y: 330, kind: "deferred", desc: "A replayable log for many consumers or high volume." },
+    { id: "ch", label: "ClickHouse", sub: "C++, OLAP", x: 790, y: 330, kind: "deferred", desc: "Dashboards and analytics over the log." },
+    { id: "kafka", label: "Apache Kafka", sub: "JVM", x: 790, y: 220, kind: "avoid", desc: "Redpanda speaks the same protocol without the JVM." },
+  ]}
+  edges={[
+    { from: "api", to: "river", label: "same tx" },
+    { from: "river", to: "meili", label: "search.index" },
+    { from: "river", to: "vec", label: "embed", dashed: true },
+    { from: "river", to: "nats", label: "natsbridge" },
+    { from: "river", to: "rp", label: "volume beyond River", trigger: true },
+    { from: "rp", to: "ch", label: "100 M+ rows", trigger: true },
+    { from: "rp", to: "kafka", label: "not this", dashed: true },
+  ]}
+/>
+
+## Search, ranking, vectors, analytics
+
+| Scenario | Default | Scale-up | Trigger to move | Avoid |
+|---|---|---|---|---|
+| Substring and prefix lookup | PostgreSQL `pg_trgm`, Adopted | Meilisearch | Typo tolerance, relevance or facets are needed | `LIKE '%x%'` without a trigram index |
+| Full-text product search (users, posts, catalog) | **Meilisearch** [Rust], Optional, indexed only through River jobs | Meilisearch per index on dedicated nodes; **Typesense** [C++] when built-in sharding and replication across nodes are required | One index outgrows one node's RAM or its indexing lag stays above the target (Candidate: Typesense) | Elasticsearch and OpenSearch [JVM] as the default |
+| Log and event search over terabytes | OTLP backend (decided, see [infrastructure](technology-selection-infra.mdx)) | **Quickwit** [Rust, Tantivy, object storage] or ClickHouse | Self-hosting logs is decided and volume is above a few TB (Candidate) | Self-hosted Elasticsearch for logs |
+| Feed ranking and recommendations | Precomputed feeds in PostgreSQL (later ScyllaDB) with simple scoring (recency, affinity) in a River job | **Vespa** [C++ core, Java container] for ranking with ML models over large candidate sets at query time | A model-based ranking must run per request over more candidates than a precomputed feed holds (Candidate) | A hand-written ranking server; ranking inside request handlers over the primary |
+| Vector similarity (embeddings, semantic search, dedup) | **pgvector** [C, Postgres extension] with HNSW | **Qdrant** [Rust] | Vectors beyond a few million or filtered ANN at a QPS that loads the primary (Deferred, owner decision 2026-12-07). **Milvus** [Go + C++] only for billions of vectors with an ops team | A vector store as the source of truth for the rows it indexes |
+| Analytics, OLAP, dashboards over events | PostHog for product analytics (decided); read replica for ad-hoc SQL | **ClickHouse** [C++, columnar] fed from River jobs or the event log; **DuckDB** [C++, in-process] for offline and per-file analysis | Analytical queries over more than ~100 M rows or that hurt the primary (Deferred, owner decision 2026-12-07) | Analytics queries on the primary; a JVM data warehouse self-hosted |
+
+## Files and objects
+
+| Scenario | Default | Scale-up | Trigger to move | Avoid |
+|---|---|---|---|---|
+| Media and file storage | `ObjectStorage` port, one S3 API, Adopted; cloud: **Cloudflare R2** (no egress fee) or **Backblaze B2** | Self-hosted: **Garage** [Rust] for small or geo-distributed clusters; **Ceph RGW** [C++] for large clusters with an ops team; **SeaweedFS** [Go] for billions of small files (Haystack design, the reason it wins despite GC) | Egress or storage bill, data residency, or more than ~1 PB where own hardware is cheaper (Candidate) | MinIO community edition for new production setups (its community releases were cut back in 2025: check current status before use; the preset stays for local development); a local filesystem behind several replicas |
+| Delivery of public files | CDN in front of the bucket, signed URLs for private files | Own edge cache ([infrastructure](technology-selection-infra.mdx)) | CDN bill dominates | Serving files through the Go server |
+
+<Flow
+  direction="TB"
+  height={380}
+  caption="Choosing object storage: answer the question at the top, follow one arrow."
+  nodes={[
+    { id: "q", label: "Where does it run?", x: 300, y: 0, kind: "question", desc: "Cloud bill, data residency and file-size profile decide." },
+    { id: "r2", label: "Cloudflare R2 / Backblaze B2", sub: "no or low egress fee", x: 0, y: 130, kind: "adopted", width: 200, desc: "Default for cloud: the S3 port works unchanged." },
+    { id: "garage", label: "Garage", sub: "Rust, small or geo-distributed", x: 230, y: 130, kind: "candidate", desc: "A few nodes, several sites, little ops time." },
+    { id: "ceph", label: "Ceph RGW", sub: "C++, large clusters", x: 430, y: 130, kind: "candidate", desc: "Petabytes with an ops team." },
+    { id: "sw", label: "SeaweedFS", sub: "Go, billions of small files", x: 630, y: 130, kind: "candidate", desc: "Haystack design wins on small files despite GC." },
+    { id: "minio", label: "MinIO community", sub: "releases cut back in 2025", x: 330, y: 280, kind: "avoid", desc: "Kept as a local-development preset only; check its status before any production use." },
+  ]}
+  edges={[
+    { from: "q", to: "r2", label: "cloud" },
+    { from: "q", to: "garage", label: "own, small" },
+    { from: "q", to: "ceph", label: "own, large" },
+    { from: "q", to: "sw", label: "tiny files" },
+  ]}
+/>
+
+## On-device data
+
+| Platform | Local database | Settings | Notes |
+|---|---|---|---|
+| Android | **Room** over SQLite [C], Adopted | DataStore, Adopted | **MMKV** [C++, mmap] is a Candidate only if a measured cold-start read of settings is the bottleneck in a Macrobenchmark; it would need an Android decision row |
+| Apple | **GRDB** over SQLite, Adopted | GRDB / Keychain (never `UserDefaults`) | SwiftData is rejected |
+| Desktop | **rusqlite** (bundled SQLite) on one thread, Adopted | same database | Already native, no GC |
+| Web | TanStack Query cache in memory; IndexedDB for small offline data | n/a | SQLite WASM on OPFS is a Candidate only for an offline-first feature with relational queries |
+
+SQLite is the on-device engine on every native client (the same engine many large messengers use);
+the sync and outbox rules are in the platform decision pages.

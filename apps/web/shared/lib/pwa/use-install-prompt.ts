@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 /** Chromium's install event (not in lib.dom). */
 type BeforeInstallPromptEvent = Event & {
@@ -29,7 +29,25 @@ function isIosSafari(): boolean {
     /iPad|iPhone|iPod/.test(ua) ||
     // iPadOS 13+ reports itself as a Mac with touch.
     (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
-  return iOS && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+  return iOS && ua.includes("Safari") && !/CriOS|FxiOS|EdgiOS/.test(ua);
+}
+
+type Platform = "standalone" | "ios" | "other";
+
+function detectPlatform(): Platform {
+  if (isStandalone()) {
+    return "standalone";
+  }
+  return isIosSafari() ? "ios" : "other";
+}
+
+/** The server and the hydration render cannot know the platform. */
+const serverPlatform = (): Platform => "other";
+/** Display mode and user agent do not change while the page is open. */
+const subscribeToNothing = () => () => {};
+
+function isInstallPromptEvent(event: Event): event is BeforeInstallPromptEvent {
+  return "prompt" in event && typeof event.prompt === "function";
 }
 
 /**
@@ -41,21 +59,24 @@ export function useInstallPrompt(): InstallState {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(
     null,
   );
-  const [platform, setPlatform] = useState<"standalone" | "ios" | "other">(
-    "other",
+  const detected = useSyncExternalStore(
+    subscribeToNothing,
+    detectPlatform,
+    serverPlatform,
   );
+  const [installed, setInstalled] = useState(false);
+  const platform: Platform = installed ? "standalone" : detected;
 
   useEffect(() => {
-    setPlatform(
-      isStandalone() ? "standalone" : isIosSafari() ? "ios" : "other",
-    );
     const onPrompt = (event: Event) => {
       event.preventDefault();
-      setDeferred(event as BeforeInstallPromptEvent);
+      if (isInstallPromptEvent(event)) {
+        setDeferred(event);
+      }
     };
     const onInstalled = () => {
       setDeferred(null);
-      setPlatform("standalone");
+      setInstalled(true);
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);

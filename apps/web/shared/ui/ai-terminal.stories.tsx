@@ -67,7 +67,7 @@ export const Streaming: Story = {
     const [count, setCount] = React.useState(1);
     React.useEffect(() => {
       if (count >= lines.length) {
-        return;
+        return undefined;
       }
       const timer = setTimeout(() => setCount((value) => value + 1), 400);
       return () => clearTimeout(timer);

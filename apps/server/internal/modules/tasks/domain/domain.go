@@ -127,7 +127,7 @@ type Patch struct {
 }
 
 // IsEmpty reports whether the patch changes nothing.
-func (p Patch) IsEmpty() bool {
+func (p *Patch) IsEmpty() bool {
 	return p.Title == nil && p.Description == nil && p.Priority == nil && !p.SetDueDate
 }
 

@@ -55,7 +55,7 @@ Next.js workspace (`apps/web`: app, admin, marketing, shared). Versions are pinn
 
 | Area | Tool | Version |
 |---|---|---|
-| Lint / format | Biome | **2.5.15** |
+| Lint / format | Oxlint + Oxfmt ([linting](/web/linting)) | **1.96.0** / **0.81.0** |
 | Unused deps / exports | knip | **6.40.0** |
 | Unit (Node) | Vitest | **5.0.3** |
 | Component (real Chromium) | Vitest Browser Mode (`@vitest/browser-playwright`) + Testing Library | **5.0.3** / 16.3 |
@@ -64,4 +64,4 @@ Next.js workspace (`apps/web`: app, admin, marketing, shared). Versions are pinn
 | E2E | Playwright (`chromium`, `firefox`, `webkit`, `mobile-chrome`, `mobile-safari`) + axe-core | 1.63 / **4.14.0** |
 | Contract test | mock API vs. proto descriptors (`pnpm test:contract`) | in-repo |
 | Budgets | bundle-size script + Lighthouse CI | in-repo |
-| Package manager | pnpm (Node 26) | **12.23.0** |
+| Package manager | pnpm (Node 26) | **12.26.0** |

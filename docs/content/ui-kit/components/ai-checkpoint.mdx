@@ -47,13 +47,17 @@ type AiCheckpointProps = Omit<
   "variant" | "render"
 >;
 
-interface AiCheckpointIconProps
-  extends Omit<React.ComponentProps<typeof MarkerIcon>, "children"> {
+interface AiCheckpointIconProps extends Omit<
+  React.ComponentProps<typeof MarkerIcon>,
+  "children"
+> {
   icon?: IconSvgElement;
 }
 
-interface AiCheckpointTriggerProps
-  extends Omit<React.ComponentProps<typeof Button>, "variant" | "size"> {
+interface AiCheckpointTriggerProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "variant" | "size"
+> {
   /** Optional hint shown on hover and focus, e.g. "Restore the thread to this point". */
   tooltip?: React.ReactNode;
 }

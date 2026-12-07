@@ -5,6 +5,7 @@ import {
   SearchService,
 } from "@/shared/api/connect/generated/aedst/search/v1/search_pb";
 import { rpc } from "@/test/mocks/transport";
+
 import { withAppProviders } from "../../../../.storybook/with-app-providers";
 import { SearchPage } from "./search-page";
 

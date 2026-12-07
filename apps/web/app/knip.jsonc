@@ -20,13 +20,13 @@
     // A module's full public surface (docs/content/web/architecture.md). The signed-in
     // layouts import the single-export files in `entries/` instead, so part of
     // each barrel is no longer imported by the app but stays the supported API.
-    "src/modules/*/public.ts"
+    "src/modules/*/public.ts",
   ],
   "project": [
     "src/**/*.{ts,tsx}",
     "../shared/**/*.{ts,tsx}",
     "e2e/**/*.ts",
-    "scripts/**/*.mjs"
+    "scripts/**/*.mjs",
   ],
   "ignore": [
     // Vendored shadcn/ui design-system primitives. This is a boilerplate
@@ -36,7 +36,7 @@
     // app may be used by admin or marketing, so it is not judged from here.
     "../shared/**",
     // shadcn "utils" alias (components.json); shared/ui imports `cn` directly.
-    "../shared/lib/utils/cn.ts"
+    "../shared/lib/utils/cn.ts",
   ],
   // Public API surface of template modules, kept complete for first use.
   "ignoreIssues": {
@@ -46,7 +46,7 @@
     // Builders for pages that do not exist yet (FAQ, changelog, breadcrumbs); see docs/content/web/seo-geo.md.
     "src/app/config/structured-data.ts": ["exports"],
     "../shared/i18n/navigation.ts": ["exports"],
-    "../shared/api/connect/client.ts": ["exports"]
+    "../shared/api/connect/client.ts": ["exports"],
   },
   // POLICY (docs/content/library-first.md): libraries on the approved Web
   // stack may be added to package.json BEFORE their first use. Only that
@@ -65,7 +65,5 @@
     "client-only",
     // Peer of @axe-core/playwright.
     "axe-core",
-    // Built into @stryker-mutator/core; knip infers it from testRunner: "command".
-    "@stryker-mutator/command-runner"
-  ]
+  ],
 }

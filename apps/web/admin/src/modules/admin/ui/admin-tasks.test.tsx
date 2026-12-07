@@ -12,19 +12,20 @@ const TASK_ID = "00000000-0000-4000-8000-000000000101";
 
 describe("AdminTasks", () => {
   it("lists every user's tasks and deletes one only with a reason", async () => {
-    const deleted: { id: string; reason: string }[] = [];
+    const deleted: Array<{ id: string; reason: string }> = [];
     backend.use(
       rpc(AdminService.method.listTasks, (input) => ({
-        tasks: deleted.length
-          ? []
-          : [
-              {
-                id: TASK_ID,
-                ownerId: "00000000-0000-4000-8000-000000000999",
-                title: "Spam task",
-                status: 1,
-              },
-            ],
+        tasks:
+          deleted.length > 0
+            ? []
+            : [
+                {
+                  id: TASK_ID,
+                  ownerId: "00000000-0000-4000-8000-000000000999",
+                  title: "Spam task",
+                  status: 1,
+                },
+              ],
         nextPageToken: input.pageToken ? "" : "next",
       })),
       rpc(AdminService.method.deleteTask, (input) => {

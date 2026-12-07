@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 
 import { decodeSessionRoles } from "@/shared/lib/auth/session-claims";
+
 import { isAssetPath } from "../http/static";
 import { errorFields } from "../logger";
 import {

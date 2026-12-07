@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+
 import { sentrySharedOptions } from "@/app/config/sentry/shared";
 import { edgeEnv } from "@/shared/env/edge";
 
@@ -11,7 +12,7 @@ import { edgeEnv } from "@/shared/env/edge";
  */
 export function apiTracePropagationTargets(
   apiBaseUrl = edgeEnv.API_BASE_URL,
-): (string | RegExp)[] {
+): Array<string | RegExp> {
   try {
     return [new URL(apiBaseUrl).origin];
   } catch {

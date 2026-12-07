@@ -42,6 +42,7 @@ export function ErrorBoundary({
           scope.setTag("feature", feature);
         }
       }}
+      // oxlint-disable-next-line react/no-unstable-nested-components -- Sentry calls `fallback` as a render function (it is not a component type), so nothing remounts per render
       fallback={({ resetError }) =>
         fallback === undefined ? (
           <ErrorFallback reset={resetError} />
@@ -67,7 +68,7 @@ function ErrorFallback({ reset }: { reset: () => void }) {
       className="flex flex-col items-start gap-3 rounded-lg border border-destructive/30 p-4"
     >
       <p className="font-medium">{t("errors.title")}</p>
-      <p className="text-muted-foreground text-sm">{t("errors.generic")}</p>
+      <p className="text-sm text-muted-foreground">{t("errors.generic")}</p>
       <Button variant="outline" size="sm" onClick={reset}>
         {t("actions.tryAgain")}
       </Button>

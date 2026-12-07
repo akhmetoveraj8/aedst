@@ -5,6 +5,10 @@ import { DocumentKind } from "@/shared/api/connect/generated/aedst/search/v1/sea
 export const KIND_FILTERS = ["all", "task", "media"] as const;
 export type KindFilter = (typeof KIND_FILTERS)[number];
 
+export function isKindFilter(value: unknown): value is KindFilter {
+  return KIND_FILTERS.some((filter) => filter === value);
+}
+
 /** `/search?q=&kind=` — shareable, reloadable, back-button friendly. */
 export const searchParsers = {
   q: parseAsString.withDefault(""),

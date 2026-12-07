@@ -28,7 +28,7 @@ export function PendingTasks() {
       aria-labelledby="pending-tasks-title"
       className="flex flex-col gap-2"
     >
-      <h2 id="pending-tasks-title" className="font-medium text-sm">
+      <h2 id="pending-tasks-title" className="text-sm font-medium">
         {t("queuedTitle")}
       </h2>
       <ul className="flex flex-col gap-2">
@@ -41,7 +41,7 @@ export function PendingTasks() {
             >
               <div className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{payload.title}</span>
-                <span className="text-muted-foreground text-xs">
+                <span className="text-xs text-muted-foreground">
                   {priorityKey ? tPriority(priorityKey) : ""}
                   {status === "pending" ? ` · ${t("queuedHint")}` : ""}
                 </span>

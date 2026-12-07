@@ -1,4 +1,4 @@
-import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
+import type { Breadcrumb } from "@sentry/nextjs";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -55,7 +55,7 @@ describe("beforeSend", () => {
         cookies: { aedst_session: "secret" },
         headers: { Authorization: "Bearer x", Cookie: "a=b", Accept: "*/*" },
       },
-    } as ErrorEvent);
+    });
     expect(event.request?.cookies).toBeUndefined();
     expect(event.request?.headers).toEqual({
       Authorization: "[Filtered]",

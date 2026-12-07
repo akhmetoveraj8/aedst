@@ -89,7 +89,7 @@ platform: each is composed from the base kit components.
    silently drop behaviour.
 
 `toast` is the canonical name, as in shadcn. On web it is still served by
-Sonner (`sonner.tsx`): Sonner is the only toast on web (Biome bans
+Sonner (`sonner.tsx`): Sonner is the only toast on web (Oxlint `eslint/no-restricted-imports` bans
 `@/shared/ui/toast`, see [Library-First: Web](/library-first/web)). Upstream
 shadcn `toast` is now built on Base UI Toast; moving to it is an open decision,
 not done here. Desktop exports the stack as `AedstToaster` (web `Toaster`).
@@ -110,7 +110,7 @@ and screenshot tests, behaviour by each platform's tests.
 
 ## Feature code uses the kit only
 
-The kit is closed in one direction: screens are composed from kit components and nothing else. `task check:ui-kit-only` (`scripts/check-ui-kit-only.mjs`, in `task check`, lefthook and `policies-ci`) fails on a raw control in feature code: web `<button>`, `<input>`, `<select>`, `<textarea>`, `<label>`, `<form>`, `<table>`, `<dialog>` and friends, and direct imports of the libraries behind the kit; Android Material 3 controls outside `core/ui`; SwiftUI controls and `.sheet`/`.alert` outside `AedstDesignSystem`; `std-widgets.slint` outside `aedst-ui`, except exactly `import { ListView }` in a Desktop feature (Slint creates rows lazily only for a `for` written directly inside `ListView`, so the kit cannot wrap it; [rule M1](/desktop/slint-rules)). Layout primitives, text and icons are not kit components. Web is also enforced while editing by Biome `noRestrictedElements`. Apple has recorded debt in `scripts/ui-kit-only.baseline` (a per-file ratchet that may only go down; new files get 0). A one-line exemption is a `ui-kit-ignore: <reason>` comment.
+The kit is closed in one direction: screens are composed from kit components and nothing else. `task check:ui-kit-only` (`scripts/check-ui-kit-only.mjs`, in `task check`, lefthook and `policies-ci`) fails on a raw control in feature code: web `<button>`, `<input>`, `<select>`, `<textarea>`, `<label>`, `<form>`, `<table>`, `<dialog>` and friends, and direct imports of the libraries behind the kit; Android Material 3 controls outside `core/ui`; SwiftUI controls and `.sheet`/`.alert` outside `AedstDesignSystem`; `std-widgets.slint` outside `aedst-ui`, except exactly `import { ListView }` in a Desktop feature (Slint creates rows lazily only for a `for` written directly inside `ListView`, so the kit cannot wrap it; [rule M1](/desktop/slint-rules)). Layout primitives, text and icons are not kit components. Web is also enforced while editing by Oxlint `aedst/no-raw-elements`. Apple has recorded debt in `scripts/ui-kit-only.baseline` (a per-file ratchet that may only go down; new files get 0). A one-line exemption is a `ui-kit-ignore: <reason>` comment.
 
 ## Component reference
 

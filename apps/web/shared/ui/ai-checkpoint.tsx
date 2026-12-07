@@ -5,6 +5,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { cn } from "cn";
 import type * as React from "react";
 
+import { hasContent } from "@/shared/lib/utils/has-content";
 import { Button } from "@/shared/ui/button";
 import { Marker, MarkerContent, MarkerIcon } from "@/shared/ui/marker";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/ui/tooltip";
@@ -34,8 +35,10 @@ function AiCheckpoint({ className, children, ...props }: AiCheckpointProps) {
   );
 }
 
-interface AiCheckpointIconProps
-  extends Omit<React.ComponentProps<typeof MarkerIcon>, "children"> {
+interface AiCheckpointIconProps extends Omit<
+  React.ComponentProps<typeof MarkerIcon>,
+  "children"
+> {
   icon?: IconSvgElement;
 }
 
@@ -51,8 +54,10 @@ function AiCheckpointIcon({
   );
 }
 
-interface AiCheckpointTriggerProps
-  extends Omit<React.ComponentProps<typeof Button>, "variant" | "size"> {
+interface AiCheckpointTriggerProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "variant" | "size"
+> {
   /** Optional hint shown on hover and focus, e.g. "Restore the thread to this point". */
   tooltip?: React.ReactNode;
 }
@@ -70,7 +75,7 @@ function AiCheckpointTrigger({ tooltip, ...props }: AiCheckpointTriggerProps) {
       {...props}
     />
   );
-  if (!tooltip) {
+  if (!hasContent(tooltip)) {
     return button;
   }
   return (

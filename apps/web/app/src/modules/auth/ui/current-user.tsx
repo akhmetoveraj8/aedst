@@ -15,7 +15,7 @@ export async function CurrentUser() {
   }
   const t = await getTranslations("auth");
   return (
-    <p className="text-muted-foreground text-sm">
+    <p className="text-sm text-muted-foreground">
       {t("signedInAs", { email: who })}
     </p>
   );

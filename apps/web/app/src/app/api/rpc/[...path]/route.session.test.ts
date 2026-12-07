@@ -9,6 +9,7 @@ import {
   TEST_API_ORIGIN,
 } from "@/test/mocks/connect";
 import { server } from "@/test/mocks/server";
+
 import { call, jar, LIST, setCookies } from "./route.test-support";
 
 // The refresh grant itself is covered by refresh-session.test.ts; here only
@@ -62,7 +63,7 @@ describe("/api/rpc BFF proxy", () => {
       const response = await call(LIST);
 
       expect(response.status).toBe(200);
-      expect(seenAuth).toMatch(/^Bearer .+\..+\..+$/);
+      expect(seenAuth).toMatch(/^Bearer [^.]+\.[^.]+\.[^.]+$/);
       const cookies = setCookies(response);
       expect(cookies.some((c) => c.startsWith("aedst_session="))).toBe(true);
       expect(
@@ -123,7 +124,7 @@ describe("/api/rpc BFF proxy", () => {
       expect(response.status).toBe(200);
       expect(attempts).toBe(2);
       expect(seenAuth[0]).not.toBe(seenAuth[1]);
-      expect(setCookies(response).length).toBe(2);
+      expect(setCookies(response)).toHaveLength(2);
     });
 
     it("ends the session (401 + cleared cookies) when the refresh token is rejected", async () => {
@@ -143,7 +144,7 @@ describe("/api/rpc BFF proxy", () => {
 
       expect(response.status).toBe(401);
       const cleared = setCookies(response);
-      expect(cleared.length).toBe(3);
+      expect(cleared).toHaveLength(3);
       for (const cookie of cleared) {
         expect(cookie).toMatch(/Max-Age=0/i);
       }

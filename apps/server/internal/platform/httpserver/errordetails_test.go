@@ -18,11 +18,11 @@ import (
 	"github.com/aedst/server/internal/shared/ids"
 )
 
-// statementTimeout is a Postgres statement_timeout as the driver reports it.
-type statementTimeout struct{}
+// statementTimeoutError is a Postgres statement_timeout as the driver reports it.
+type statementTimeoutError struct{}
 
-func (statementTimeout) Error() string    { return "canceling statement due to statement timeout" }
-func (statementTimeout) SQLState() string { return "57014" }
+func (statementTimeoutError) Error() string    { return "canceling statement due to statement timeout" }
+func (statementTimeoutError) SQLState() string { return "57014" }
 
 // wireDetails is what a client can read from an error that crossed the wire.
 type wireDetails struct {
@@ -77,7 +77,7 @@ func TestToConnectError_TypedDetailsOnTheWire(t *testing.T) {
 		{"rate limited", sharederrors.RateLimited("op", "slow down"), connect.CodeResourceExhausted, "RATE_LIMITED", time.Second, ""},
 		{"failed precondition", sharederrors.FailedPrecondition("op", "disabled").WithReason("FEATURE_DISABLED"), connect.CodeFailedPrecondition, "FEATURE_DISABLED", 0, "FEATURE_DISABLED"},
 		{"unavailable", sharederrors.Wrap("op", &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}), connect.CodeUnavailable, "UNAVAILABLE", 5 * time.Second, ""},
-		{"timeout", sharederrors.Wrap("op", statementTimeout{}), connect.CodeDeadlineExceeded, "TIMEOUT", 0, ""},
+		{"timeout", sharederrors.Wrap("op", statementTimeoutError{}), connect.CodeDeadlineExceeded, "TIMEOUT", 0, ""},
 		{"internal carries no detail", sharederrors.Wrap("op", errors.New("boom")), connect.CodeInternal, "", 0, ""},
 	}
 	for _, tt := range tests {

@@ -10,8 +10,8 @@ export const ADMIN_SECTIONS = [
     permission: "notifications.broadcast",
   },
   { href: "/admin/audit", key: "audit", permission: "audit.read" },
-] as const satisfies readonly {
+] as const satisfies ReadonlyArray<{
   href: string;
   key: string;
   permission: AdminPermission;
-}[];
+}>;

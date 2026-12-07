@@ -1,5 +1,4 @@
 import "server-only";
-
 import type { RefreshResult } from "@/shared/lib/auth/refresh-session";
 import { isAccessTokenExpired } from "@/shared/lib/auth/session-claims";
 import {
@@ -72,15 +71,15 @@ export function applySessionCookieAction(
   switch (action.kind) {
     case "write":
       writeSessionCookies(jar, action.tokens, existing);
-      return;
+      break;
     case "clear":
       clearSessionCookies(jar, existing);
-      return;
+      break;
     case "clear-access":
       clearAccessCookie(jar, existing);
-      return;
+      break;
     case "keep":
-      return;
+      break;
   }
 }
 

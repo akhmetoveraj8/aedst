@@ -2,6 +2,7 @@
 
 import { cn } from "cn";
 import * as React from "react";
+
 import { Bubble, BubbleContent } from "@/shared/ui/bubble";
 import { Button } from "@/shared/ui/button";
 import {
@@ -93,7 +94,7 @@ const AiMessageResponse = React.memo(function AiMessageResponse({
       data-streaming={streaming || undefined}
       aria-busy={streaming || undefined}
       className={cn(
-        "min-w-0 text-sm leading-relaxed wrap-break-word",
+        "min-w-0 text-sm/relaxed wrap-break-word",
         renderMarkdown ? undefined : "whitespace-pre-wrap",
         className,
       )}
@@ -140,7 +141,9 @@ function AiMessageAction({
       {...props}
     />
   );
-  if (tooltip === false) return button;
+  if (tooltip === false) {
+    return button;
+  }
   return (
     <Tooltip>
       <TooltipTrigger render={button} />

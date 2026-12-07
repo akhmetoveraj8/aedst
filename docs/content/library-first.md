@@ -26,6 +26,8 @@ Read only the page you need. Decided items and their revisit conditions are in t
 | [Gateway stack](library-first/gateway.md) | Rust realtime gateway (`apps/gateway`): runtime, WebSocket (axum), NATS JetStream client, token verification, observability, tests, rejections |
 | [Desktop stack](library-first/desktop.md) | Responsibility to tool table: API contract, validation, local DB, OIDC sign-in, TLS, secrets, network/i18n, platform services, updates, crashes, analytics, media, transport policy, tests/analysis/release |
 
+Which **engine or product** fits a scenario (PostgreSQL vs ScyllaDB vs TigerBeetle, Meilisearch vs Qdrant, FFmpeg codecs, SFU, proxies, client mechanisms) and when to move to the next one is decided by the [Technology selection standard](engineering/technology-selection.mdx); a Candidate there becomes a dependency only through the rules below.
+
 ## Rules every change must respect
 
 1. Check, in order: the standard library, the platform API, the dependencies already in `package.json` / `go.mod` / `build.gradle.kts` / `Package.swift` / `Cargo.toml`, then existing code in this repo.

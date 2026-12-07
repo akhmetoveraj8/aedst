@@ -26,7 +26,7 @@ function fakeOutbox(results: RunResult[]) {
 }
 
 function fakeEnv(online = true) {
-  const handlers: Record<string, () => void> = {};
+  const handlers = new Map<string, () => void>();
   const state = { online, visible: true };
   return {
     state,
@@ -34,11 +34,11 @@ function fakeEnv(online = true) {
       isOnline: () => state.online,
       isVisible: () => state.visible,
       on: (event: "online" | "visibilitychange", listener: () => void) => {
-        handlers[event] = listener;
-        return () => delete handlers[event];
+        handlers.set(event, listener);
+        return () => handlers.delete(event);
       },
     },
-    fire: (event: "online" | "visibilitychange") => handlers[event]?.(),
+    fire: (event: "online" | "visibilitychange") => handlers.get(event)?.(),
   };
 }
 

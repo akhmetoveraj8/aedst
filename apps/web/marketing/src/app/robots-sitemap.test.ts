@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { publicRoutes } from "@/app/config/public-routes";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";

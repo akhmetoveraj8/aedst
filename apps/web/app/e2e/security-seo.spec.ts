@@ -1,4 +1,5 @@
 import commonMessages from "@i18n/common/en.json" with { type: "json" };
+
 import { expect, test, WEB_ORIGIN } from "./support/fixtures";
 
 test.describe("Content-Security-Policy", () => {
@@ -60,13 +61,19 @@ test.describe("Content-Security-Policy", () => {
   test("injected markup cannot run inline handlers", async ({ page }) => {
     await page.goto("/en");
     // What a stored-XSS payload looks like: markup with an inline handler.
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       document.body.insertAdjacentHTML(
         "beforeend",
         '<img src="x:x" onerror="window.__pwned = true">',
       );
+      // The inline handler (if CSP let it run) is registered before this
+      // listener, so once this fires the handler has had its chance.
+      await new Promise((resolve) => {
+        document.body.lastElementChild?.addEventListener("error", resolve, {
+          once: true,
+        });
+      });
     });
-    await page.waitForTimeout(500);
 
     const executed = await page.evaluate(
       () => (window as unknown as { __pwned?: boolean }).__pwned === true,

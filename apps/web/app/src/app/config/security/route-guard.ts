@@ -1,3 +1,5 @@
+import { hasLocale } from "next-intl";
+
 import { moduleRoutes } from "@/app/config/modules/registry";
 import { type Locale, locales } from "@/shared/i18n/locales";
 import { safeRedirectPath } from "@/shared/lib/auth/safe-redirect";
@@ -48,10 +50,11 @@ export function splitLocale(
   pathname: string,
 ): { locale: Locale; rest: string } | null {
   const match = LOCALE_PATH.exec(pathname);
-  if (!match) {
+  const locale = match?.[1];
+  if (!match || !hasLocale(locales, locale)) {
     return null;
   }
-  return { locale: match[1] as Locale, rest: match[2] ?? "" };
+  return { locale, rest: match[2] ?? "" };
 }
 
 function matchesPrefix(rest: string, prefix: string): boolean {

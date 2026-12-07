@@ -75,8 +75,9 @@ export const admin = {
   DeleteTask(body, req) {
     const actor = requireAdmin(req);
     const reason = String(body.reason ?? "").trim();
-    if (reason.length < 3)
+    if (reason.length < 3) {
       throw invalid("reason must be at least 3 characters");
+    }
     for (const user of state.users.values()) {
       const task = user.tasks.find((t) => t.id === body.id);
       if (task) {
@@ -89,7 +90,9 @@ export const admin = {
   },
   BroadcastNotification(body, req) {
     const actor = requireAdmin(req);
-    if (!body.title) throw invalid("title is required");
+    if (!body.title) {
+      throw invalid("title is required");
+    }
     const recipients = body.userId
       ? [userById(body.userId)].filter(Boolean)
       : [...state.users.values()];

@@ -42,14 +42,14 @@ describe("Tajik locale", () => {
     ) {
       tags.push(args[0]);
       return new NumberFormat(...args);
-    } as unknown as typeof Intl.NumberFormat);
+    });
     vi.spyOn(Intl, "RelativeTimeFormat").mockImplementation(function (
       this: unknown,
       ...args: ConstructorParameters<typeof Intl.RelativeTimeFormat>
     ) {
       tags.push(args[0]);
       return new RelativeTimeFormat(...args);
-    } as unknown as typeof Intl.RelativeTimeFormat);
+    });
 
     const fresh = await import("@/shared/intl/format");
     fresh.formatNumber(1, "tg");

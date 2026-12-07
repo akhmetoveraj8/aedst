@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+
 import { findProblems } from "../../../shared/scripts/check-seo-placeholders.mjs";
 
 const real = {

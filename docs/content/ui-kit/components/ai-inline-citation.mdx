@@ -46,16 +46,20 @@ import {
   citationHostname,
 } from "@/shared/ui/ai-inline-citation";
 
-interface AiInlineCitationCardTriggerProps
-  extends Omit<React.ComponentProps<typeof HoverCardTrigger>, "children"> {
+interface AiInlineCitationCardTriggerProps extends Omit<
+  React.ComponentProps<typeof HoverCardTrigger>,
+  "children"
+> {
   /** URLs of the cited sources; the first host name is the visible label. */
   sources: readonly string[];
   /** Hidden from sight, read after the label, e.g. "and 2 more sources". */
   moreLabel?: string;
 }
 
-interface AiInlineCitationSourceProps
-  extends Omit<React.ComponentProps<"div">, "title"> {
+interface AiInlineCitationSourceProps extends Omit<
+  React.ComponentProps<"div">,
+  "title"
+> {
   url: string;
   /** Falls back to the host name. */
   title?: React.ReactNode;

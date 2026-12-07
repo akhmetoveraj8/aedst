@@ -9,7 +9,7 @@ const SUGGESTIONS = [
   "Write tests for the form",
   "Add a loading state",
   "Find unused dependencies",
-];
+] as const;
 
 const meta = {
   title: "UI/AI/Suggestion",

@@ -86,7 +86,7 @@ Short definitions, alphabetical within each group. For the big picture start at 
 | **mise** | Installs the exact toolchain versions pinned in `mise.toml`. |
 | **Task** | The single command entry point (`task --list`). |
 | **lefthook** | Git hooks that run checks before commit and push. |
-| **Biome** | Lint and format for the web workspace (no ESLint or Prettier). |
+| **Oxlint / Oxfmt** | Lint and format for the web workspace, from the Oxc project (no ESLint CLI, Prettier or Biome; ESLint plugins run inside Oxlint). |
 | **knip** | Finds unused files and dependencies on web. |
 | **golangci-lint, depguard** | Go linting and import-rule enforcement. |
 | **architecturetest** | Go test that fails when a module imports another module's internals. |

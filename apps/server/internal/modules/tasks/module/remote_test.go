@@ -56,6 +56,7 @@ func TestOwnershipContract_InProcess(t *testing.T) {
 
 func TestOwnershipContract_OverConnect(t *testing.T) {
 	ownershiptest.Run(t, func(t *testing.T, svc tasksapi.Service) (tasksapi.Ownership, func(ids.ID) context.Context) {
+		t.Helper()
 		srv := serveTasks(t, svc)
 		env := modulekit.NewEnv(config.Config{}, nil, nil).For("tasks")
 		if err := remote(env, modulekit.RemoteTarget{Name: "tasks", BaseURL: srv.URL, HTTPClient: srv.Client()}); err != nil {

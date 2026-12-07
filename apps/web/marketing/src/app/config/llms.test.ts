@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { buildLlmsTxt } from "@/app/config/llms";
 import { publicRoutes } from "@/app/config/public-routes";
 import { locales } from "@/shared/i18n/locales";

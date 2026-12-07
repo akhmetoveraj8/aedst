@@ -1,0 +1,10 @@
+# rustfmt for the desktop workspace (docs/content/desktop/quality-tooling.md). Stable options only, so
+# `cargo fmt --check` on the pinned stable toolchain (rust-toolchain.toml) needs no nightly.
+# `edition` / `style_edition` make a bare `rustfmt` call (editors, slint-lsp-less setups) format like
+# `cargo fmt`, which takes the edition from Cargo.toml. The two shorthand options are already required by
+# clippy (`redundant_field_names` in clippy::all), so they should not reformat existing code.
+# Written 2026-12-07 without a Rust toolchain: UNVERIFIED that `cargo fmt --check` stays clean.
+edition = "2024"
+style_edition = "2024"
+use_field_init_shorthand = true
+use_try_shorthand = true

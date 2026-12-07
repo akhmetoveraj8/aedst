@@ -5,7 +5,7 @@
 # runs for every project: `check-feature-boundaries.sh [project-dir]` (default:
 # the working directory; each project's `pnpm check:feature-boundaries` runs it
 # from its own directory, scripts/check-boundaries.sh runs all three). This script is the
-# boundary gate; import cycles are Biome's noImportCycles and unused files are
+# boundary gate; import cycles are Oxlint's import/no-cycle and unused files are
 # knip's (docs/content/decisions/web.md).
 # Fails when:
 #

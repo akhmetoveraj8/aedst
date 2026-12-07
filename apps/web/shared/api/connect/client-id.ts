@@ -19,5 +19,5 @@ export const CLIENT_ID = `web/${CLIENT_VERSION}`;
 /** Connect interceptor for server-side clients: stamps CLIENT_ID on every call. */
 export const clientIdInterceptor: Interceptor = (next) => async (request) => {
   request.header.set(CLIENT_HEADER, CLIENT_ID);
-  return await next(request);
+  return next(request);
 };

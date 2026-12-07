@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: Sonner is the only toast
 //// file: src/modules/tasks/ui/bad-toast.tsx
 import { Toast } from "@/shared/ui/toast";

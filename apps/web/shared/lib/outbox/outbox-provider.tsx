@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, use, useEffect, useRef, useState } from "react";
+
 import { useAuth } from "@/shared/lib/auth/auth-provider";
 import { registerBeforeSignOut } from "@/shared/lib/auth/sign-out-hooks";
 import { reportError } from "@/shared/lib/errors/report-error";
@@ -23,21 +24,28 @@ export function useOutbox(): Outbox | null {
  */
 export function useOutboxItems(): readonly OutboxRecord[] {
   const outbox = useOutbox();
-  const [items, setItems] = useState<readonly OutboxRecord[]>([]);
+  // Tagged with the outbox they were read from, so another user's (or no)
+  // outbox never shows the previous one's records.
+  const [read, setRead] = useState<{
+    outbox: Outbox;
+    items: readonly OutboxRecord[];
+  } | null>(null);
 
   useEffect(() => {
     if (!outbox) {
-      setItems([]);
-      return;
+      return undefined;
     }
     let active = true;
-    const refresh = () =>
-      outbox
-        .list()
-        .then((next) => active && setItems(next))
-        .catch((error) =>
-          reportError(error, { source: "query", feature: "outbox" }),
-        );
+    const refresh = async () => {
+      try {
+        const items = await outbox.list();
+        if (active) {
+          setRead({ outbox, items });
+        }
+      } catch (error) {
+        reportError(error, { source: "query", feature: "outbox" });
+      }
+    };
     void refresh();
     const off = outbox.subscribe(() => void refresh());
     return () => {
@@ -46,7 +54,15 @@ export function useOutboxItems(): readonly OutboxRecord[] {
     };
   }, [outbox]);
 
-  return items;
+  return read?.outbox === outbox ? read.items : NO_ITEMS;
+}
+
+const NO_ITEMS: readonly OutboxRecord[] = [];
+
+function indexHandlers(
+  list: readonly OutboxHandler[],
+): ReadonlyMap<string, OutboxHandler> {
+  return new Map(list.map((handler) => [handler.type, handler]));
 }
 
 /**
@@ -65,7 +81,13 @@ export function OutboxProvider({
 }) {
   const { userId } = useAuth();
   const queryClient = useQueryClient();
-  const [outbox, setOutbox] = useState<Outbox | null>(null);
+  // Tagged with its owner: after sign-out (or a user switch) the old outbox
+  // is gone from context in the same render, before the effect runs.
+  const [session, setSession] = useState<{
+    owner: string;
+    outbox: Outbox;
+  } | null>(null);
+  const outbox = session?.owner === userId ? session.outbox : null;
   const hadUser = useRef(false);
 
   useEffect(() => {
@@ -74,12 +96,11 @@ export function OutboxProvider({
         hadUser.current = false;
         void createIdbOutboxStore()
           .clear()
-          .catch((error) =>
+          .catch((error: unknown) =>
             reportError(error, { source: "mutation", feature: "outbox" }),
           );
       }
-      setOutbox(null);
-      return;
+      return undefined;
     }
     hadUser.current = true;
     let handlers: Promise<ReadonlyMap<string, OutboxHandler>> | undefined;
@@ -87,13 +108,12 @@ export function OutboxProvider({
       store: createIdbOutboxStore(),
       owner: userId,
       handlers: () => {
-        handlers ??= loadHandlers().then(
-          (list) => new Map(list.map((h) => [h.type, h])),
-        );
+        handlers ??= loadHandlers().then(indexHandlers);
         return handlers;
       },
     });
-    setOutbox(created);
+    // oxlint-disable-next-line react/set-state-in-effect -- creating the outbox opens IndexedDB and clears other accounts' items, so it cannot happen during render (or SSR); the effect publishes it to context
+    setSession({ owner: userId, outbox: created });
     const stopDelivery = startDelivery(created);
     const offSignOut = registerBeforeSignOut(() => created.clear());
     const offEvents = created.subscribe((event) => {

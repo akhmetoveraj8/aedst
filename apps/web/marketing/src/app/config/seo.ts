@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+
 import { clientEnv } from "@/env";
 import { defaultLocale, type Locale, locales } from "@/shared/i18n/locales";
 import type { AiCrawlerConfig } from "@/shared/lib/seo/ai-crawlers";
@@ -73,7 +74,7 @@ export function buildOpenGraph(
     siteName: text.siteName,
     title: text.title,
     description: text.description,
-    locale: locale,
+    locale,
     url: localizedUrl(locale, pathname),
   };
 }

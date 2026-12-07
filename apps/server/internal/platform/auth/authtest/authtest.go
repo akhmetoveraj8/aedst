@@ -23,8 +23,8 @@ import (
 // Audience is the AEDST_OIDC_AUDIENCE test servers are started with.
 const Audience = "aedst-test-api"
 
-// IdP is a running test identity provider.
-type IdP struct {
+// IDP is a running test identity provider.
+type IDP struct {
 	// URL is the issuer (AEDST_OIDC_ISSUER).
 	URL    string
 	server *httptest.Server
@@ -33,7 +33,7 @@ type IdP struct {
 
 // New starts a provider that is shut down when t ends. Use a package-level
 // instance (and Close it in TestMain) to share one across a test binary.
-func New(t testing.TB) *IdP {
+func New(t testing.TB) *IDP {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -52,7 +52,7 @@ func New(t testing.TB) *IdP {
 	set := jwk.NewSet()
 	_ = set.AddKey(pub)
 
-	p := &IdP{signer: signer}
+	p := &IDP{signer: signer}
 	mux := http.NewServeMux()
 	p.server = httptest.NewServer(mux)
 	p.URL = p.server.URL
@@ -64,10 +64,10 @@ func New(t testing.TB) *IdP {
 }
 
 // Close stops the provider.
-func (p *IdP) Close() { p.server.Close() }
+func (p *IDP) Close() { p.server.Close() }
 
 // Token signs an access token for subject carrying roles.
-func (p *IdP) Token(t testing.TB, subject string, roles ...string) string {
+func (p *IDP) Token(t testing.TB, subject string, roles ...string) string {
 	t.Helper()
 	now := time.Now()
 	tok, err := jwt.NewBuilder().

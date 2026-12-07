@@ -11,9 +11,8 @@
 // Uses only node built-ins.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const root = dirname(import.meta.dirname);
 const LOCALES = ["en", "ru", "tg", "uz", "ar"];
 // Route pathname -> key of the legal catalogue that prints its date.
 const LEGAL_KEYS = { privacy: "privacy", terms: "terms" };
@@ -45,6 +44,38 @@ export function parseRoutes(source) {
   return routes;
 }
 
+/** The legal catalogue lines that print the date of one legal page. */
+function legalProblems({ label, key, lastModified, date, legal }) {
+  const problems = [];
+  const [year, , day] = lastModified.split("-").map(Number);
+  for (const locale of LOCALES) {
+    const text = legal[locale]?.[key]?.updated;
+    if (typeof text !== "string") {
+      problems.push(
+        `${label}: legal catalogue ${locale} has no ${key}.updated`,
+      );
+      continue;
+    }
+    const numbers = text.match(/\d+/g)?.map(Number) ?? [];
+    if (!numbers.includes(year) || !numbers.includes(day)) {
+      problems.push(
+        `${label}: ${locale} "${text}" does not match lastModified ${lastModified}`,
+      );
+    }
+  }
+  const english = legal.en?.[key]?.updated;
+  const expected = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+  if (typeof english === "string" && !english.includes(expected)) {
+    problems.push(`${label}: en "${english}" should read "${expected}"`);
+  }
+  return problems;
+}
+
 /** Pure: returns human-readable problems (empty = fine). */
 export function findProblems({ routes, legal, today }) {
   const problems = [];
@@ -52,7 +83,7 @@ export function findProblems({ routes, legal, today }) {
     problems.push("no routes found in src/app/config/public-routes.ts");
   }
   for (const { pathname, lastModified } of routes) {
-    const label = `route "${pathname || "/"}"`;
+    const label = `route "${pathname === "" ? "/" : pathname}"`;
     const date = parseIsoDate(lastModified);
     if (!date) {
       problems.push(
@@ -64,34 +95,10 @@ export function findProblems({ routes, legal, today }) {
       problems.push(`${label}: lastModified ${lastModified} is in the future`);
     }
     const key = LEGAL_KEYS[pathname];
-    if (!key) {
-      continue;
-    }
-    const [year, , day] = lastModified.split("-").map(Number);
-    for (const locale of LOCALES) {
-      const text = legal[locale]?.[key]?.updated;
-      if (typeof text !== "string") {
-        problems.push(
-          `${label}: legal catalogue ${locale} has no ${key}.updated`,
-        );
-        continue;
-      }
-      const numbers = text.match(/\d+/g)?.map(Number) ?? [];
-      if (!numbers.includes(year) || !numbers.includes(day)) {
-        problems.push(
-          `${label}: ${locale} "${text}" does not match lastModified ${lastModified}`,
-        );
-      }
-    }
-    const english = legal.en?.[key]?.updated;
-    const expected = new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(date);
-    if (typeof english === "string" && !english.includes(expected)) {
-      problems.push(`${label}: en "${english}" should read "${expected}"`);
+    if (key) {
+      problems.push(
+        ...legalProblems({ label, key, lastModified, date, legal }),
+      );
     }
   }
   return problems;
@@ -126,6 +133,6 @@ function main() {
   return problems.length > 0 ? 1 : 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && import.meta.filename === process.argv[1]) {
   process.exit(main());
 }

@@ -18,8 +18,10 @@ const blankToUndefined = (value: unknown) =>
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess(blankToUndefined, schema.optional());
 
-const withDefault = <T extends z.ZodType>(schema: T, fallback: z.output<T>) =>
-  z.preprocess(blankToUndefined, schema.default(fallback as never));
+const withDefault = <T extends z.ZodType>(
+  schema: T,
+  fallback: Exclude<z.output<T>, undefined>,
+) => z.preprocess(blankToUndefined, schema.default(fallback));
 
 const port = z.coerce.number().int().min(1).max(65_535);
 

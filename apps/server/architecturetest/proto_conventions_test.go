@@ -82,7 +82,7 @@ func protoConventionViolations(md protoreflect.MessageDescriptor) []string {
 					out = append(out, fmt.Sprintf("%s: page_token needs string max_len", fd.FullName()))
 				}
 			case fd.IsList() && fd.Kind() == protoreflect.EnumKind:
-				if r := rules.GetRepeated().GetItems().GetEnum(); r == nil || !slices.Contains(r.NotIn, 0) {
+				if r := rules.GetRepeated().GetItems().GetEnum(); r == nil || !slices.Contains(r.GetNotIn(), 0) {
 					out = append(out, fmt.Sprintf("%s: repeated enum needs items.enum.not_in [0]", fd.FullName()))
 				}
 			}

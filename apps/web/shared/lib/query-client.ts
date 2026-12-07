@@ -69,10 +69,7 @@ export function procedureFromKey(
     "serviceName" in descriptor &&
     "methodName" in descriptor
   ) {
-    const { serviceName, methodName } = descriptor as {
-      serviceName: unknown;
-      methodName: unknown;
-    };
+    const { serviceName, methodName } = descriptor;
     if (typeof serviceName === "string" && typeof methodName === "string") {
       return `${serviceName}/${methodName}`;
     }
@@ -84,11 +81,11 @@ export function procedureFromKey(
  * Mutations opt out of the global error toast with `meta: { silent: true }`
  * when they render their own inline error (the auth forms do).
  */
-function isSilent(mutation: Mutation<unknown, unknown, unknown, unknown>) {
+function isSilent(mutation: Mutation<unknown, unknown>) {
   return mutation.meta?.silent === true;
 }
 
-function hadData(query: Query<unknown, unknown, unknown, readonly unknown[]>) {
+function hadData(query: Query<unknown, unknown, unknown>) {
   return query.state.data !== undefined;
 }
 

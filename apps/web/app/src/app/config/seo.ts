@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+
 import { clientEnv } from "@/shared/env/client";
 import { defaultLocale, locales } from "@/shared/i18n/locales";
 import type { AiCrawlerConfig } from "@/shared/lib/seo/ai-crawlers";

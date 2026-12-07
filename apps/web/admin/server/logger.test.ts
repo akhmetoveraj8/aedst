@@ -4,7 +4,7 @@ import { createLogger, errorFields } from "./logger";
 
 describe("logger", () => {
   it("writes one JSON object per line and honours the level", () => {
-    const lines: [string, boolean][] = [];
+    const lines: Array<[string, boolean]> = [];
     const log = createLogger(
       "warn",
       (line, isError) => lines.push([line, isError]),

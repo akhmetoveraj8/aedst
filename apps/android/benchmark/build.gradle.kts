@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         minSdk = 28
-        targetSdk = 36
+        targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Macrobenchmark refuses to measure on an emulator / low battery unless told otherwise; emulator numbers are

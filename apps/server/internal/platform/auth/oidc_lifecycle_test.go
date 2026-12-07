@@ -36,7 +36,7 @@ func within[T any](t *testing.T, d time.Duration, f func() T) T {
 // backend to the context it starts on, so a cache started on a request context
 // dies with that request and every later lookup blocks forever.
 func TestOIDCVerifier_KeepsWorkingAfterTheFirstRequestContextEnds(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 
 	reqCtx, cancel := context.WithCancel(context.Background())
@@ -63,7 +63,7 @@ func TestOIDCVerifier_KeepsWorkingAfterTheFirstRequestContextEnds(t *testing.T) 
 // while they hang (an IdP outage), concurrent callers give up when their own
 // context ends instead of queueing behind the fetch, and they share one attempt.
 func TestOIDCVerifier_ConcurrentCallersDoNotQueueBehindASlowProvider(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	release := make(chan struct{})
 	var jwksRequests atomic.Int32
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -121,7 +121,7 @@ func TestOIDCVerifier_ConcurrentCallersDoNotQueueBehindASlowProvider(t *testing.
 // jwx validates exp only when the claim is present; a token without one would
 // be valid forever, so the verifier requires it.
 func TestOIDCVerifier_RejectsTokenWithoutExpiry(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 
 	tok, err := jwt.NewBuilder().Issuer(idp.server.URL).Subject("user-123").
@@ -142,7 +142,7 @@ func TestOIDCVerifier_RejectsTokenWithoutExpiry(t *testing.T) {
 }
 
 func TestOIDCVerifier_ClosedVerifierFailsClosed(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 	if err := v.Warm(context.Background()); err != nil {
 		t.Fatalf("Warm() error = %v", err)

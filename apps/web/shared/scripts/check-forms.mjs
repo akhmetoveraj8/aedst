@@ -7,9 +7,9 @@
 // `<Form`) without importing `react-hook-form`: a form that keeps its state
 // in useState/FormData by hand is a second form library. Test files and
 // stories are skipped; `src/shared/ui/form.tsx` is the one place that owns
-// the raw `<form>` element (Biome `noRestrictedElements` bans it elsewhere).
+// the raw `<form>` element (Oxlint `aedst/no-raw-elements` bans it elsewhere).
 //
-// Biome cannot express "this file contains X but not import Y", hence a
+// Oxlint cannot express "this file contains X but not import Y", hence a
 // script. Uses only node built-ins. AEDST_WEB_ROOT points it at another tree
 // (`pnpm check:selftest`).
 import { readdirSync, readFileSync, statSync } from "node:fs";

@@ -3,6 +3,7 @@
 import { cn } from "cn";
 import * as React from "react";
 import { useFormatter } from "use-intl";
+
 import { Button } from "@/shared/ui/button";
 import {
   HoverCard,
@@ -26,7 +27,7 @@ type AiContextUsage = {
 type AiContextValue = {
   usedTokens: number;
   maxTokens: number;
-  usage?: AiContextUsage;
+  usage?: AiContextUsage | undefined;
   /** Share of the window used, 0..1, clamped. */
   ratio: number;
 };
@@ -35,8 +36,9 @@ const AiContextContext = React.createContext<AiContextValue | null>(null);
 
 function useAiContext(): AiContextValue {
   const value = React.useContext(AiContextContext);
-  if (!value)
+  if (!value) {
     throw new Error("AiContext parts must be used inside <AiContext>");
+  }
   return value;
 }
 
@@ -44,7 +46,7 @@ type AiContextProps = React.ComponentProps<typeof HoverCard> & {
   usedTokens: number;
   /** The model's context window. The model API rarely sends it; set it per model. */
   maxTokens: number;
-  usage?: AiContextUsage;
+  usage?: AiContextUsage | undefined;
 };
 
 function AiContext({ usedTokens, maxTokens, usage, ...props }: AiContextProps) {
@@ -192,7 +194,9 @@ function UsageRow({
   const { usage } = useAiContext();
   const formatTokens = useTokenFormat();
   const value = usage?.[tokens];
-  if (value === undefined) return null;
+  if (value === undefined) {
+    return null;
+  }
   return (
     <div className={cn("flex justify-between gap-3", className)} {...props}>
       <span className="text-muted-foreground">{label}</span>

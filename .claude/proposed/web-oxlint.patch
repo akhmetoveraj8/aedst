@@ -1,0 +1,96 @@
+Proposed by an agent on 2026-12-07; a human applies it (protected files).
+
+Why: apps/web replaced Biome with Oxlint 1.96.0 + Oxfmt 0.81.0 (decisions/web,
+docs/content/web/linting.md). biome.json is deleted and the biome binary is no
+longer installed, so the post-edit hook now reports "Command biome not found"
+after every web edit, and the lefthook web-lint command fails on every commit.
+
+What it changes:
+- .claude/hooks/post-edit.sh: web branch runs `oxfmt` (best effort) and then
+  `oxlint --fix --deny-warnings` on the edited file (not type-aware: a single
+  file has no project graph and the type-aware pass costs seconds per edit;
+  `pnpm lint` and CI run it). JSON/CSS are formatted only.
+- lefthook.yml: web-lint runs oxfmt + `oxlint --type-aware --fix` on staged
+  files; the gate self-test also triggers on oxlint.config.ts and lint/**.
+
+Not in this patch, for the owner to decide:
+- scripts/dangerous-code/scan.mjs still maps `biome-ignore lint/security/...`
+  waivers. Three waivers use that syntax (app/src/app/config/json-ld.tsx,
+  marketing/src/app/config/json-ld.tsx, marketing/src/app/providers/theme-script.tsx).
+  They still work. To drop Biome entirely, rewrite each as
+  `// security-ignore: react-dangerous-html -- <same reason>` and then remove
+  BIOME_WAIVER / BIOME_TO_RULES. Agents may not add or rewrite waivers.
+
+Apply from the repo root: git apply .claude/proposed/web-oxlint.patch
+
+--- a/.claude/hooks/post-edit.sh
++++ b/.claude/hooks/post-edit.sh
+@@ -6,3 +6,3 @@
+ #   apps/server   -> apps/server/.claude/hooks/post-edit.sh (gofumpt; task gen on .sql/.proto)
+-#   apps/web      -> biome check --write from the workspace root (one biome.json for shared, app, admin, marketing);
++#   apps/web      -> oxfmt, then oxlint --fix, from the workspace root (one oxlint.config.ts for shared, app, admin, marketing);
+ #                    unfixable findings go to stderr, exit 2, so the model sees them. Touched project is recorded
+@@ -13,3 +13,3 @@
+ #
+-# Formatting never fails an edit: every branch except biome's report is best effort and exits 0.
++# Formatting never fails an edit: every branch except oxlint's report is best effort and exits 0.
+ set -uo pipefail
+@@ -67,8 +67,16 @@
+       *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs | *.json | *.jsonc | *.css)
+         [ -d "$ROOT/apps/web/node_modules" ] || exit 0
+         command -v pnpm >/dev/null 2>&1 || exit 0
+-        out="$(cd "$ROOT/apps/web" && pnpm --silent biome check --write --no-errors-on-unmatched "$abs" 2>&1)" || {
+-          printf 'biome check --write left findings in %s:\n%s\n' "$rel" "$out" >&2
+-          exit 2
+-        }
++        # Formatting is best effort; only lint findings are reported back.
++        (cd "$ROOT/apps/web" && pnpm --silent exec oxfmt --no-error-on-unmatched-pattern "$abs" >/dev/null 2>&1) || true
++        case "$rel" in
++          *.json | *.jsonc | *.css) ;;
++          *)
++            # Not type-aware: one file has no project graph; `pnpm lint` and the Stop gate run that pass.
++            out="$(cd "$ROOT/apps/web" && pnpm --silent exec oxlint --fix --deny-warnings --no-error-on-unmatched-pattern "$abs" 2>&1)" || {
++              printf 'oxlint --fix left findings in %s:\n%s\n' "$rel" "$out" >&2
++              exit 2
++            }
++            ;;
++        esac
+         ;;
+--- a/lefthook.yml
++++ b/lefthook.yml
+@@ -18,3 +18,3 @@
+ #
+-# Wired apps: web (Biome, tsc, knip), server (gofumpt, go vet) and, when the
++# Wired apps: web (Oxfmt, Oxlint, tsc, knip), server (gofumpt, go vet) and, when the
+ # toolchain is installed, the cheap native linters: ktlint (Android), swiftlint
+@@ -26,17 +26,17 @@
+ # (ASCII names, <= 1 MiB) and gitleaks (when installed).
+-# Biome is the only JS linter/formatter (no ESLint/Prettier).
++# Oxlint + Oxfmt are the only JS linter/formatter (no ESLint CLI, Prettier or Biome).
+ pre-commit:
+   parallel: true
+   commands:
+-    # One Biome config for the whole web workspace (apps/web/biome.json), run
+-    # from apps/web so shared/, app/, admin/ and marketing/ are all covered.
++    # One Oxlint config for the whole web workspace (apps/web/oxlint.config.ts),
++    # run from apps/web so shared/, app/, admin/ and marketing/ are all covered.
+     # Staged files only, deliberately: `pnpm lint` (whole project) would also
+     # fail on any pre-existing violation in a file this commit never touched.
+-    # `--write` autofixes what Biome can; `stage_fixed` re-stages the result.
++    # Oxfmt formats and `oxlint --fix` autofixes; `stage_fixed` re-stages the result.
+     web-lint:
+       root: "apps/web/"
+       glob:
+-        - "apps/web/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
++        - "apps/web/**/*.{ts,tsx,js,jsx,mjs,json,jsonc,css}"
+         - "apps/web/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+-      run: pnpm biome check --write --error-on-warnings --no-errors-on-unmatched {staged_files}
++      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files} && pnpm exec oxlint --type-aware --fix --deny-warnings --no-error-on-unmatched-pattern {staged_files}
+       stage_fixed: true
+@@ -112,4 +112,5 @@
+       glob:
+-        - "apps/web/biome.json"
++        - "apps/web/oxlint.config.ts"
++        - "apps/web/lint/**"
+         - "apps/web/app/lint/**"
+         - "apps/web/app/scripts/**"

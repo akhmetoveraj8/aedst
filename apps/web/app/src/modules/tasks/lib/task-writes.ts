@@ -8,6 +8,7 @@ import type {
   UpdateTaskRequest,
 } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import { parseDateInputValue } from "@/shared/date/format-date";
+import { isRecord } from "@/shared/lib/utils/is-record";
 
 /**
  * The task writes that can be queued offline. Payloads are plain JSON of the
@@ -83,9 +84,7 @@ export function sendTaskUpdate(
 function parseRecord(raw: string): Record<string, unknown> | undefined {
   try {
     const value: unknown = JSON.parse(raw);
-    return typeof value === "object" && value !== null
-      ? (value as Record<string, unknown>)
-      : undefined;
+    return isRecord(value) ? value : undefined;
   } catch {
     return undefined;
   }

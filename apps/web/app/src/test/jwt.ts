@@ -9,9 +9,9 @@ export function fakeJwt({
 }): string {
   const encode = (value: object) =>
     btoa(JSON.stringify(value))
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/={1,2}$/, "");
   return `${encode({ alg: "none" })}.${encode({
     sub,
     exp: Math.floor(Date.now() / 1000) + expiresInSeconds,

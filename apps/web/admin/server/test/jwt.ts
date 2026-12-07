@@ -1,10 +1,7 @@
 /** Unsigned JWT-shaped strings: enough for code that only reads claims. */
 
 const encode = (value: object) =>
-  btoa(JSON.stringify(value))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  Buffer.from(JSON.stringify(value)).toString("base64url");
 
 export function fakeJwt({
   sub = "user-1",

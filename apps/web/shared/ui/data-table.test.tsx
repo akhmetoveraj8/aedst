@@ -12,7 +12,7 @@ type Row = { id: string; name: string; count: number };
 
 // Module scope, as the component's contract demands: a new array per render
 // would rebuild the row model.
-const columns: DataTableColumn<Row>[] = [
+const columns: Array<DataTableColumn<Row>> = [
   { accessorKey: "name", header: "Name" },
   { id: "count", header: "Count", cell: ({ row }) => `${row.original.count}x` },
 ];
@@ -81,7 +81,9 @@ describe("DataTable", () => {
   it("keeps the server order when sortable is false", () => {
     renderTable({ sortable: false });
 
-    expect(screen.queryByRole("button", { name: /Name/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Name/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("columnheader", { name: "Name" }),
     ).not.toHaveAttribute("aria-sort");

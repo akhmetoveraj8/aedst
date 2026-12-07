@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./support/fixtures";
@@ -17,7 +17,9 @@ async function expectNoViolations(page: Page) {
   });
   await page.evaluate(async () => {
     await document.fonts.ready;
-    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => resolve(null));
+    });
   });
 
   const results = await new AxeBuilder({ page })
@@ -36,7 +38,9 @@ async function expectNoViolations(page: Page) {
 /** The section's `h1` is up and no skeleton is left: the data has rendered. */
 async function settled(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await expect(
+    page.locator('[data-slot="skeleton"], [aria-busy="true"]'),
+  ).toHaveCount(0);
 }
 
 test.describe("admin screens", () => {

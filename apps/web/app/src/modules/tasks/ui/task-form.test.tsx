@@ -1,10 +1,12 @@
-import tasksMessages from "@i18n/tasks/en.json";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
+
 import { TaskPriority } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import { messages } from "@/test/render";
+import tasksMessages from "@i18n/tasks/en.json";
+
 import { TaskForm } from "./task-form";
 
 function renderForm(onSubmit = vi.fn()) {

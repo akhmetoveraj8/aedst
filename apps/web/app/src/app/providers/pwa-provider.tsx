@@ -30,6 +30,16 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+type Serwist = NonNullable<ReturnType<typeof useSerwist>["serwist"]>;
+
+/** Switches to the waiting worker and reloads once it controls the page. */
+function activateWaitingWorker(serwist: Serwist) {
+  serwist.addEventListener("controlling", () => {
+    window.location.reload();
+  });
+  serwist.messageSkipWaiting();
+}
+
 /**
  * - A new deployment's worker waits; the user decides when to switch
  *   ("Reload"), so an update never swaps the app under an open form.
@@ -41,7 +51,7 @@ function ServiceWorkerLifecycle() {
 
   useEffect(() => {
     if (!serwist) {
-      return;
+      return undefined;
     }
     const onWaiting = () => {
       toast(t("updateAvailable"), {
@@ -49,12 +59,7 @@ function ServiceWorkerLifecycle() {
         duration: Number.POSITIVE_INFINITY,
         action: {
           label: t("reload"),
-          onClick: () => {
-            serwist.addEventListener("controlling", () => {
-              window.location.reload();
-            });
-            serwist.messageSkipWaiting();
-          },
+          onClick: () => activateWaitingWorker(serwist),
         },
       });
     };
@@ -65,7 +70,11 @@ function ServiceWorkerLifecycle() {
   useEffect(
     () =>
       registerBeforeSignOut(async () => {
-        const registration = await navigator.serviceWorker?.getRegistration();
+        // Absent outside secure contexts, whatever the DOM typings say.
+        if (!("serviceWorker" in navigator)) {
+          return;
+        }
+        const registration = await navigator.serviceWorker.getRegistration();
         registration?.active?.postMessage({ type: "CLEAR_RUNTIME_CACHES" });
       }),
     [],

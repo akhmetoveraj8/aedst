@@ -1,3 +1,5 @@
+import type { AbstractIntlMessages } from "next-intl";
+
 import {
   type I18nNamespace,
   i18nNamespaces,
@@ -15,16 +17,44 @@ import type { Locale } from "@/shared/i18n/locales";
  * from the registry: a registered module without a loader here fails `tsc`.
  */
 const moduleCatalogs = {
-  marketing: (locale: Locale) => import(`@i18n/marketing/${locale}.json`),
-  legal: (locale: Locale) => import(`@i18n/legal/${locale}.json`),
+  marketing: async (locale: Locale): Promise<unknown> =>
+    // oxlint-disable-next-line no-unsanitized/method -- static specifier prefix; the only variable part is a closed Locale union, resolved at build time
+    import(`@i18n/marketing/${locale}.json`),
+  legal: async (locale: Locale): Promise<unknown> =>
+    // oxlint-disable-next-line no-unsanitized/method -- static specifier prefix; the only variable part is a closed Locale union, resolved at build time
+    import(`@i18n/legal/${locale}.json`),
 } satisfies Record<I18nNamespace, (locale: Locale) => Promise<unknown>>;
 
-export async function loadMessages(locale: Locale) {
+function isMessages(value: unknown): value is AbstractIntlMessages {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The JSON object of a dynamically imported catalog module. */
+function catalogOf(mod: unknown): AbstractIntlMessages {
+  if (
+    typeof mod === "object" &&
+    mod !== null &&
+    "default" in mod &&
+    isMessages(mod.default)
+  ) {
+    return mod.default;
+  }
+  throw new TypeError("i18n catalog is not a JSON object");
+}
+
+async function loadCommon(locale: Locale): Promise<unknown> {
+  // oxlint-disable-next-line no-unsanitized/method -- static specifier prefix; the only variable part is a closed Locale union, resolved at build time
+  return import(`@i18n/marketing-common/${locale}.json`);
+}
+
+export async function loadMessages(
+  locale: Locale,
+): Promise<AbstractIntlMessages> {
   const [common, ...entries] = await Promise.all([
-    import(`@i18n/marketing-common/${locale}.json`).then((m) => m.default),
+    loadCommon(locale).then(catalogOf),
     ...i18nNamespaces.map(async (module) => {
-      const messages = await moduleCatalogs[module](locale);
-      return [module, messages.default] as const;
+      const messages = catalogOf(await moduleCatalogs[module](locale));
+      return [module, messages] as const;
     }),
   ]);
   return { common, ...Object.fromEntries(entries) };

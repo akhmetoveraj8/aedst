@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { renderOfflinePage } from "@/app/config/pwa/offline-page";
 import { GET } from "@/app/offline/[locale]/route";
 

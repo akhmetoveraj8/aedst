@@ -1,6 +1,6 @@
 # SwiftLint lints *semantic* rules only. Formatting belongs to swift-format
 # (.swift-format, `make format` / `make format-check`), the same split as
-# Biome / ktlint elsewhere in this repo. Every SwiftLint rule that overlaps
+# Oxlint + Oxfmt / ktlint elsewhere in this repo. Every SwiftLint rule that overlaps
 # with swift-format output is disabled below so the two tools can never
 # disagree (a swift-format-clean file must be SwiftLint-clean).
 included:

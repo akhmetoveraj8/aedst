@@ -10,7 +10,7 @@ import org.jlleitschuh.gradle.ktlint.KtlintExtension
 class DetektConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
-            // detekt 2.0.0-alpha.6 (group dev.detekt): documented pre-release exception, see libs.versions.toml.
+            // detekt 2.0.0-alpha.7 (group dev.detekt): documented pre-release exception, see libs.versions.toml.
             pluginManager.apply("dev.detekt")
             pluginManager.apply("org.jlleitschuh.gradle.ktlint")
 
@@ -18,9 +18,13 @@ class DetektConventionPlugin : Plugin<Project> {
                 buildUponDefaultConfig.set(true)
                 config.setFrom(rootProject.file("detekt.yml"))
                 autoCorrect.set(false)
+                // Known findings are carried only in a committed, reviewed per-module `detekt-baseline.xml`
+                // (`./gradlew detektBaseline`); none exists yet because detekt has not run on this toolchain.
+                val baselineFile = file("detekt-baseline.xml")
+                if (baselineFile.exists()) baseline.set(baselineFile)
             }
 
-            // Compose rules (mrmans0n/compose-rules, built against dev.detekt 2.0.0-alpha.6). Harmless on modules
+            // Compose rules (mrmans0n/compose-rules, built against dev.detekt 2.0.0-alpha.7). Harmless on modules
             // without Compose: the rules only fire on @Composable functions.
             dependencies {
                 add("detektPlugins", versionCatalog.findLibrary("compose-rules-detekt").get())
@@ -39,6 +43,8 @@ class DetektConventionPlugin : Plugin<Project> {
                 exclude { it.file.invariantSeparatorsPath.contains("/build/generated/") }
             }
             extensions.configure<KtlintExtension> {
+                // Pin the engine (catalog `ktlint`) so the Gradle check and the post-edit hook's CLI apply one rule set.
+                version.set(versionCatalog.findVersion("ktlint").get().requiredVersion)
                 filter {
                     exclude { entry -> entry.file.path.contains("kotlin-gen") }
                     exclude { entry -> entry.file.invariantSeparatorsPath.contains("/build/generated/") }

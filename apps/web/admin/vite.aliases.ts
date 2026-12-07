@@ -13,7 +13,7 @@ import path from "node:path";
  *   `@sentry/react` (same API surface for the calls the kit makes).
  */
 export function adminAliases(root: string, { navigation = true } = {}) {
-  const alias: { find: string | RegExp; replacement: string }[] = [];
+  const alias: Array<{ find: string | RegExp; replacement: string }> = [];
   if (navigation) {
     alias.push({
       find: "@/shared/i18n/navigation",

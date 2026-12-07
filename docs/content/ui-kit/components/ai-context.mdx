@@ -58,7 +58,7 @@ type AiContextProps = React.ComponentProps<typeof HoverCard> & {
   usedTokens: number;
   /** The model's context window. The model API rarely sends it; set it per model. */
   maxTokens: number;
-  usage?: AiContextUsage;
+  usage?: AiContextUsage | undefined;
 };
 
 type AiContextTriggerProps = Omit<

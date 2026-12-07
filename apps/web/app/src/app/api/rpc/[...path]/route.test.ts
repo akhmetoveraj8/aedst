@@ -5,6 +5,7 @@ import { reportError } from "@/shared/lib/errors/report-error";
 import { fakeJwt } from "@/test/jwt";
 import { rpcHandler, TEST_API_ORIGIN } from "@/test/mocks/connect";
 import { server } from "@/test/mocks/server";
+
 import { call, jar, LIST, setCookies } from "./route.test-support";
 
 // Request validation and forwarding; the session refresh paths are in
@@ -194,16 +195,14 @@ describe("/api/rpc BFF proxy", () => {
         });
       });
       // Record the guard timers instead of waiting on them.
-      const timers: { ms: number; run: () => void }[] = [];
+      const timers: Array<{ ms: number; run: () => void }> = [];
       const realSetTimeout = globalThis.setTimeout;
-      const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
-        run: () => void,
-        ms?: number,
-        ...rest: []
-      ) => {
-        timers.push({ ms: ms ?? 0, run });
-        return realSetTimeout(() => undefined, 0, ...rest);
-      }) as unknown as typeof setTimeout);
+      const spy = vi
+        .spyOn(globalThis, "setTimeout")
+        .mockImplementation((run: () => void, ms?: number, ...rest: []) => {
+          timers.push({ ms: ms ?? 0, run });
+          return realSetTimeout(() => undefined, 0, ...rest);
+        });
       try {
         const response = await call(LIST);
         expect(response.status).toBe(200);

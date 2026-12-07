@@ -5,6 +5,9 @@ import { NextIntlClientProvider } from "next-intl";
 import { Component, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { ErrorBoundary } from "@/shared/lib/errors/error-boundary";
+import { messages } from "@/test/render";
+
 /**
  * In Vitest `@sentry/nextjs` resolves to its server build, whose
  * ErrorBoundary is a pass-through; stand in a minimal boundary with the same
@@ -21,14 +24,14 @@ vi.mock("@sentry/nextjs", () => ({
     },
     { error: unknown }
   > {
-    state = { error: null as unknown };
+    override state = { error: null as unknown };
     static getDerivedStateFromError(error: unknown) {
       return { error };
     }
-    componentDidCatch(error: unknown) {
+    override componentDidCatch(error: unknown) {
       this.props.beforeCapture(scope, error);
     }
-    render() {
+    override render() {
       return this.state.error
         ? this.props.fallback({
             resetError: () => this.setState({ error: null }),
@@ -38,10 +41,7 @@ vi.mock("@sentry/nextjs", () => ({
   },
 }));
 
-import { ErrorBoundary } from "@/shared/lib/errors/error-boundary";
-import { messages } from "@/test/render";
-
-let shouldThrow: unknown = null;
+let shouldThrow: Error | null = null;
 function Widget() {
   if (shouldThrow) {
     throw shouldThrow;

@@ -8,5 +8,5 @@ val Project.versionCatalog: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 const val ANDROID_COMPILE_SDK = 37
-const val ANDROID_TARGET_SDK = 36
+const val ANDROID_TARGET_SDK = 37
 const val ANDROID_MIN_SDK = 26

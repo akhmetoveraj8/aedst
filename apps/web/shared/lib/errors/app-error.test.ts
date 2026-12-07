@@ -34,7 +34,7 @@ describe("toAppError", () => {
   });
 
   it("calls a transport failure while the browser is offline 'offline'", () => {
-    vi.stubGlobal("navigator", { ...navigator, onLine: false });
+    vi.stubGlobal("navigator", { onLine: false });
     expect(toAppError(new ConnectError("x", Code.Unavailable)).kind).toBe(
       "offline",
     );

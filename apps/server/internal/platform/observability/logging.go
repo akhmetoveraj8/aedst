@@ -42,7 +42,7 @@ func NewLoggerTo(w io.Writer, level, format, serviceName string, extra ...slog.H
 		handler = slog.NewJSONHandler(w, handlerOpts)
 	}
 
-	root := slog.Handler(handler)
+	root := handler
 	if len(extra) > 0 {
 		root = slog.NewMultiHandler(append([]slog.Handler{handler}, extra...)...)
 	}

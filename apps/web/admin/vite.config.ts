@@ -1,14 +1,16 @@
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+
 import babel from "@rolldown/plugin-babel";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+import { analyzer } from "vite-bundle-analyzer";
 
+import { unsetIfEmpty } from "../shared/env/unset-if-empty.ts";
 import { adminAliases } from "./vite.aliases.ts";
 
-const root = path.dirname(fileURLToPath(import.meta.url));
+const root = import.meta.dirname;
 
 // The shared kit reads its public settings as `process.env.NEXT_PUBLIC_<NAME>`
 // (shared/env/client.ts, validated once with Zod). The browser has no
@@ -40,7 +42,7 @@ export default defineConfig(({ mode }) => {
     }),
   );
   const uploadSourcemaps = Boolean(env["SENTRY_AUTH_TOKEN"]);
-  const releaseName = env["SENTRY_RELEASE"] || env["GITHUB_SHA"];
+  const releaseName = unsetIfEmpty(env["SENTRY_RELEASE"]) ?? env["GITHUB_SHA"];
 
   return {
     plugins: [
@@ -68,6 +70,15 @@ export default defineConfig(({ mode }) => {
             telemetry: false,
           })
         : null,
+      // `pnpm analyze` (`vite build --mode analyze`): a static treemap of the
+      // production chunks in dist/bundle-report.html, never opened or served.
+      mode === "analyze"
+        ? analyzer({
+            analyzerMode: "static",
+            fileName: "bundle-report",
+            openAnalyzer: false,
+          })
+        : null,
     ],
     resolve: { alias: adminAliases(root) },
     define,
@@ -85,7 +96,9 @@ export default defineConfig(({ mode }) => {
       fs: { allow: [path.resolve(root, "..")] },
       // /api/** (auth, rpc, healthz) is the BFF's.
       proxy: {
-        "/api": { target: env["ADMIN_BFF_URL"] || "http://localhost:3101" },
+        "/api": {
+          target: unsetIfEmpty(env["ADMIN_BFF_URL"]) ?? "http://localhost:3101",
+        },
       },
     },
   };

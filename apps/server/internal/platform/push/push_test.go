@@ -177,10 +177,13 @@ func fcmServiceAccountJSON(t *testing.T, tokenURI string) string {
 	}
 	der, _ := x509.MarshalPKCS8PrivateKey(rsaKey)
 	keyPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
-	raw, _ := json.Marshal(map[string]string{
+	raw, err := json.Marshal(map[string]string{
 		"type": "service_account", "project_id": "demo", "private_key_id": "k1",
 		"private_key": keyPEM, "client_email": "fcm@demo.iam.gserviceaccount.com", "token_uri": tokenURI,
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return string(raw)
 }
 

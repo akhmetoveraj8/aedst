@@ -22,6 +22,7 @@ Agent map: `docs/agent/INDEX.md` (read only the rows for your platform and task)
 |---|---|
 | Naming, file size | `CONVENTIONS.md` and `docs/agent/conventions/<platform>.md` |
 | Approved libraries, version policy, rejections | `docs/content/library-first.md` and `docs/content/library-first/<platform>.md` |
+| Which engine or product for a scenario (DB, cache, queue, search, media, SFU, proxy), native-first and scale triggers | `docs/content/engineering/technology-selection.mdx` (+ `-data`, `-media`, `-infra`, `-clients`) |
 | Decisions and "revisit when" | `docs/content/decisions.md` and `docs/content/decisions/<platform>.md` |
 | Quality bar: modern language features, API design, security, performance | `docs/agent/quality-bar.md` and `docs/content/engineering/` (skills `api-design`, `quality-pass`) |
 | UI kit parity, tokens | `docs/content/ui-kit.md`, `packages/design-tokens/README.md` |

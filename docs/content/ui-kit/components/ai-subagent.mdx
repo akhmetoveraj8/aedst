@@ -48,11 +48,10 @@ import {
   type AiSubagentTriggerProps,
 } from "@/shared/ui/ai-subagent";
 
-interface AiSubagentTriggerProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtHeader>,
-    "children"
-  > {
+interface AiSubagentTriggerProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "children"
+> {
   /** "Running the research agent" while it works, "Ran the research agent" when done. */
   title: string;
   icon?: IconSvgElement;

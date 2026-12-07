@@ -1,7 +1,8 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import common from "@i18n/common/en.json";
+
 import { describe, expect, it } from "vitest";
+
 import {
   i18nNamespaces,
   manifests,
@@ -9,6 +10,7 @@ import {
   navEntriesFor,
 } from "@/app/config/modules/registry";
 import { locales } from "@/shared/i18n/locales";
+import common from "@i18n/common/en.json";
 
 const root = path.resolve(import.meta.dirname, "../../../..");
 const modulesDir = path.join(root, "src/modules");
@@ -20,17 +22,17 @@ describe("module registry", () => {
     const onDisk = readdirSync(modulesDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
-      .sort();
-    expect(manifests.map((m) => m.id).sort()).toEqual(onDisk);
+      .toSorted();
+    expect(manifests.map((m) => m.id).toSorted()).toEqual(onDisk);
   });
 
   it("ships a catalogue in every locale for each declared namespace", () => {
-    for (const module of manifests) {
-      for (const namespace of module.i18nNamespaces) {
-        expect(namespace).toBe(module.id);
+    for (const manifest of manifests) {
+      for (const namespace of manifest.i18nNamespaces) {
+        expect(namespace).toBe(manifest.id);
         for (const locale of locales) {
           expect(
-            existsSync(path.join(sharedI18nDir, module.id, `${locale}.json`)),
+            existsSync(path.join(sharedI18nDir, manifest.id, `${locale}.json`)),
           ).toBe(true);
         }
       }

@@ -13,6 +13,7 @@ import { routing } from "@/shared/i18n/routing";
 export function createRequestConfig(
   loadMessages: (locale: Locale) => Promise<AbstractIntlMessages>,
 ) {
+  // oxlint-disable-next-line typescript/no-deprecated -- next/root-params needs the projects' root layouts moved under [locale] (app and marketing route trees, not shared); tracked as a migration, still supported in next-intl 4
   return getRequestConfig(async ({ requestLocale }) => {
     const requested = await requestLocale;
     const locale = hasLocale(routing.locales, requested)

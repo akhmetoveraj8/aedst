@@ -64,7 +64,7 @@ func (c Cursor) Encode() string {
 // request; a token minted for a different ordering is an error.
 func Decode(token, wantSort string) (*Cursor, error) {
 	if token == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // an empty token is the first page: (nil, nil) is the documented result
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {

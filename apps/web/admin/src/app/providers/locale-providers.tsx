@@ -3,6 +3,7 @@ import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import { IntlProvider } from "use-intl";
+
 import type { Session } from "@/app/auth/session";
 import { signInUrl } from "@/app/config/env";
 import { QueryProvider } from "@/app/providers/query-provider";

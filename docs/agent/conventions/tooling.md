@@ -1,10 +1,10 @@
 # Naming: enforcement tooling (linters and CI)
 
-Part of [CONVENTIONS.md](../../../CONVENTIONS.md). The snippets below are the intended lint configuration shape; the live configuration is in each app (`apps/web/biome.json`, `apps/server/.golangci.yml`, `apps/android/detekt.yml`, `apps/apple/.swiftlint.yml`, `apps/desktop/clippy.toml`). If a snippet and the live file disagree, the live file wins.
+Part of [CONVENTIONS.md](../../../CONVENTIONS.md). The snippets below are the intended lint configuration shape; the live configuration is in each app (`apps/web/oxlint.config.ts`, `apps/server/.golangci.yml`, `apps/android/detekt.yml`, `apps/apple/.swiftlint.yml`, `apps/desktop/clippy.toml`). If a snippet and the live file disagree, the live file wins.
 
 | Platform | Linter | What it covers automatically | What needs a CI script |
 |---|---|---|---|
-| Web | **Biome** (`biome.json`) | Formatting, `camelCase`/`PascalCase` for variables/types via `useNamingConvention`, import order | File names outside Biome's reach (framework route files, `.sh`-checked paths); Biome `useFilenamingConvention` already requires kebab-case for every `.ts`/`.tsx` |
+| Web | **Oxlint** (`oxlint.config.ts`) + **Oxfmt** (`.oxfmtrc.json`) | Formatting and import order (Oxfmt), `camelCase`/`PascalCase` for variables/types via `aedst/identifier-case` | File names outside Oxlint's reach (framework route files, `.sh`-checked paths); `unicorn/filename-case` (kebabCase) already requires kebab-case for every `.ts`/`.tsx` |
 | Server | **golangci-lint** (`revive`, `stylecheck`, `gofumpt`) | Export case, package names, `Err*` convention, formatting | `snake_case.go` file names (`revive` checks identifiers only, not files) |
 | Android | **ktlint** + **detekt** | `camelCase`/`PascalCase` for functions/classes/properties, import order, line length | `ViewModel`/`Repository`/`UseCase` suffixes, file name = class name, `snake_case` resources (`detekt` partially via `MatchingDeclarationName`) |
 | Apple | **SwiftLint** (+ swift-format) | `identifier_name`, `type_name`, modifier order | `View`/`ViewModel`/`Repository` suffixes, SPM module name, file name = type name |
@@ -12,34 +12,21 @@ Part of [CONVENTIONS.md](../../../CONVENTIONS.md). The snippets below are the in
 
 Bottom line: **linters cover what is visible inside one file's AST** (identifier case, order). **File, directory, module and resource names are mostly not checked by linters.** `scripts/check-naming.sh` closes that gap; it runs in pre-commit (`--staged`) and in CI (`task check:naming`). The script itself is the source of truth for the exact rules; read it rather than a copy.
 
-## Biome (`apps/web/biome.json`)
+## Oxlint + Oxfmt (`apps/web/oxlint.config.ts`, `apps/web/.oxfmtrc.json`)
 
-```jsonc
+Full setup (plugins, rules that are off on purpose, suppressions): [docs/content/web/linting.md](../../content/web/linting.md). Naming is scoped in `apps/web/lint/oxlint/project-overrides.ts`:
+
+```ts
 {
-  "linter": {
-    "rules": {
-      "style": {
-        "useNamingConvention": {
-          "level": "error",
-          "options": {
-            "strictCase": false,
-            "conventions": [
-              { "selector": { "kind": "function" }, "formats": ["camelCase", "PascalCase"] },
-              { "selector": { "kind": "typeLike" }, "formats": ["PascalCase"] },
-              { "selector": { "kind": "variable" }, "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"] },
-              { "selector": { "kind": "objectLiteralProperty" }, "formats": ["camelCase"] }
-            ]
-          }
-        },
-        "useFilenamingConvention": {
-          "level": "error",
-          "options": { "filenameCases": ["kebab-case"] }
-        }
-      }
-    }
-  }
+  files: ["*/src/**", "shared/**"],
+  rules: {
+    "aedst/identifier-case": "error",                            // lint/plugin/aedst-plugin.ts
+    "unicorn/filename-case": ["error", { case: "kebabCase" }],
+  },
 }
 ```
+
+TanStack Router route files (`*/src/app/routes/**`) are exempt from `unicorn/filename-case`, and `shared/ui/**` from `aedst/identifier-case`. Formatting (including import order) is Oxfmt.
 
 ## golangci-lint (`apps/server/.golangci.yml`)
 
@@ -129,7 +116,7 @@ Run together by `task check:gates`; each has a negative self-test. Per-platform 
 
 | Platform | Gates |
 |---|---|
-| Web | Biome `--error-on-warnings` (`noExplicitAny`, `noImportCycles`, `noProcessEnv`, `noRestrictedImports`, `noRestrictedElements`, naming), GritQL plugins `apps/web/shared/lint/*.grit`, `check:forms`, `check:colors`, `check:feature-boundaries`, `check:selftest` |
+| Web | Oxlint `--type-aware --deny-warnings` (`typescript/no-explicit-any`, `import/no-cycle`, `node/no-process-env`, `eslint/no-restricted-imports`, `aedst/no-raw-elements`, naming), project plugin `apps/web/lint/plugin/aedst-plugin.ts` (scoped in `apps/web/lint/oxlint/project-overrides.ts`), `oxfmt --check`, `check:forms`, `check:colors`, `check:feature-boundaries`, `check:selftest` |
 | Server | `architecturetest` (approved modules, layers, `*Tx` callers, Protovalidate conventions, event golden fixtures, raw SQL literals, migration module lists), golangci-lint (depguard, forbidigo, sloglint, exhaustive, spancheck, gosec, nilerr, nolintlint), `task server:lint:selftest` |
 | Android | detekt `ForbiddenImport` (+ `/MainThreadAndLogging`, `/OkHttpOutsideNetwork`, `/Material3Raw`), `ForbiddenMethodCall`, coroutines rules, compose-rules, type-resolved `detektDebug`, `lintDebug` with warningsAsErrors, `check-policies.sh`, `check-catalog-allowlist.sh`, `check-ui-tokens.sh`, `check-rpc-contract.sh`, `check-feature-boundaries.sh`, `koverVerifyDebug`, `scripts/test-gates.sh [--full]` |
 | Apple | SwiftLint `custom_rules` + static mirror, `check-dependencies.sh`, `check-apple-sensitive-apis.sh`, `i18n-apple-checks.mjs` |

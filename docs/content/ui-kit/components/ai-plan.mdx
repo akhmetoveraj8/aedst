@@ -52,8 +52,10 @@ interface AiPlanProps extends React.ComponentProps<typeof AiChainOfThought> {
   isStreaming?: boolean;
 }
 
-interface AiPlanTriggerProps
-  extends Omit<React.ComponentProps<typeof AiChainOfThoughtHeader>, "status"> {
+interface AiPlanTriggerProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "status"
+> {
   icon?: IconSvgElement;
 }
 

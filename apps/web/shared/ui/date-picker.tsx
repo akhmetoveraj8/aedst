@@ -88,10 +88,10 @@ function DatePicker({
         <Calendar
           mode="single"
           selected={selected}
-          defaultMonth={selected}
           onSelect={handleSelect}
-          locale={locale}
-          disabled={disabledDates}
+          {...(selected === undefined ? {} : { defaultMonth: selected })}
+          {...(locale === undefined ? {} : { locale })}
+          {...(disabledDates === undefined ? {} : { disabled: disabledDates })}
         />
       </PopoverContent>
     </Popover>

@@ -14,6 +14,11 @@ includes:
   server:
     taskfile: apps/server/Taskfile.yml
     dir: apps/server
+  # Desktop quality tooling (audit, machete, nextest, clippy-strict, coverage, mutants, miri, ...): the file
+  # lists its own tasks; build/lint/test/fmt/deny for desktop stay below (docs/content/desktop/quality-tooling.md).
+  desktop:
+    taskfile: apps/desktop/Taskfile.yml
+    dir: apps/desktop
 
 tasks:
   default:
@@ -316,7 +321,9 @@ tasks:
       - |
         echo "rustup toolchain install <version in apps/desktop/rust-toolchain.toml>"
         echo "task desktop:lint desktop:test desktop:build   # rustfmt, clippy -D warnings, cargo test, cargo build"
-        echo "task desktop:deny                                    # needs: cargo install --locked cargo-deny@0.20.2"
+        echo "task desktop:deny                                    # needs: cargo install --locked cargo-deny@0.22.3"
+        echo "task desktop:check   # gate set (lint, deny, audit, machete, nextest); tools: mise install in apps/desktop"
+        echo "Reports (manual/nightly): docs/content/desktop/quality-tooling.md"
         echo "bash apps/desktop/scripts/check-feature-boundaries.sh   # no cargo: crate boundaries, feature layout, approved crates, self-tests"
         echo "Linux needs Slint system libraries (fontconfig, xkbcommon, wayland): UNVERIFIED list, see desktop-ci.yml"
   deps:update:
@@ -409,11 +416,17 @@ tasks:
     cmds:
       - task: app:generate
   web:lint:
-    desc: Biome lint and typecheck of app, admin and marketing.
-    cmds:
-      - task: app:lint
-      - task: admin:lint
-      - task: marketing:lint
+    desc: Oxfmt format check, Oxlint (type-aware, every plugin) and tsc --noEmit over the whole web workspace (shared, app, admin, marketing, lint tooling).
+    dir: apps/web
+    cmds: ["pnpm lint", "pnpm typecheck"]
+  web:format:
+    desc: Format the web workspace with Oxfmt (imports, Tailwind classes and package.json sorted).
+    dir: apps/web
+    cmds: [pnpm format]
+  web:doctor:
+    desc: React Doctor health report of app, admin and marketing (React anti-patterns, performance, accessibility, dead code).
+    dir: apps/web
+    cmds: ["pnpm run check:react"]
   web:knip:
     desc: knip of app, admin and marketing.
     cmds:
@@ -495,7 +508,7 @@ tasks:
     dir: apps/web/app
     cmds: [pnpm build]
   app:lint:
-    desc: app Biome lint and TypeScript typecheck.
+    desc: app Oxfmt check, Oxlint (type-aware) and TypeScript typecheck.
     dir: apps/web/app
     cmds: ["pnpm lint", "pnpm typecheck"]
   app:knip:
@@ -521,7 +534,7 @@ tasks:
     dir: apps/web/admin
     cmds: [pnpm start]
   admin:lint:
-    desc: admin Biome lint and TypeScript typecheck.
+    desc: admin Oxfmt check, Oxlint (type-aware) and TypeScript typecheck.
     dir: apps/web/admin
     cmds: ["pnpm lint", "pnpm typecheck"]
   admin:knip:
@@ -563,7 +576,7 @@ tasks:
     dir: apps/web/marketing
     cmds: [pnpm test:e2e]
   marketing:lint:
-    desc: marketing Biome lint and TypeScript typecheck.
+    desc: marketing Oxfmt check, Oxlint (type-aware) and TypeScript typecheck.
     dir: apps/web/marketing
     cmds: ["pnpm lint", "pnpm typecheck"]
   marketing:knip:
@@ -581,9 +594,9 @@ tasks:
     dir: apps/android
     cmds: [make generate]
   android:lint:
-    desc: Android ktlint, detekt and Android Lint (needs JDK 21 and the Android SDK).
+    desc: Android ktlint, detekt, Android Lint and the Konsist architecture tests (needs JDK 21 and the Android SDK).
     dir: apps/android
-    cmds: ["./gradlew ktlintCheck detekt lintDebug"]
+    cmds: ["./gradlew ktlintCheck detekt lintDebug :konsist:test"]
   android:test:
     desc: Android JVM unit tests (testDebugUnitTest).
     dir: apps/android
@@ -681,7 +694,7 @@ tasks:
     dir: apps/gateway
     cmds:
       - |
-        command -v cargo-deny >/dev/null 2>&1 || { echo "SKIPPED: cargo-deny not installed (cargo install --locked cargo-deny@0.20.2)"; exit 0; }
+        command -v cargo-deny >/dev/null 2>&1 || { echo "SKIPPED: cargo-deny not installed (cargo install --locked cargo-deny@0.22.3)"; exit 0; }
         cargo deny check
 
   # --- desktop (Rust + Slint, ADR apps/desktop/docs/adr/0001; needs cargo) ---
@@ -717,5 +730,5 @@ tasks:
     dir: apps/desktop
     cmds:
       - |
-        command -v cargo-deny >/dev/null 2>&1 || { echo "SKIPPED: cargo-deny not installed (cargo install --locked cargo-deny@0.20.2)"; exit 0; }
+        command -v cargo-deny >/dev/null 2>&1 || { echo "SKIPPED: cargo-deny not installed (cargo install --locked cargo-deny@0.22.3)"; exit 0; }
         cargo deny check

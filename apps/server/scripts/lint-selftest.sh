@@ -22,8 +22,10 @@ while IFS= read -r f; do
   copies+=("$dest")
 done < <(find "$src" -name '*.go.txt')
 
+# --uniq-by-line=false: two linters often flag the same fixture line (revive
+# unnecessary-stmt and exhaustive on one switch); the default keeps only one.
 run_lint() {
-  golangci-lint run --timeout 10m --max-issues-per-linter 0 --max-same-issues 0 \
+  golangci-lint run --timeout 10m --max-issues-per-linter 0 --max-same-issues 0 --uniq-by-line=false \
     ./internal/modules/zzlintcheck/... ./internal/platform/zzlintcheck/... 2>&1
 }
 out="$(run_lint)"

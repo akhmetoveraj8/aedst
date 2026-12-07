@@ -18,18 +18,18 @@ export function ImageViewer({ media, alt }: { media: Media; alt: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
-      <p className="text-muted-foreground text-sm" role="status">
+      <p className="text-sm text-muted-foreground" role="status">
         {t("imageError")}
       </p>
     );
   }
   return (
-    // biome-ignore lint/performance/noImgElement: presigned/signed delivery URLs expire; next/image would cache dead links
+    // oxlint-disable-next-line nextjs/no-img-element -- presigned/signed delivery URLs expire; next/image would cache dead links
     <img
       src={media.url || pickImageUrl(media, "card_400")}
       alt={alt}
-      width={media.width || undefined}
-      height={media.height || undefined}
+      width={media.width > 0 ? media.width : undefined}
+      height={media.height > 0 ? media.height : undefined}
       decoding="async"
       onError={() => setFailed(true)}
       className="max-h-[75vh] w-full rounded-md object-contain"

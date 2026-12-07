@@ -1,5 +1,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
+import type * as Sentry from "@sentry/nextjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { reportError } from "@/shared/lib/errors/report-error";
 
 const sentry = vi.hoisted(() => {
   const scope = {
@@ -16,12 +19,10 @@ const sentry = vi.hoisted(() => {
   };
 });
 vi.mock("@sentry/nextjs", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sentry/nextjs")>()),
+  ...(await importOriginal<typeof Sentry>()),
   captureException: sentry.captureException,
   withScope: sentry.withScope,
 }));
-
-import { reportError } from "@/shared/lib/errors/report-error";
 
 beforeEach(() => {
   vi.clearAllMocks();

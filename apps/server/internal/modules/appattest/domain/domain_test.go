@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -87,11 +88,11 @@ func TestKeyID_RoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	point := append([]byte{0x04}, append(priv.X.FillBytes(make([]byte, 32)), priv.Y.FillBytes(make([]byte, 32))...)...)
-	if want := sha256.Sum256(point); string(id) != string(want[:]) {
+	if want := sha256.Sum256(point); !bytes.Equal(id, want[:]) {
 		t.Error("key id is not SHA-256 of the uncompressed X9.62 point")
 	}
 	back, err := domain.DecodeKeyID(base64.StdEncoding.EncodeToString(id))
-	if err != nil || string(back) != string(id) {
+	if err != nil || !bytes.Equal(back, id) {
 		t.Errorf("round trip = %x %v", back, err)
 	}
 	// 32 bytes encode to 43 characters + "="; the last character carries two padding bits that
@@ -124,7 +125,7 @@ func TestParseAuthData(t *testing.T) {
 	prod := [16]byte{'a', 'p', 'p', 'a', 't', 't', 'e', 's', 't'}
 	id := []byte{1, 2, 3}
 	ad, err := domain.ParseAttestationAuthData(authData(0, 0x40, prod, id))
-	if err != nil || ad.Counter != 0 || string(ad.CredentialID) != string(id) || !ad.HasCredential {
+	if err != nil || ad.Counter != 0 || !bytes.Equal(ad.CredentialID, id) || !ad.HasCredential {
 		t.Fatalf("= %+v %v", ad, err)
 	}
 	for name, b := range map[string][]byte{

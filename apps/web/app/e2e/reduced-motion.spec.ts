@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 // See src/app/styles/globals.css (prefers-reduced-motion). Browsers serialise the
-// 0.00001s override differently (`1e-05s` vs `0.00001s`), so compare numbers.
-const seconds = (value: string) => Number.parseFloat(value);
+// 0.00001s override differently (`1e-05s` vs `0.00001s`), so compare numbers
+// (computed durations always carry the `s` unit).
+const seconds = (value: string) => Number(value.replace(/s$/u, ""));
 test.describe("prefers-reduced-motion: reduce", () => {
   test.use({ reducedMotion: "reduce" });
 

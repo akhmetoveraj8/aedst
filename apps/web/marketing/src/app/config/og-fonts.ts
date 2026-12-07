@@ -5,7 +5,7 @@ import path from "node:path";
  * Fonts for `next/og` (satori). Satori's built-in font is Latin only, so the
  * Cyrillic (ru, tg) and Arabic (ar) cards need real glyphs. satori reads
  * ttf/otf/woff but NOT woff2, hence the `.woff` files of the OFL-licensed
- * @fontsource packages. Several files share one family name: satori falls
+ * `@fontsource` packages. Several files share one family name: satori falls
  * back across them glyph by glyph. `cyrillic-ext` carries the Tajik letters
  * (U+0493 U+04E3 U+049B U+04EF U+04B3 U+04B7). Arabic uses IBM Plex Sans Arabic because satori's
  * parser cannot read the GSUB lookups of the Noto Sans/Kufi/Naskh families
@@ -33,7 +33,7 @@ async function load(file: string, weight: 400 | 700): Promise<OgFont> {
   const data = buffer.buffer.slice(
     buffer.byteOffset,
     buffer.byteOffset + buffer.byteLength,
-  ) as ArrayBuffer;
+  );
   return { name: FAMILY, data, weight, style: "normal" };
 }
 

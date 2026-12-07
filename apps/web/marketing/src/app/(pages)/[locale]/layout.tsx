@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+
 import { fontArabic, fontSans } from "@/app/config/fonts";
 import { JsonLd } from "@/app/config/json-ld";
 import { buildVerification, siteConfig } from "@/app/config/seo";
@@ -38,7 +39,7 @@ export async function generateMetadata({
       siteName: t("appName"),
       title: t("appName"),
       description: t("appDescription"),
-      locale: locale,
+      locale,
       url: `/${locale}`,
     },
     twitter: {
@@ -58,6 +59,7 @@ export default async function RootLayout({
   params,
 }: LayoutProps<"/[locale]">) {
   const locale = requireLocale((await params).locale);
+  // oxlint-disable-next-line typescript/no-deprecated -- next-intl root-params migration is a separate change (docs/content/decisions/web.md)
   setRequestLocale(locale);
 
   const t = await getTranslations({ locale, namespace: "common" });
@@ -83,7 +85,7 @@ export default async function RootLayout({
         <JsonLd data={graph(organization(), webSite({ inLanguage: locale }))} />
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground"
+          className="sr-only focus:not-sr-only focus:fixed focus:inset-s-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground"
         >
           {t("a11y.skipToContent")}
         </a>

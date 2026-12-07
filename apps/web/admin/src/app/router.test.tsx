@@ -10,7 +10,8 @@ function stubSession(roles: string[] | null) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input).endsWith("/api/auth/session")) {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.endsWith("/api/auth/session")) {
         return roles
           ? Response.json({ authenticated: true, email: "a@b.c", roles })
           : new Response(null, { status: 401 });

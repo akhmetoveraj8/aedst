@@ -1,0 +1,124 @@
+---
+title: "Technology selection: media and realtime"
+description: "Scenario table for images, placeholders, video encoding and delivery, live streaming, calls and push: default, scale-up choice, trigger and what to avoid."
+---
+
+# Technology selection: media and realtime
+
+Rules and status words: [Technology selection standard](technology-selection.mdx). Media is usually
+the largest line of the hardware and bandwidth bill, so the order here is: send fewer bytes
+(modern codecs), do the work once (cache renditions at the edge), then use the cheapest hardware
+that does it (GPU or hardware encoders).
+
+## Images
+
+| Scenario | Default | Scale-up | Trigger to move | Avoid |
+|---|---|---|---|---|
+| Ingest: validate, strip metadata, auto-orient, cap pixels | **libvips** [C] through govips at ingest, Adopted ([ADR-0015](../decisions/0015-govips-and-imgproxy-media-pipeline.md)) | Dedicated media worker Deployment (River queue `media`) | Media jobs starve other queues ([scaling guide](../server/scaling.md)) | ImageMagick [slower, larger memory, long security history]; `golang.org/x/image`; pre-generated renditions for every size |
+| Resize and format on delivery | **imgproxy** [Go around libvips] behind a CDN, Adopted | More imgproxy replicas; cache hit ratio first | CDN hit ratio below ~95 % or imgproxy CPU saturated | Resizing in the API process; resizing in the browser |
+| Formats | **AVIF** first, **WebP** second, JPEG fallback, chosen by `Accept`; HEIC accepted at upload and converted | JPEG XL when the target browsers support it | Browser support data, not hype | PNG for photos; GIF for animation (use video) |
+| Placeholder while loading | **ThumbHash** (keeps aspect ratio and alpha, about 25 bytes) stored with the media row | n/a | n/a | BlurHash for new code (no alpha, no aspect ratio); a blurred base64 JPEG in every response |
+
+<Flow
+  direction="LR"
+  height={330}
+  caption="Image path: sanitize once at ingest, resize on demand at delivery, cache at the edge."
+  nodes={[
+    { id: "c", label: "Client", sub: "compresses before upload", x: 0, y: 120, kind: "external", desc: "Android ImageDecoder, Apple ImageIO, Web OffscreenCanvas shrink the photo first." },
+    { id: "s3in", label: "Object storage", sub: "presigned PUT", x: 240, y: 120, kind: "adopted", desc: "Bytes never pass through the API." },
+    { id: "job", label: "River media job", sub: "own queue", x: 480, y: 20, kind: "adopted", desc: "Runs on a dedicated worker Deployment when media starves other jobs." },
+    { id: "vips", label: "libvips via govips", sub: "C: strip, orient, cap pixels", x: 720, y: 20, kind: "adopted", desc: "Sanitizes the original once; stores ThumbHash with the row." },
+    { id: "imgp", label: "imgproxy", sub: "AVIF, WebP, JPEG by Accept", x: 480, y: 220, kind: "adopted", desc: "Resizes on request; never the same operation as ingest (ADR-0015)." },
+    { id: "cdn", label: "CDN", sub: "caches each rendition", x: 720, y: 220, kind: "external", desc: "Hit ratio above ~95 % before adding imgproxy replicas." },
+    { id: "im", label: "ImageMagick", sub: "slower, more memory", x: 960, y: 20, kind: "avoid", desc: "Long security history and higher cost per image." },
+  ]}
+  edges={[
+    { from: "c", to: "s3in", label: "upload" },
+    { from: "s3in", to: "job", label: "complete" },
+    { from: "job", to: "vips" },
+    { from: "vips", to: "im", label: "not this", dashed: true },
+    { from: "s3in", to: "imgp", label: "source" },
+    { from: "imgp", to: "cdn" },
+  ]}
+/>
+
+## Video
+
+| Scenario | Default | Scale-up | Trigger to move | Avoid |
+|---|---|---|---|---|
+| Video on demand: encode | **FFmpeg** [C] with **H.264** (x264) as the universal rendition | Add **AV1** with **SVT-AV1** [C] for popular videos and **HEVC** (x265) for Apple HDR | AV1 costs much more CPU per encode than H.264 and saves roughly a third of the bytes or more: encode AV1 when the expected views make the bandwidth saving exceed the encode cost (per-title rule) | A hand-written encoder pipeline; encoding inside the API process |
+| Fast or live encode | FFmpeg with hardware encoders: **NVENC** (NVIDIA), Quick Sync / VA-API (Intel, AMD), VideoToolbox (Apple) | GPU worker pool per queue | Software encode cannot keep real time or its cost per minute is above the GPU's | Software AV1 for live |
+| Packaging and delivery | **CMAF** segments, one set of files served as both **HLS** and **DASH**, adaptive bitrate ladder per title, CDN | Per-title or per-scene ladder | Bandwidth bill | Progressive MP4 for long videos; a separate file set per protocol |
+| Live streaming | Ingest over **SRT** or **WHIP** (WebRTC), transcode with FFmpeg on hardware encoders, deliver LL-HLS | WebRTC delivery (through the SFU) for sub-second latency | Interaction needs latency under ~2 s | RTMP for new ingest paths except legacy encoders |
+| Playback on clients | Platform players: Media3 ExoPlayer (Android), AVPlayer (Apple), native `<video>` plus an HLS library where Safari is not the browser (Web) | n/a | n/a | Custom player engines |
+
+<Flow
+  direction="LR"
+  height={380}
+  minimap
+  caption="Video on demand: one universal rendition always, better codecs where the views pay for them."
+  nodes={[
+    { id: "up", label: "Upload", sub: "presigned, object storage", x: 0, y: 150, kind: "adopted", desc: "Same upload path as images." },
+    { id: "ff", label: "FFmpeg workers", sub: "C, River queue", x: 230, y: 150, kind: "candidate", desc: "Encoding never runs in the API process." },
+    { id: "h264", label: "H.264 (x264)", sub: "every video", x: 470, y: 30, kind: "candidate", desc: "Plays everywhere; the safety net rendition." },
+    { id: "av1", label: "AV1 (SVT-AV1)", sub: "popular videos", x: 470, y: 150, kind: "candidate", desc: "About a third fewer bytes or more; costs much more CPU, so only when views amortize it." },
+    { id: "hevc", label: "HEVC (x265)", sub: "Apple HDR", x: 470, y: 270, kind: "candidate", desc: "For HDR on Apple devices." },
+    { id: "gpu", label: "NVENC / Quick Sync / VideoToolbox", sub: "hardware encode", x: 230, y: 300, width: 200, kind: "candidate", desc: "Live and fast paths; software AV1 is too slow for live." },
+    { id: "cmaf", label: "CMAF packaging", sub: "one set of segments", x: 720, y: 150, kind: "candidate", desc: "Served as both HLS and DASH; per-title bitrate ladder." },
+    { id: "cdn", label: "CDN", sub: "HLS + DASH", x: 950, y: 150, kind: "external", desc: "Players: Media3 ExoPlayer, AVPlayer, video element with an HLS library." },
+  ]}
+  edges={[
+    { from: "up", to: "ff" },
+    { from: "ff", to: "h264" },
+    { from: "ff", to: "av1", label: "views x saving > encode cost", trigger: true },
+    { from: "ff", to: "hevc", dashed: true },
+    { from: "ff", to: "gpu", label: "live or real time", trigger: true },
+    { from: "h264", to: "cmaf" },
+    { from: "av1", to: "cmaf" },
+    { from: "hevc", to: "cmaf" },
+    { from: "cmaf", to: "cdn" },
+  ]}
+/>
+
+## Calls and realtime media
+
+| Scenario | Default | Scale-up | Trigger to move | Avoid |
+|---|---|---|---|---|
+| One-to-one calls | **WebRTC** peer to peer, **coturn** [C] as STUN/TURN with short-lived credentials | Route through the SFU when either side is behind symmetric NAT often | TURN relay share and its bandwidth | A hand-written signalling crypto or media stack |
+| Group calls, rooms, webinars | **LiveKit** [Go, on Pion] as the SFU (Deferred, owner decision 2026-12-07, with **coturn**): official SDKs for Web, Android, Swift and Rust cover all five AEDST clients, so no client media code is hand-written | LiveKit cluster with region-aware routing | Room count or participants per room (load-test it) | MCU-style server mixing for normal rooms (cost grows with every participant) |
+| SFU with the tightest CPU budget | **mediasoup** [C++ worker, Rust or Node control] (Candidate) | n/a | Measured LiveKit CPU per participant is the cost driver **and** the team accepts writing its own client signalling for every platform | Choosing it only because it is C++: the client SDK cost usually outweighs the server CPU saving |
+| Chat and presence over WebSocket | The Rust **gateway** (Optional, experimental) with NATS JetStream ([ADR-0021](../../../apps/server/docs/adr/0021-nats-jetstream-and-rust-gateway.md)) | More gateway replicas | Connection count per node | Long-lived connections in the Go API process |
+
+<Flow
+  direction="LR"
+  height={340}
+  caption="Calls: the Go server decides who may join; media never touches it."
+  nodes={[
+    { id: "a", label: "Caller", sub: "LiveKit SDK on any client", x: 0, y: 30, kind: "external", desc: "Web, Android, Swift and Rust SDKs: no hand-written media code." },
+    { id: "b", label: "Other participants", x: 0, y: 220, kind: "external", desc: "Each sends one stream up and receives the streams it subscribes to." },
+    { id: "api", label: "Go server", sub: "issues room tokens", x: 270, y: 125, kind: "adopted", desc: "Authorization stays in Go; the SFU only checks the token." },
+    { id: "sfu", label: "LiveKit SFU", sub: "Go on Pion", x: 540, y: 30, kind: "deferred", desc: "Forwards streams without mixing: cost grows with streams, not with mixing work." },
+    { id: "turn", label: "coturn", sub: "C, TURN relay", x: 540, y: 220, kind: "deferred", desc: "Relays media for clients behind strict NAT; short-lived credentials." },
+    { id: "ms", label: "mediasoup", sub: "C++ worker", x: 810, y: 30, kind: "candidate", desc: "Only if LiveKit CPU per participant is the measured cost driver and own signalling is accepted on every platform." },
+  ]}
+  edges={[
+    { from: "a", to: "api", label: "join" },
+    { from: "b", to: "api", label: "join" },
+    { from: "a", to: "sfu", label: "WebRTC" },
+    { from: "b", to: "turn", label: "strict NAT", dashed: true },
+    { from: "turn", to: "sfu" },
+    { from: "sfu", to: "ms", label: "SFU CPU is the cost", trigger: true },
+  ]}
+/>
+
+## Push notifications
+
+| Channel | Choice | Status |
+|---|---|---|
+| Apple devices | **APNs** directly (apns2 on the server) | Adopted |
+| Android | **FCM HTTP v1** directly | Adopted |
+| Web | **Web Push** with VAPID | Adopted |
+| Desktop | Native OS notifications fed by the realtime channel | See [decisions/desktop](../decisions/desktop.md) |
+
+Third-party push aggregators (OneSignal and similar) are avoided: one more processor of user data
+and no performance gain. Canonical rules: [push notifications](../server/push.md).

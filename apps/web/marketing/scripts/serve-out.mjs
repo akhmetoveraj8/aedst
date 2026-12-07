@@ -24,7 +24,7 @@ const { common, fallbackCsp, pages } = JSON.parse(
 );
 
 // URL locales; each is also the BCP 47 tag Accept-Language uses.
-const LOCALES = ["en", "ru", "tg", "uz", "ar"];
+const LOCALES = new Set(["en", "ru", "tg", "uz", "ar"]);
 // Tajik used the country code `/tj` before 2026-11-29; old links move to `/tg`.
 const LEGACY_PREFIX = /^\/tj(?=\/|$)/;
 const TYPES = {
@@ -44,7 +44,7 @@ const TYPES = {
 /** First listed language wins (browsers list by preference). */
 function negotiateLocale(header = "") {
   const first = header.split(",")[0]?.trim().toLowerCase().split(/[-;]/)[0];
-  return LOCALES.includes(first) ? first : "en";
+  return LOCALES.has(first) ? first : "en";
 }
 
 function send(res, status, headers, file) {
@@ -58,7 +58,7 @@ function send(res, status, headers, file) {
 
 function notFound(res, pathname) {
   const first = pathname.split("/")[1];
-  const locale = LOCALES.includes(first) ? first : "en";
+  const locale = LOCALES.has(first) ? first : "en";
   const page = pages[`/${locale}/404`];
   send(
     res,

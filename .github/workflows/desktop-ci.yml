@@ -27,7 +27,7 @@ defaults:
 env:
   CARGO_TERM_COLOR: always
   # Version of cargo-deny (crates.io, verified 2026-11-01).
-  CARGO_DENY_VERSION: "0.20.2"
+  CARGO_DENY_VERSION: "0.22.3"
 
 jobs:
   # Static gates that need no Rust toolchain (bash + node): crate boundaries and feature layout (D1-D6), approved
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Toolchain comes from rust-toolchain.toml (rustup is preinstalled on the runner).
       # buf (pinned in the repo-root mise.toml) builds the descriptor set that aedst-contract compiles.
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: buf
           cache: true
@@ -70,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # buf (pinned in the repo-root mise.toml) builds the descriptor set that aedst-contract compiles.
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: buf
           cache: true
@@ -89,7 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # buf (pinned in the repo-root mise.toml) builds the descriptor set that aedst-contract compiles.
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: buf
           cache: true

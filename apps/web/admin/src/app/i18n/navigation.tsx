@@ -1,3 +1,4 @@
+/* oxlint-disable react/only-export-components -- tsconfig/Vite alias target for `@/shared/i18n/navigation`: one module must mirror next-intl's createNavigation exports (Link plus hooks and functions) */
 import {
   Link as RouterLink,
   redirect as routerRedirect,
@@ -43,10 +44,8 @@ export function Link({ href, locale, target, ...props }: LinkProps) {
   const url = new URL(localize(href, locale ?? active), "http://local");
   return (
     <RouterLink
-      to={url.pathname as never}
-      {...(url.search
-        ? { search: Object.fromEntries(url.searchParams) as never }
-        : {})}
+      to={url.pathname}
+      {...(url.search ? { search: Object.fromEntries(url.searchParams) } : {})}
       {...(target === undefined ? {} : { target })}
       {...props}
     />
@@ -78,8 +77,8 @@ export function useRouter() {
           "http://local",
         );
         void router.preloadRoute({
-          to: target.pathname as never,
-          search: Object.fromEntries(target.searchParams) as never,
+          to: target.pathname,
+          search: Object.fromEntries(target.searchParams),
         });
       },
     }),
@@ -95,6 +94,7 @@ export function redirect({
   href: string;
   locale: Locale;
 }): never {
+  // oxlint-disable-next-line typescript/only-throw-error -- TanStack Router control flow: a thrown Redirect; the seam's signature returns `never`
   throw routerRedirect({ href: localize(href, locale) });
 }
 

@@ -7,14 +7,14 @@ export function HighlightedText({ text }: { text: string }) {
       {splitHighlights(text).map((segment, index) =>
         segment.match ? (
           <mark
-            // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and never reorder
+            // oxlint-disable-next-line react/no-array-index-key -- segments are positional and never reorder
             key={index}
             className="rounded-sm bg-warning/30 px-0.5 text-foreground"
           >
             {segment.text}
           </mark>
         ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and never reorder
+          // oxlint-disable-next-line react/no-array-index-key -- segments are positional and never reorder
           <span key={index}>{segment.text}</span>
         ),
       )}

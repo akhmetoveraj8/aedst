@@ -1,7 +1,7 @@
 const FALLBACK = "/tasks";
 
-// biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control chars is the point
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+// oxlint-disable-next-line eslint/no-control-regex -- rejecting control chars is the point
+const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
 
 function isUnsafe(path: string): boolean {
   return (

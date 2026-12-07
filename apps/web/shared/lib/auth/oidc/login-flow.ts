@@ -1,5 +1,4 @@
 import "server-only";
-
 import * as oauth from "oauth4webapi";
 
 import type { AuthErrorCode } from "@/shared/lib/auth/auth-errors";
@@ -154,7 +153,11 @@ export async function completeLogin({
       response,
       { expectedNonce: pre.nonce, requireIdToken: true },
     );
-    await verifyIdTokenSignature(config, server, response, result, deps);
+    await verifyIdTokenSignature(
+      config,
+      { server, response, tokens: result },
+      deps,
+    );
 
     // apps/server verifies JWTs offline; an opaque token would 401 every call.
     if (result.access_token.split(".").length !== 3) {

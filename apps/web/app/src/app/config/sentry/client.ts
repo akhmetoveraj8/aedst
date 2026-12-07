@@ -40,9 +40,8 @@ export function initSentryClient() {
 }
 
 export async function enableSessionReplay() {
-  const { addIntegration, getClient, replayIntegration } = await import(
-    "@sentry/nextjs"
-  );
+  const { addIntegration, getClient, replayIntegration } =
+    await import("@sentry/nextjs");
   if (getClient() && !getClient()?.getIntegrationByName("Replay")) {
     addIntegration(
       replayIntegration({

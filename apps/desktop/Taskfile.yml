@@ -1,0 +1,132 @@
+# Quality tooling of the Rust + Slint desktop workspace (docs/content/desktop/quality-tooling.md). Included by the
+# root Taskfile.yml under the `desktop` namespace, so run `task desktop:<name>` from the repo root; build, lint,
+# test, fmt and deny stay in the root file. Tool versions: apps/desktop/mise.toml (`mise install` here).
+# Every task prints SKIPPED when its tool is missing. WRITTEN 2026-12-07 WITHOUT A RUST TOOLCHAIN: no task here
+# has ever run (UNVERIFIED).
+version: "3"
+
+vars:
+  # Crates without FFI (no Slint, SQLite or OS stores), so Miri and the sanitizers can run their tests.
+  PURE_CRATES: aedst-common aedst-navigation
+
+tasks:
+  # --- gates: fast and deterministic (cargo-audit fetches the advisory database) ---
+  check:
+    desc: "Desktop gate set: fmt + curated clippy, cargo-deny, cargo-audit, cargo-machete, nextest (each SKIPPED without its tool)."
+    cmds:
+      - task: :desktop:lint
+      - task: :desktop:deny
+      - task: audit
+      - task: machete
+      - task: nextest
+
+  audit:
+    desc: cargo-audit (RustSec). Ignores exactly the advisories deny.toml ignores, read from that file.
+    cmds:
+      - |
+        command -v cargo-audit >/dev/null 2>&1 || { echo "SKIPPED: cargo-audit not installed (mise install, apps/desktop)"; exit 0; }
+        ignores=$(grep -oE 'RUSTSEC-[0-9]{4}-[0-9]{4}' deny.toml | sort -u | sed 's/^/--ignore /' | tr '\n' ' ')
+        cargo audit --deny yanked $ignores
+
+  machete:
+    desc: cargo-machete (dependencies declared by a member crate but never used).
+    cmds:
+      - |
+        command -v cargo-machete >/dev/null 2>&1 || { echo "SKIPPED: cargo-machete not installed (mise install, apps/desktop)"; exit 0; }
+        cargo machete
+
+  nextest:
+    desc: cargo-nextest over the workspace (process per test), then doctests (nextest does not run them).
+    cmds:
+      - |
+        command -v cargo-nextest >/dev/null 2>&1 || { echo "SKIPPED: cargo-nextest not installed (mise install, apps/desktop)"; exit 0; }
+        cargo nextest run --workspace --no-fail-fast
+        cargo test --workspace --doc
+
+  # --- reports: manual or nightly, never part of desktop:check ---
+  clippy-strict:
+    desc: "Report only: clippy pedantic + nursery as warnings, grouped by lint (never fails)."
+    cmds:
+      - bash ../../scripts/rust/clippy-strict.sh apps/desktop
+
+  coverage:
+    desc: "cargo-llvm-cov over nextest: target/lcov.info (needs: rustup component add llvm-tools-preview)."
+    cmds:
+      - |
+        command -v cargo-llvm-cov >/dev/null 2>&1 || { echo "SKIPPED: cargo-llvm-cov not installed"; exit 0; }
+        cargo llvm-cov nextest --workspace --lcov --output-path target/lcov.info
+        cargo llvm-cov report --summary-only
+
+  mutants:
+    desc: "cargo-mutants (slow; nightly job). PACKAGE=<crate> narrows it, e.g. PACKAGE=aedst-outbox."
+    cmds:
+      - |
+        command -v cargo-mutants >/dev/null 2>&1 || { echo "SKIPPED: cargo-mutants not installed"; exit 0; }
+        cargo mutants {{if .PACKAGE}}--package {{.PACKAGE}}{{else}}--workspace{{end}} --test-tool nextest
+
+  vet:
+    desc: cargo-vet supply-chain audits; SKIPPED until `cargo vet init` has been accepted by the owner.
+    cmds:
+      - |
+        command -v cargo-vet >/dev/null 2>&1 || { echo "SKIPPED: cargo-vet not installed"; exit 0; }
+        [ -d supply-chain ] || { echo "SKIPPED: no supply-chain/ (cargo vet init is an owner decision, quality-tooling.md)"; exit 0; }
+        cargo vet --locked
+
+  geiger:
+    desc: cargo-geiger unsafe-usage report for the shipped binary's dependency tree.
+    cmds:
+      - |
+        command -v cargo-geiger >/dev/null 2>&1 || { echo "SKIPPED: cargo-geiger not installed"; exit 0; }
+        cargo geiger --package aedst-desktop --output-format GitHubMarkdown
+
+  bloat:
+    desc: cargo-bloat (biggest crates in the release binary) and cargo-llvm-lines (generic code size).
+    cmds:
+      - |
+        command -v cargo-bloat >/dev/null 2>&1 || { echo "SKIPPED: cargo-bloat not installed"; exit 0; }
+        cargo bloat --release --package aedst-desktop --crates -n 30
+        command -v cargo-llvm-lines >/dev/null 2>&1 || { echo "SKIPPED: cargo-llvm-lines not installed"; exit 0; }
+        cargo llvm-lines --release --package aedst-desktop --bin aedst-desktop | head -n 40
+
+  # --- nightly toolchain (`rustup toolchain install nightly`; not the pinned stable) ---
+  udeps:
+    desc: cargo-udeps (unused dependencies, compiler-accurate; needs nightly).
+    cmds:
+      - |
+        command -v cargo-udeps >/dev/null 2>&1 || { echo "SKIPPED: cargo-udeps not installed"; exit 0; }
+        cargo +nightly udeps --workspace --all-targets
+
+  miri:
+    desc: "Miri over the FFI-free crates (PURE_CRATES). Needs: rustup +nightly component add miri."
+    cmds:
+      - |
+        command -v cargo >/dev/null 2>&1 || { echo "SKIPPED: cargo not installed (desktop:miri)"; exit 0; }
+        cargo +nightly miri --version >/dev/null 2>&1 || { echo "SKIPPED: miri not installed on nightly"; exit 0; }
+        for crate in {{.PURE_CRATES}}; do cargo +nightly miri test --package "$crate"; done
+
+  sanitize:
+    desc: "AddressSanitizer test run over PURE_CRATES (Linux x86_64, nightly + rust-src). SANITIZER=thread for TSan."
+    platforms: [linux]
+    cmds:
+      - |
+        command -v cargo >/dev/null 2>&1 || { echo "SKIPPED: cargo not installed (desktop:sanitize)"; exit 0; }
+        for crate in {{.PURE_CRATES}}; do
+          RUSTFLAGS="-Zsanitizer={{.SANITIZER | default "address"}}" RUSTDOCFLAGS="-Zsanitizer={{.SANITIZER | default "address"}}" \
+            cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu --package "$crate"
+        done
+
+  fuzz:
+    desc: "cargo-fuzz (libFuzzer, nightly). TARGET=<name> runs one target for 60 s; SKIPPED until a fuzz/ crate exists."
+    cmds:
+      - |
+        command -v cargo-fuzz >/dev/null 2>&1 || { echo "SKIPPED: cargo-fuzz not installed"; exit 0; }
+        [ -d fuzz ] || { echo "SKIPPED: no fuzz/ crate yet (quality-tooling.md, Fuzzing)"; exit 0; }
+        cargo +nightly fuzz run {{.TARGET}} -- -max_total_time=60
+
+  # --- Slint ---
+  slint-view:
+    desc: "slint-viewer with live reload. FILE=<path> (default the kit gallery); the @aedst-ui library is mapped."
+    cmds:
+      - |
+        command -v slint-viewer >/dev/null 2>&1 || { echo "SKIPPED: slint-viewer not installed (mise install, apps/desktop)"; exit 0; }
+        slint-viewer --auto-reload -L aedst-ui=crates/aedst-ui/ui/lib.slint {{.FILE | default "crates/aedst-ui/ui/gallery.slint"}}

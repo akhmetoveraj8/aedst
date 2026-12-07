@@ -29,13 +29,6 @@ type MediaReadyEvent struct {
 	Version int `json:"version"`
 }
 
-// Each payload names the event type and version it is published as
-// (events.Payload), so a producer cannot mislabel one.
-func (MediaReadyEvent) EventType() string      { return MediaReadyEventType }
-func (MediaReadyEvent) EventVersion() uint32   { return MediaReadyEventVersion }
-func (MediaDeletedEvent) EventType() string    { return MediaDeletedEventType }
-func (MediaDeletedEvent) EventVersion() uint32 { return MediaDeletedEventVersion }
-
 // MediaDeletedEvent is the payload of MediaDeletedEventType.
 type MediaDeletedEvent struct {
 	MediaID   string    `json:"media_id"`
@@ -43,3 +36,10 @@ type MediaDeletedEvent struct {
 	DeletedAt time.Time `json:"deleted_at"`
 	Version   int       `json:"version"`
 }
+
+// Each payload names the event type and version it is published as
+// (events.Payload), so a producer cannot mislabel one.
+func (MediaReadyEvent) EventType() string      { return MediaReadyEventType }
+func (MediaReadyEvent) EventVersion() uint32   { return MediaReadyEventVersion }
+func (MediaDeletedEvent) EventType() string    { return MediaDeletedEventType }
+func (MediaDeletedEvent) EventVersion() uint32 { return MediaDeletedEventVersion }

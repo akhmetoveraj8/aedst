@@ -9,7 +9,7 @@
 // through CSS variables / Tailwind utilities (`bg-primary`, `var(--border)`),
 // so a theme change or dark mode never needs a code edit.
 //
-// Biome cannot express this (GritQL plugins match syntax nodes of one
+// A lint rule cannot express this (Oxlint rules match syntax nodes of one
 // language, not string contents across ts, tsx and css), so it is a script.
 //
 // Also fails on Tailwind default-palette utilities (bg-red-500, text-neutral-600,

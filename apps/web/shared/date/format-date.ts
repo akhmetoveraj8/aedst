@@ -35,20 +35,21 @@ const pending = new Map<Locale, Promise<void>>();
  * component suspended on it must not retry forever.
  */
 export function loadDateLocale(locale: Locale): Promise<void> {
-  if (loaded.has(locale)) {
+  if (locale === "en" || loaded.has(locale)) {
     return Promise.resolve();
   }
   let promise = pending.get(locale);
   if (!promise) {
-    promise = LOADERS[locale as Exclude<Locale, "en">]()
-      .catch(() => enUS)
-      .then((data) => {
-        loaded.set(locale, data);
-        pending.delete(locale);
-      });
+    promise = fetchDateLocale(locale);
     pending.set(locale, promise);
   }
   return promise;
+}
+
+async function fetchDateLocale(locale: Exclude<Locale, "en">): Promise<void> {
+  const data = await LOADERS[locale]().catch(() => enUS);
+  loaded.set(locale, data);
+  pending.delete(locale);
 }
 
 /**
@@ -86,7 +87,7 @@ export function formatDateInputValue(date: Date): string {
  * inverse of formatDateInputValue, so the day the user picked is the day
  * formatDate shows back in any time zone (UTC parsing shifted it one day in
  * zones west of UTC). The one sanctioned way to build a Date from a string:
- * `new Date(text)` is banned (Biome plugin lint/no-date-from-string.grit).
+ * `new Date(text)` is banned (Oxlint `aedst/no-date-from-string`).
  */
 export function parseDateInputValue(value: string): Date {
   return parse(value, "yyyy-MM-dd", new Date());

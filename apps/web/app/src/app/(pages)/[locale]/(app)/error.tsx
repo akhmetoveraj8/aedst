@@ -33,8 +33,8 @@ export default function AppError({
       role="alert"
       className="flex flex-col items-center gap-4 py-16 text-center"
     >
-      <h1 className="font-semibold text-xl">{t("errors.title")}</h1>
-      <p className="max-w-md text-muted-foreground text-sm">
+      <h1 className="text-xl font-semibold">{t("errors.title")}</h1>
+      <p className="max-w-md text-sm text-muted-foreground">
         {t("errors.generic")}
       </p>
       <Button onClick={reset}>{t("actions.tryAgain")}</Button>

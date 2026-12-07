@@ -29,9 +29,9 @@ let package = Package(
         .package(path: "../AedstCore"),
         .package(path: "../AedstTesting"),
         // Local SQLite persistence (replaces SwiftData). GRDB is kept for explicit
-        // versioned migrations and control over SQL/WAL, not for OS reach. Floor = latest stable (v7.12.0, verified 2026-11-04
-        // via the GitHub releases API); it needs swift-tools 6.1 (Xcode 16.3+; CI uses 26.x).
-        .package(url: "https://github.com/groue/GRDB.swift", from: "7.12.0"),
+        // versioned migrations and control over SQL/WAL, not for OS reach. Floor = latest stable (v7.12.1, verified 2026-12-07
+        // via git ls-remote --tags); it needs swift-tools 6.1 (Xcode 16.3+; CI uses 26.x).
+        .package(url: "https://github.com/groue/GRDB.swift", from: "7.12.1"),
     ],
     targets: [
         .target(

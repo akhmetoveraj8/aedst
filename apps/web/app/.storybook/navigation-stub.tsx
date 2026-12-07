@@ -20,6 +20,10 @@ export const usePathname = () => "/";
 export const redirect = noop;
 export const getPathname = ({ href }: { href: string }) => href;
 
-export function Link({ href, ...props }: ComponentProps<"a">) {
-  return <a href={href} {...props} />;
+export function Link({ href, children, ...props }: ComponentProps<"a">) {
+  return (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  );
 }

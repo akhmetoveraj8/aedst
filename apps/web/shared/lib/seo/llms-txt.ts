@@ -16,7 +16,7 @@ export function buildLlmsTxt({
   note,
 }: {
   site: { name: string; description: string; url: URL };
-  routes: readonly Pick<PublicRoute, "pathname" | "label">[];
+  routes: ReadonlyArray<Pick<PublicRoute, "pathname" | "label">>;
   note: string;
 }): string {
   const pages = routes.flatMap((route) =>

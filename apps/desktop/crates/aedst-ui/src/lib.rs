@@ -19,6 +19,11 @@ pub const UI_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/ui");
     missing_docs,
     clippy::all,
     clippy::pedantic,
+    clippy::nursery,
+    clippy::restriction,
+    missing_debug_implementations,
+    unreachable_pub,
+    unused_qualifications,
     clippy::unwrap_used,
     clippy::expect_used
 )]

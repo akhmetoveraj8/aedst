@@ -27,15 +27,15 @@ type Captured = {
 
 function serveTasks(
   respond: (input: Captured) => {
-    tasks: ReturnType<typeof makeTask>[];
+    tasks: Array<ReturnType<typeof makeTask>>;
     nextPageToken?: string;
   },
 ) {
   const requests: Captured[] = [];
   backend.use(
     rpc(TasksService.method.listTasks, (input) => {
-      requests.push(input as unknown as Captured);
-      return respond(input as unknown as Captured);
+      requests.push(input);
+      return respond(input);
     }),
   );
   return requests;
@@ -172,7 +172,7 @@ describe("TaskList", () => {
       );
 
       // The box is instant; nothing has been sent or written to the URL yet.
-      expect(requests.length).toBe(initial);
+      expect(requests).toHaveLength(initial);
       expect(updates).toEqual([]);
 
       await waitFor(

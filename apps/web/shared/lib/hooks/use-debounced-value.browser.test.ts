@@ -19,10 +19,14 @@ describe("useDebouncedValue", () => {
     );
 
     rerender({ value: "ab" });
-    act(() => vi.advanceTimersByTime(299));
+    act(() => {
+      vi.advanceTimersByTime(299);
+    });
     expect(result.current).toBe("a");
 
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(result.current).toBe("ab");
   });
 
@@ -34,11 +38,15 @@ describe("useDebouncedValue", () => {
 
     for (const value of ["h", "he", "hel", "hell", "hello"]) {
       rerender({ value });
-      act(() => vi.advanceTimersByTime(100));
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
     }
     expect(result.current).toBe("");
 
-    act(() => vi.advanceTimersByTime(300));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
     expect(result.current).toBe("hello");
   });
 });

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { CLIENT_ID, CLIENT_VERSION } from "@/shared/api/connect/client-id";

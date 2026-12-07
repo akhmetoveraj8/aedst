@@ -10,9 +10,10 @@
     "build": "vite build",
     "build:server": "node server/build.mjs",
     "build:all": "pnpm build && pnpm build:server",
+    "analyze": "vite build --mode analyze",
     "start": "node dist-server/main.mjs",
-    "lint": "biome check --error-on-warnings",
-    "lint:fix": "biome check --write",
+    "lint": "oxfmt --check . && oxlint --type-aware --deny-warnings .",
+    "lint:fix": "oxfmt . && oxlint --type-aware --fix .",
     "typecheck": "tsc --noEmit && pnpm typecheck:server",
     "typecheck:server": "tsc -p server/tsconfig.json",
     "test": "vitest run && pnpm test:server",
@@ -32,7 +33,9 @@
     "check:colors": "node ../shared/scripts/check-color-literals.mjs",
     "check:forms": "node ../shared/scripts/check-forms.mjs",
     "check:validation": "node ../shared/scripts/check-validation.mjs",
-    "check:selftest": "node ../shared/scripts/check-selftest.mjs"
+    "check:selftest": "node ../shared/scripts/check-selftest.mjs",
+    "format": "oxfmt .",
+    "check:react": "react-doctor . --no-score --no-supply-chain --blocking error --yes"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
@@ -63,7 +66,6 @@
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
     "@babel/core": "catalog:",
-    "@biomejs/biome": "catalog:",
     "@playwright/test": "catalog:",
     "@rolldown/plugin-babel": "catalog:",
     "@sentry/vite-plugin": "catalog:",
@@ -81,10 +83,15 @@
     "babel-plugin-react-compiler": "catalog:",
     "esbuild": "catalog:",
     "knip": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "react-doctor": "catalog:",
     "shadcn": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
+    "vite-bundle-analyzer": "catalog:",
     "vitest": "catalog:"
   }
 }

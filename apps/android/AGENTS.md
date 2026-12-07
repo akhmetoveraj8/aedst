@@ -46,7 +46,7 @@ Structure: Kotlin Multiplatform without an iOS target ([KMP structure](../../doc
 
 ## Gates (run before saying done)
 
-1. `task android:lint` (ktlintCheck, detekt, lintDebug) and `task android:test` (JVM unit tests; multiplatform modules run `allTests` under the same task name); `task android:build` for `assembleDebug`.
+1. `task android:lint` (ktlintCheck, detekt, lintDebug, Konsist `:konsist:test`) and `task android:test` (JVM unit tests; multiplatform modules run `allTests` under the same task name); `task android:build` for `assembleDebug`.
 2. From `apps/android`: `./scripts/check-feature-boundaries.sh` and `./scripts/check-policies.sh` (CI runs both; the latter also runs the catalog-allowlist, UI-token and RPC-contract gates). After touching a gate, run `./scripts/test-gates.sh` (`--full` adds detekt, Lint and Kover; CI runs it): it seeds one violation per gate and proves the gate fails. The gate list is in "Enforced gates" of [library-first/android](../../docs/content/library-first/android.md).
 3. `task check` from the repo root (naming, file size, colors, i18n, boundaries).
 4. `task android:androidtest` needs an emulator; if it did not run, say so.

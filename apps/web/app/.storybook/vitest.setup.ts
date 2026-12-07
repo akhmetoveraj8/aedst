@@ -13,6 +13,7 @@ if (import.meta.env.STORYBOOK_VISUAL) {
     const name = context.task.name;
     for (const theme of ["light", "dark"] as const) {
       root.classList.toggle("dark", theme === "dark");
+      // oxlint-disable-next-line vitest/no-standalone-expect -- the addon generates one test per story; this afterEach is the only per-story hook to attach the screenshot assertion to
       await expect.element(target).toMatchScreenshot(`${name}-${theme}`);
     }
     root.classList.remove("dark");

@@ -119,7 +119,7 @@ func majorLabel(version string, identified bool) string {
 		return "none"
 	}
 	major := strings.TrimPrefix(semver.Major(version), "v")
-	if len(major) == 0 || len(major) > 3 || strings.Trim(major, "0123456789") != "" {
+	if major == "" || len(major) > 3 || strings.Trim(major, "0123456789") != "" {
 		return "other"
 	}
 	return major

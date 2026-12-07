@@ -239,22 +239,18 @@ function Sidebar({
 
 `cva` axes: `variant` (`default`, `outline`); `size` (`default`, `sm`, `lg`).
 
-**Usage** (from the `Default` story):
+**Usage** (from the `SmallButtons` story):
 
 ```tsx
 <Sidebar {...args}>
-  <SidebarHeader>
-    <span className="px-2 text-sm font-semibold">AEDST</span>
-  </SidebarHeader>
-  <SidebarSeparator />
   <SidebarContent>
     <SidebarGroup>
-      <SidebarGroupLabel>Application</SidebarGroupLabel>
+      <SidebarGroupLabel>Compact</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          {navItems.map((item, index) => (
+          {navItems.map((item) => (
             <SidebarMenuItem key={item}>
-              <SidebarMenuButton isActive={index === 0}>
+              <SidebarMenuButton size="sm" variant="outline">
                 {item}
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -263,13 +259,6 @@ function Sidebar({
       </SidebarGroupContent>
     </SidebarGroup>
   </SidebarContent>
-  <SidebarFooter>
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <SidebarMenuButton>Sign out</SidebarMenuButton>
-      </SidebarMenuItem>
-    </SidebarMenu>
-  </SidebarFooter>
 </Sidebar>
 ```
 

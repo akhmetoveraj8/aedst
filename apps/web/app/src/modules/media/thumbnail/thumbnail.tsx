@@ -46,7 +46,7 @@ export function Thumbnail({
   }
   return (
     <span className="relative inline-flex">
-      {/* biome-ignore lint/performance/noImgElement: signed, pre-resized imgproxy URLs; next/image would cache expiring URLs */}
+      {/* oxlint-disable-next-line nextjs/no-img-element -- signed, pre-resized imgproxy URLs; next/image would cache expiring URLs */}
       <img
         src={src}
         alt={alt}
@@ -62,7 +62,7 @@ export function Thumbnail({
         style={{ width: size, height: size }}
       />
       {media.kind === MediaKind.VIDEO && (
-        <span className="absolute end-1 bottom-1 rounded bg-black/60 p-0.5 text-white">
+        <span className="absolute inset-e-1 bottom-1 rounded-sm bg-black/60 p-0.5 text-white">
           <HugeiconsIcon
             icon={Video01Icon}
             strokeWidth={2}

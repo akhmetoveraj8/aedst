@@ -192,7 +192,8 @@ func TestVerifyAttestation_CBORTagsAreRejected(t *testing.T) {
 
 func TestVerifyAttestation_DuplicateMapKeysAreRejected(t *testing.T) {
 	// {"fmt": "apple-appattest", "fmt": "apple-appattest", ...} must not be accepted.
-	obj := []byte{0xa4, 0x63, 'f', 'm', 't', 0x6f}
+	obj := make([]byte, 0, 41)
+	obj = append(obj, 0xa4, 0x63, 'f', 'm', 't', 0x6f)
 	obj = append(obj, "apple-appattest"...)
 	obj = append(obj, 0x63, 'f', 'm', 't', 0x6f)
 	obj = append(obj, "apple-appattest"...)

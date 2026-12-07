@@ -47,6 +47,7 @@ export function Uploader({ taskId }: { taskId?: string }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- drag-and-drop is a pointer-only shortcut; the label opens the file input, which is the keyboard path */}
       <Label
         htmlFor={inputId}
         onDragEnter={(event) => {
@@ -64,13 +65,13 @@ export function Uploader({ taskId }: { taskId?: string }) {
           accept(event.dataTransfer.files);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg font-normal leading-normal border-2 border-dashed p-6 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
+          "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center text-sm/normal font-normal transition-colors focus-within:ring-2 focus-within:ring-ring",
           dragging ? "border-primary bg-primary/5" : "hover:bg-muted",
         )}
       >
         <HugeiconsIcon icon={Upload04Icon} strokeWidth={2} className="size-6" />
         <span className="font-medium">{t("dropzone")}</span>
-        <span className="text-muted-foreground text-xs">{t("hint")}</span>
+        <span className="text-xs text-muted-foreground">{t("hint")}</span>
         {/* sr-only: the visible drop zone is the label itself */}
         <Input
           ref={inputRef}
@@ -135,7 +136,7 @@ function UploadRow({
           {item.file.name}
         </span>
         <span className="flex shrink-0 items-center gap-1">
-          <span className="text-muted-foreground text-xs" role="status">
+          <span className="text-xs text-muted-foreground" role="status">
             {t(`status.${item.status}`)}
           </span>
           {active && (
@@ -167,8 +168,8 @@ function UploadRow({
         />
       )}
       {item.status === "failed" && item.errorKey && (
-        <p role="alert" className="text-destructive text-xs">
-          {t(`errors.${item.errorKey}` as "errors.unknown")}
+        <p role="alert" className="text-xs text-destructive">
+          {t(`errors.${item.errorKey}`)}
         </p>
       )}
     </li>

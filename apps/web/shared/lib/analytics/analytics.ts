@@ -54,13 +54,36 @@ export type AnalyticsEvents = {
   };
 };
 
-/** Default values used whenever flags are unavailable (no key, no consent, offline). */
-export const FEATURE_FLAG_DEFAULTS = {
+const DEFAULTS = {
   "command-palette": true,
   "client-image-compression": true,
-} as const satisfies Record<string, boolean | string>;
+} satisfies Record<string, boolean | string>;
+
+// `satisfies` keeps the literal `true`; a flag's type is the kind of its default.
+type WidenFlags<T> = {
+  [K in keyof T]: T[K] extends boolean ? boolean : string;
+};
+
+/**
+ * Default values used whenever flags are unavailable (no key, no consent,
+ * offline). Not `as const`: a flag's type is its default's kind (boolean or
+ * string), since PostHog can turn a `true` default off.
+ */
+export const FEATURE_FLAG_DEFAULTS: Readonly<WidenFlags<typeof DEFAULTS>> =
+  DEFAULTS;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAG_DEFAULTS;
+
+/** A flag's value: the kind of its default (boolean or string). */
+export type FeatureFlagValue<F extends FeatureFlag> =
+  (typeof FEATURE_FLAG_DEFAULTS)[F];
+
+function isSameKind<F extends FeatureFlag>(
+  value: unknown,
+  fallback: (typeof FEATURE_FLAG_DEFAULTS)[F],
+): value is FeatureFlagValue<F> {
+  return typeof value === typeof fallback;
+}
 
 let client: PostHog | null = null;
 let loading: Promise<PostHog | null> | null = null;
@@ -207,13 +230,10 @@ export function subscribeToAnalytics(listener: () => void) {
 
 export function readFeatureFlag<F extends FeatureFlag>(
   flag: F,
-): (typeof FEATURE_FLAG_DEFAULTS)[F] {
+): FeatureFlagValue<F> {
   const value = client?.getFeatureFlag(flag);
   const fallback = FEATURE_FLAG_DEFAULTS[flag];
-  if (value === undefined || typeof value !== typeof fallback) {
-    return fallback;
-  }
-  return value as (typeof FEATURE_FLAG_DEFAULTS)[F];
+  return isSameKind<F>(value, fallback) ? value : fallback;
 }
 
 /** Test seam: forget the loaded SDK. */

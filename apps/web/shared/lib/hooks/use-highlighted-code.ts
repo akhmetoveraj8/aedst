@@ -14,7 +14,7 @@ interface HighlightedCode {
   /** The source lines the tokens were computed for. */
   lines: readonly string[];
   /** Tokens per line; `tokens[i]` belongs to `lines[i]`. */
-  tokens: readonly (readonly ThemedToken[])[];
+  tokens: ReadonlyArray<readonly ThemedToken[]>;
 }
 
 /**
@@ -43,24 +43,26 @@ function useHighlightedCode(
   const applied = React.useRef(0);
 
   React.useEffect(() => {
-    if (!active || grammar === undefined) {
+    // oxlint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- not an event: the effect loads Shiki and tokenizes asynchronously whenever the inputs change
+    if (!active) {
       return;
     }
     requested.current += 1;
     const request = requested.current;
     const source = code.replace(/\n$/, "");
 
-    import("@/shared/lib/code-highlight/highlighter")
-      .then(({ highlightToTokens }) => highlightToTokens(source, grammar))
-      .then((tokens) => {
-        if (request > applied.current) {
-          applied.current = request;
-          setResult({ grammar, lines: source.split("\n"), tokens });
-        }
-      })
-      .catch(() => {
-        // Highlighting is progressive enhancement: plain text stays.
-      });
+    const highlight = async () => {
+      const { highlightToTokens } =
+        await import("@/shared/lib/code-highlight/highlighter");
+      const tokens = await highlightToTokens(source, grammar);
+      if (request > applied.current) {
+        applied.current = request;
+        setResult({ grammar, lines: source.split("\n"), tokens });
+      }
+    };
+    highlight().catch(() => {
+      // Highlighting is progressive enhancement: plain text stays.
+    });
   }, [active, code, grammar]);
 
   return active && result?.grammar === grammar ? result : null;

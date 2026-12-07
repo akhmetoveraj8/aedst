@@ -95,19 +95,14 @@
    components that wait on them. */
 @media (prefers-reduced-motion: reduce) {
   html {
-    /* biome-ignore lint/complexity/noImportantStyles: must beat utility animation classes */
     scroll-behavior: auto !important;
   }
   *,
   *::before,
   *::after {
-    /* biome-ignore lint/complexity/noImportantStyles: must beat utility animation classes */
     animation-duration: 0.01ms !important;
-    /* biome-ignore lint/complexity/noImportantStyles: must beat utility animation classes */
     animation-iteration-count: 1 !important;
-    /* biome-ignore lint/complexity/noImportantStyles: must beat utility animation classes */
     transition-duration: 0.01ms !important;
-    /* biome-ignore lint/complexity/noImportantStyles: must beat utility animation classes */
     scroll-behavior: auto !important;
   }
 }

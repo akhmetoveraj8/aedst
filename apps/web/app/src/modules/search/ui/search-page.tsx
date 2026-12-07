@@ -5,10 +5,11 @@ import { useInfiniteQuery } from "@connectrpc/connect-query";
 import { skipToken } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useQueryStates } from "nuqs";
-import { useEffect, useId } from "react";
+import { type ReactNode, useEffect, useId } from "react";
+
 import {
+  isKindFilter,
   KIND_FILTERS,
-  type KindFilter,
   kindsFor,
   normalizeQuery,
   searchParsers,
@@ -75,9 +76,110 @@ export function SearchPage() {
     }
   }, [query, firstPageLoaded, total]);
 
+  let resultsView: ReactNode;
+  if (query === "") {
+    resultsView = (
+      <p className="text-sm text-muted-foreground">{t("emptyPrompt")}</p>
+    );
+  } else if (results.isPending) {
+    resultsView = (
+      <div className="flex flex-col gap-2" role="status">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-16 w-full" />
+        ))}
+      </div>
+    );
+  } else if (results.isError) {
+    resultsView = (
+      <Empty role="alert">
+        <EmptyHeader>
+          <EmptyTitle>{t("errorTitle")}</EmptyTitle>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant="outline" onClick={() => results.refetch()}>
+            {t("retry")}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    );
+  } else if (hits.length === 0) {
+    resultsView = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("noResults")}</EmptyTitle>
+          <EmptyDescription>{t("noResultsDescription")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  } else {
+    resultsView = (
+      <>
+        <p className="mb-2 text-sm text-muted-foreground" role="status">
+          {t("resultsCount", { count: total > 0 ? total : hits.length })}
+        </p>
+        <ol className="flex flex-col gap-2">
+          {hits.map((hit, position) => (
+            <li key={`${hit.kind}:${hit.id}`}>
+              <Link
+                href={safeInAppPath(hit.link) ?? "/search"}
+                onClick={() =>
+                  track("search_result_opened", {
+                    kind: Object.hasOwn(DocumentKind, hit.kind)
+                      ? DocumentKind[hit.kind]
+                      : "UNKNOWN",
+                    position,
+                  })
+                }
+                className="flex flex-col gap-1 rounded-lg border p-3 transition-colors hover:bg-muted"
+              >
+                <span className="flex items-center gap-2">
+                  <span className="font-medium">
+                    <HighlightedText text={hit.title} />
+                  </span>
+                  <Badge variant="secondary">
+                    {t(
+                      hit.kind === DocumentKind.MEDIA
+                        ? "kinds.media"
+                        : "kinds.task",
+                    )}
+                  </Badge>
+                </span>
+                {hit.snippet && (
+                  <span className="text-sm text-muted-foreground">
+                    <HighlightedText text={hit.snippet} />
+                  </span>
+                )}
+                {hit.updatedAt && (
+                  <span className="text-xs text-muted-foreground">
+                    {t("updated", {
+                      date: formatDateTime(
+                        timestampDate(hit.updatedAt),
+                        locale,
+                      ),
+                    })}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ol>
+        {results.hasNextPage && (
+          <Button
+            variant="outline"
+            className="mt-3"
+            disabled={results.isFetchingNextPage}
+            onClick={() => results.fetchNextPage()}
+          >
+            {t("loadMore")}
+          </Button>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-semibold text-2xl">{t("title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("title")}</h1>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Label htmlFor={inputId} className="sr-only">
@@ -94,9 +196,11 @@ export function SearchPage() {
         />
         <Tabs
           value={kind}
-          onValueChange={(value) =>
-            void setParams({ kind: value as KindFilter })
-          }
+          onValueChange={(value) => {
+            if (isKindFilter(value)) {
+              void setParams({ kind: value });
+            }
+          }}
         >
           <TabsList aria-label={t("kindsLabel")}>
             {KIND_FILTERS.map((filter) => (
@@ -109,93 +213,7 @@ export function SearchPage() {
       </div>
 
       <section aria-label={t("resultsLabel")} aria-busy={results.isFetching}>
-        {!query ? (
-          <p className="text-muted-foreground text-sm">{t("emptyPrompt")}</p>
-        ) : results.isPending ? (
-          <div className="flex flex-col gap-2" role="status">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-16 w-full" />
-            ))}
-          </div>
-        ) : results.isError ? (
-          <Empty role="alert">
-            <EmptyHeader>
-              <EmptyTitle>{t("errorTitle")}</EmptyTitle>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button variant="outline" onClick={() => results.refetch()}>
-                {t("retry")}
-              </Button>
-            </EmptyContent>
-          </Empty>
-        ) : hits.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{t("noResults")}</EmptyTitle>
-              <EmptyDescription>{t("noResultsDescription")}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <>
-            <p className="mb-2 text-muted-foreground text-sm" role="status">
-              {t("resultsCount", { count: total || hits.length })}
-            </p>
-            <ol className="flex flex-col gap-2">
-              {hits.map((hit, position) => (
-                <li key={`${hit.kind}:${hit.id}`}>
-                  <Link
-                    href={safeInAppPath(hit.link) ?? "/search"}
-                    onClick={() =>
-                      track("search_result_opened", {
-                        kind: DocumentKind[hit.kind] ?? "UNKNOWN",
-                        position,
-                      })
-                    }
-                    className="flex flex-col gap-1 rounded-lg border p-3 transition-colors hover:bg-muted"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="font-medium">
-                        <HighlightedText text={hit.title} />
-                      </span>
-                      <Badge variant="secondary">
-                        {t(
-                          hit.kind === DocumentKind.MEDIA
-                            ? "kinds.media"
-                            : "kinds.task",
-                        )}
-                      </Badge>
-                    </span>
-                    {hit.snippet && (
-                      <span className="text-muted-foreground text-sm">
-                        <HighlightedText text={hit.snippet} />
-                      </span>
-                    )}
-                    {hit.updatedAt && (
-                      <span className="text-muted-foreground text-xs">
-                        {t("updated", {
-                          date: formatDateTime(
-                            timestampDate(hit.updatedAt),
-                            locale,
-                          ),
-                        })}
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ol>
-            {results.hasNextPage && (
-              <Button
-                variant="outline"
-                className="mt-3"
-                disabled={results.isFetchingNextPage}
-                onClick={() => results.fetchNextPage()}
-              >
-                {t("loadMore")}
-              </Button>
-            )}
-          </>
-        )}
+        {resultsView}
       </section>
     </div>
   );

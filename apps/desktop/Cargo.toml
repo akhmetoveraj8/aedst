@@ -8,7 +8,7 @@ rust-version = "1.95"
 license = "Apache-2.0"
 publish = false
 
-# Versions verified against crates.io on 2026-11-01. A crate may be used only after it is listed here, in
+# Versions verified against crates.io on 2026-11-01 (re-checked 2026-12-07). A crate may be used only after it is listed here, in
 # approved-crates.txt AND on docs/content/library-first/desktop.md. Enforced without cargo by
 # scripts/rust/check-approved-crates.sh (direct dependencies; it also fails when a version shared with
 # apps/gateway/Cargo.toml drifts). cargo-deny (deny.toml) covers licences, advisories, sources and bans.
@@ -36,14 +36,14 @@ connectrpc-build = "=0.9.0"
 buffa = "0.9.2"
 buffa-types = { version = "0.9.2", features = ["json"] }
 openidconnect = { version = "4.1.0", features = ["timing-resistant-secret-traits"] }
-webbrowser = "1.2.7"
+webbrowser = "1.2.8"
 subtle = "2.6.1"
 semver = "1.0.28"
 dirs = "7.0.0"
 sys-locale = "0.3.2"
 # TLS for the API client: the OS trust store (rustls-native-certs) with the `ring` provider (aws-lc-rs is also
 # in the tree through other crates, so the provider is passed explicitly and no process default is needed).
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8.5"
 uuid = { version = "1.29.3", features = ["v4"] }
 # Credential stores are chosen explicitly (the keyring crate docs advise applications to use keyring-core plus
@@ -55,11 +55,11 @@ rusqlite = { version = "0.43.0", features = ["bundled"] }
 velopack = "1.2.161"
 ed25519-dalek = "3.0.0"
 aes-gcm = "0.11.1"
-sha2 = "0.11.1"
+sha2 = "0.11.3"
 rand = "0.10.4"
 zeroize = "1.9.2"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.156"
 url = "2.5.9"
 thiserror = "2.0.21"
 anyhow = "1.0.105"
@@ -92,6 +92,13 @@ unwrap_used = "deny"
 expect_used = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
+# Restriction lints denied in all three Rust apps (rule L1; docs/content/desktop/quality-tooling.md). Added
+# 2026-12-07 without a compiler: a search found no dbg!, todo!, unimplemented!, process::exit or mem::forget.
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+exit = "deny"
+mem_forget = "deny"
 
 # RSA key generation in tests is unusably slow unoptimised.
 [profile.dev.package.num-bigint-dig]

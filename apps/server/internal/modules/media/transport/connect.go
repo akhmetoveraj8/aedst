@@ -142,7 +142,7 @@ func toProto(m api.Media, links api.Links) *mediav1.Media {
 		CreatedAt:     timestamppb.New(m.CreatedAt),
 		FailureReason: m.FailureReason,
 	}
-	if out.SizeBytes == 0 {
+	if out.GetSizeBytes() == 0 {
 		out.SizeBytes = m.DeclaredSize
 	}
 	if m.TaskID != nil {
@@ -188,7 +188,7 @@ func ownerAndID(ctx context.Context, raw string) (ids.ID, ids.ID, error) {
 
 func optionalID(raw string) (*ids.ID, error) {
 	if raw == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // an empty task_id means "not attached": a nil pointer is the absent value
 	}
 	id, err := ids.Parse(raw)
 	if err != nil {

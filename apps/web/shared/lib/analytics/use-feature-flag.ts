@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import {
   FEATURE_FLAG_DEFAULTS,
   type FeatureFlag,
+  type FeatureFlagValue,
   readFeatureFlag,
   subscribeToAnalytics,
 } from "@/shared/lib/analytics/analytics";
@@ -21,8 +22,8 @@ import {
  */
 export function useFeatureFlag<F extends FeatureFlag>(
   flag: F,
-): (typeof FEATURE_FLAG_DEFAULTS)[F] {
-  return useSyncExternalStore(
+): FeatureFlagValue<F> {
+  return useSyncExternalStore<FeatureFlagValue<F>>(
     subscribeToAnalytics,
     () => readFeatureFlag(flag),
     () => FEATURE_FLAG_DEFAULTS[flag],

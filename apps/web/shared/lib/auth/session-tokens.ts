@@ -21,6 +21,7 @@ export function sessionTokensFromResponse(
   >,
   fallbackRefreshToken?: string,
 ): SessionTokens | null {
+  // oxlint-disable-next-line typescript/prefer-nullish-coalescing -- an empty refresh_token is no token: it must fall back like an absent one, not end the session
   const refreshToken = response.refresh_token || fallbackRefreshToken;
   if (!response.access_token || !refreshToken) {
     return null;

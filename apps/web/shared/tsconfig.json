@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "types": ["node", "@testing-library/jest-dom/vitest"],
+    "jsx": "react-jsx",
+    "paths": {
+      "@/shared/*": ["./*"],
+      "@i18n/*": ["./i18n/catalogs/*"],
+      "@/test/*": ["../app/src/test/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", "api/connect/generated/**/*.d.ts"]
+}

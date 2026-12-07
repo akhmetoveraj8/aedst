@@ -163,18 +163,16 @@ test.describe("broadcast", () => {
     );
 
     await page.goto("/en/admin/broadcast");
-    // Values typed before hydration can be reset when React takes over the
-    // form: wait for the page to settle and check the first one sticks.
-    await page.waitForLoadState("networkidle");
+    // Values typed before the form has mounted can be reset when React takes
+    // over: wait until the page has settled, and check the value sticks below.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     const userId = page.getByLabel("User ID");
-    await expect(async () => {
-      await userId.fill(recipient.userId);
-      await page.waitForTimeout(300);
-      await expect(userId).toHaveValue(recipient.userId, { timeout: 500 });
-    }).toPass();
+    await userId.fill(recipient.userId);
     await page.getByLabel("Title").fill("Scheduled maintenance");
     await page.getByLabel("Message").fill("Back in ten minutes.");
     await page.getByLabel("Link").fill("/tasks");
+    await expect(userId).toHaveValue(recipient.userId);
     await page.getByRole("button", { name: "Send" }).click();
     await expect(page.getByText("Sent to 1 user")).toBeVisible();
 

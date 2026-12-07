@@ -1,5 +1,7 @@
 import * as z from "zod/mini";
 
+import { unsetIfEmpty } from "@/shared/env/unset-if-empty";
+
 // Every var here is a `NEXT_PUBLIC_*` var: Next.js inlines these into the
 // client bundle at build time, so nothing in this schema may ever hold a
 // secret — that's the one invariant this file must keep.
@@ -63,21 +65,28 @@ export const isDevelopment = process.env.NODE_ENV === "development";
 
 export const clientEnv = clientEnvSchema.parse({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
-  NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:
-    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
-  NEXT_PUBLIC_BING_SITE_VERIFICATION:
-    process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION || undefined,
-  NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN || undefined,
-  NEXT_PUBLIC_SENTRY_ENVIRONMENT:
-    process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT || undefined,
-  NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE:
-    process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE || undefined,
-  NEXT_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE:
-    process.env.NEXT_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE || undefined,
-  NEXT_PUBLIC_SENTRY_REPLAY_ON_ERROR_SAMPLE_RATE:
-    process.env.NEXT_PUBLIC_SENTRY_REPLAY_ON_ERROR_SAMPLE_RATE || undefined,
-  NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY || undefined,
-  NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST || undefined,
-  NEXT_PUBLIC_PRIVACY_POLICY_URL:
-    process.env.NEXT_PUBLIC_PRIVACY_POLICY_URL || undefined,
+  NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+  ),
+  NEXT_PUBLIC_BING_SITE_VERIFICATION: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION,
+  ),
+  NEXT_PUBLIC_SENTRY_DSN: unsetIfEmpty(process.env.NEXT_PUBLIC_SENTRY_DSN),
+  NEXT_PUBLIC_SENTRY_ENVIRONMENT: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+  ),
+  NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE,
+  ),
+  NEXT_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_SENTRY_REPLAY_SESSION_SAMPLE_RATE,
+  ),
+  NEXT_PUBLIC_SENTRY_REPLAY_ON_ERROR_SAMPLE_RATE: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_SENTRY_REPLAY_ON_ERROR_SAMPLE_RATE,
+  ),
+  NEXT_PUBLIC_POSTHOG_KEY: unsetIfEmpty(process.env.NEXT_PUBLIC_POSTHOG_KEY),
+  NEXT_PUBLIC_POSTHOG_HOST: unsetIfEmpty(process.env.NEXT_PUBLIC_POSTHOG_HOST),
+  NEXT_PUBLIC_PRIVACY_POLICY_URL: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_PRIVACY_POLICY_URL,
+  ),
 });

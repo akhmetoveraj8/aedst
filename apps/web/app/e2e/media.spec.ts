@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./support/fixtures";
 
 /**
@@ -5,7 +7,7 @@ import { expect, test } from "./support/fixtures";
  * viewing, deleting, and the rejection of an oversize file.
  */
 
-async function openTask(page: import("@playwright/test").Page, title: RegExp) {
+async function openTask(page: Page, title: RegExp) {
   await page.getByRole("link", { name: title }).click();
   await expect(
     page.getByRole("heading", { name: "Attachments" }),

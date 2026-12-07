@@ -1,14 +1,28 @@
 import type { GetCapabilitiesResponse } from "@/shared/api/connect/generated/aedst/capabilities/v1/capabilities_pb";
 import { UpdateStatus } from "@/shared/api/connect/generated/aedst/capabilities/v1/capabilities_pb";
 import type { CapabilitySnapshot } from "@/shared/lib/capabilities/evaluate";
+import { isRecord } from "@/shared/lib/utils/is-record";
 
 const PLATFORM = "web";
 
-const UPDATE_STATUS = {
+type UpdateStatusName = CapabilitySnapshot["updateStatus"];
+
+/** Partial: proto3 enums are open, so a newer server can send a value this build does not know. */
+const UPDATE_STATUS: Partial<Record<UpdateStatus, UpdateStatusName>> = {
   [UpdateStatus.UNSPECIFIED]: "unspecified",
   [UpdateStatus.CURRENT]: "current",
   [UpdateStatus.RECOMMENDED]: "recommended",
-} as const;
+};
+
+const UPDATE_STATUS_NAMES: readonly UpdateStatusName[] = [
+  "unspecified",
+  "current",
+  "recommended",
+];
+
+function isUpdateStatusName(value: unknown): value is UpdateStatusName {
+  return UPDATE_STATUS_NAMES.some((name) => name === value);
+}
 
 export function toSnapshot(
   response: GetCapabilitiesResponse,
@@ -36,40 +50,46 @@ export function toSnapshot(
 
 /** Rejects anything that is not a snapshot (a corrupt or older cache entry). */
 export function parseSnapshot(raw: unknown): CapabilitySnapshot | null {
-  if (typeof raw !== "object" || raw === null) {
+  if (!isRecord(raw)) {
     return null;
   }
-  const value = raw as Partial<CapabilitySnapshot>;
-  if (
-    typeof value.features !== "object" ||
-    value.features === null ||
-    typeof value.fetchedAt !== "number"
-  ) {
+  const {
+    features: rawFeatures,
+    fetchedAt,
+    updateStatus,
+    minimum,
+    recommended,
+  } = raw;
+  if (!isRecord(rawFeatures) || typeof fetchedAt !== "number") {
     return null;
   }
   const features: CapabilitySnapshot["features"] = Object.fromEntries(
-    Object.entries(value.features).flatMap(([name, feature]) =>
-      feature && typeof feature.enabled === "boolean"
-        ? [
-            [
-              name,
-              {
-                enabled: feature.enabled,
-                requiredClientVersion:
-                  typeof feature.requiredClientVersion === "string"
-                    ? feature.requiredClientVersion
-                    : undefined,
-              },
-            ],
-          ]
-        : [],
-    ),
+    Object.entries(rawFeatures).flatMap(([name, feature]) => {
+      if (!isRecord(feature) || typeof feature["enabled"] !== "boolean") {
+        return [];
+      }
+      const requiredClientVersion = feature["requiredClientVersion"];
+      return [
+        [
+          name,
+          {
+            enabled: feature["enabled"],
+            requiredClientVersion:
+              typeof requiredClientVersion === "string"
+                ? requiredClientVersion
+                : undefined,
+          },
+        ],
+      ];
+    }),
   );
   return {
     features,
-    updateStatus: value.updateStatus ?? "unspecified",
-    minimum: typeof value.minimum === "string" ? value.minimum : "",
-    recommended: typeof value.recommended === "string" ? value.recommended : "",
-    fetchedAt: value.fetchedAt,
+    updateStatus: isUpdateStatusName(updateStatus)
+      ? updateStatus
+      : "unspecified",
+    minimum: typeof minimum === "string" ? minimum : "",
+    recommended: typeof recommended === "string" ? recommended : "",
+    fetchedAt,
   };
 }

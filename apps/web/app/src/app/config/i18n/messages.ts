@@ -1,3 +1,5 @@
+import type { AbstractIntlMessages } from "next-intl";
+
 import { i18nModules } from "@/app/config/i18n/modules";
 import type { Locale } from "@/shared/i18n/locales";
 
@@ -14,18 +16,45 @@ import type { Locale } from "@/shared/i18n/locales";
  * reads it server-side and it never reaches the browser); what is *sent* to
  * client components is a subset per route, see `providers/route-messages.tsx`.
  */
+function isMessages(value: unknown): value is AbstractIntlMessages {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The JSON object of a dynamically imported catalog module. */
+function catalogOf(mod: unknown): AbstractIntlMessages {
+  if (
+    typeof mod === "object" &&
+    mod !== null &&
+    "default" in mod &&
+    isMessages(mod.default)
+  ) {
+    return mod.default;
+  }
+  throw new TypeError("i18n catalog is not a JSON object");
+}
+
+async function importCatalog(
+  namespace: string,
+  locale: Locale,
+): Promise<AbstractIntlMessages> {
+  const catalog: unknown =
+    // oxlint-disable-next-line no-unsanitized/method -- fixed `@i18n/` prefix; the variable parts are a namespace from the module registry and a closed Locale union, so the bundler resolves a closed set of catalogs at build time
+    await import(`@i18n/${namespace}/${locale}.json`);
+  return catalogOf(catalog);
+}
+
 export async function loadMessages(
   locale: Locale,
   namespaces: readonly string[] = i18nModules,
-) {
+): Promise<AbstractIntlMessages & { common: AbstractIntlMessages }> {
   const requested = new Set(namespaces);
-  const wanted = i18nModules.filter((module) => requested.has(module));
+  const wanted = i18nModules.filter((namespace) => requested.has(namespace));
   const [common, ...moduleEntries] = await Promise.all([
-    import(`@i18n/common/${locale}.json`).then((m) => m.default),
-    ...wanted.map(async (module) => {
-      const messages = await import(`@i18n/${module}/${locale}.json`);
-      return [module, messages.default] as const;
-    }),
+    importCatalog("common", locale),
+    ...wanted.map(
+      async (namespace) =>
+        [namespace, await importCatalog(namespace, locale)] as const,
+    ),
   ]);
 
   return {

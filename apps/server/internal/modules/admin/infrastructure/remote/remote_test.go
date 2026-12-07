@@ -63,6 +63,7 @@ func serve(t *testing.T, register func(*modulekit.Mounter)) modulekit.RemoteTarg
 }
 
 func serveTasks(t *testing.T, o *tasksOwner) modulekit.RemoteTarget {
+	t.Helper()
 	return serve(t, func(mt *modulekit.Mounter) {
 		modulekit.Mount(mt, tasksv1connect.RegisterTasksOperatorServiceHandler, tasksv1connect.TasksOperatorServiceHandler(o), 0)
 	})
@@ -107,6 +108,7 @@ func (o *notificationsOwner) CountAllActiveDevices(context.Context, *notificatio
 }
 
 func serveNotifications(t *testing.T, o *notificationsOwner) modulekit.RemoteTarget {
+	t.Helper()
 	return serve(t, func(mt *modulekit.Mounter) {
 		modulekit.Mount(mt, notificationsv1connect.RegisterNotificationsOperatorServiceHandler, notificationsv1connect.NotificationsOperatorServiceHandler(o), 0)
 	})

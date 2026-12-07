@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+
 import { ImageViewer } from "@/modules/media/image/image-viewer";
 import { Thumbnail } from "@/modules/media/thumbnail/thumbnail";
 import {

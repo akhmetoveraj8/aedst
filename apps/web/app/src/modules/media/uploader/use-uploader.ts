@@ -7,6 +7,7 @@ import { useCallback } from "react";
 
 import { compressImage } from "@/modules/media/compression/compress-image";
 import {
+  type UploadErrorKey,
   type UploadItem,
   uploadControllers,
   useUploadQueue,
@@ -27,7 +28,7 @@ const HASH_LIMIT_BYTES = 64 * 1024 * 1024;
 /** Transient storage failures are retried automatically this many times. */
 const AUTO_RETRIES = 2;
 
-function errorKeyFor(error: unknown): string {
+function errorKeyFor(error: unknown): UploadErrorKey {
   if (error instanceof ConnectError) {
     switch (error.code) {
       case Code.InvalidArgument:
@@ -49,6 +50,11 @@ function errorKeyFor(error: unknown): string {
     return error.status === 0 ? "network" : "storage";
   }
   return "unknown";
+}
+
+/** The enum's name ("IMAGE"), or "UNKNOWN" for a kind this client lacks. */
+function mediaKindName(kind: MediaKind): string {
+  return Object.hasOwn(MediaKind, kind) ? MediaKind[kind] : "UNKNOWN";
 }
 
 function isRetryable(error: unknown): boolean {
@@ -79,7 +85,11 @@ function isAbort(error: unknown): boolean {
  */
 export function useUploader() {
   const queryClient = useQueryClient();
-  const compressionEnabled = useFeatureFlag("client-image-compression");
+  // The defaults table is `as const` (literal `true`), but PostHog can turn
+  // the flag off at runtime, so widen it to what it really is.
+  const compressionEnabled: boolean = useFeatureFlag(
+    "client-image-compression",
+  );
   const { add, update } = useUploadQueue();
   const createUpload = useMutation(MediaService.method.createUpload, {
     meta: { silent: true, feature: "media" },
@@ -138,9 +148,10 @@ export function useUploader() {
               throw error;
             }
             attempt += 1;
-            await new Promise((resolve) =>
-              setTimeout(resolve, 1_000 * 2 ** attempt),
-            );
+            const backoffMs = 1_000 * 2 ** attempt;
+            await new Promise((resolve) => {
+              setTimeout(resolve, backoffMs);
+            });
             signal.throwIfAborted();
           }
         }
@@ -149,8 +160,7 @@ export function useUploader() {
         const done = await completeUpload.mutateAsync({ id: mediaId });
         update(item.id, { status: "done", mediaId });
         track("media_uploaded", {
-          kind:
-            MediaKind[done.media?.kind ?? MediaKind.UNSPECIFIED] ?? "UNKNOWN",
+          kind: mediaKindName(done.media?.kind ?? MediaKind.UNSPECIFIED),
           size_bytes: file.size,
           compressed,
           attached_to_task: Boolean(item.taskId),

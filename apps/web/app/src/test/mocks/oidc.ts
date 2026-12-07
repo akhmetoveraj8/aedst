@@ -122,11 +122,7 @@ export function createFakeIdp({
   let discoveryCalls = 0;
   let jwksCalls = 0;
 
-  const json = (body: object, status = 200) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "content-type": "application/json" },
-    });
+  const json = (body: object, status = 200) => Response.json(body, { status });
 
   const fetchMock = vi.fn(
     async (input: string | URL | Request, init?: RequestInit) => {
@@ -148,7 +144,11 @@ export function createFakeIdp({
         jwksCalls += 1;
         return json(jwks ?? testJwks());
       }
-      const params = new URLSearchParams(String(init?.body ?? ""));
+      const body = init?.body;
+      const params =
+        body instanceof URLSearchParams
+          ? body
+          : new URLSearchParams(typeof body === "string" ? body : "");
       if (url.pathname === "/oauth/v2/token") {
         tokenCalls.push(params);
         const reply = await onToken(params);

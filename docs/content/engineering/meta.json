@@ -7,6 +7,11 @@
     "security",
     "ai-safe-code",
     "performance",
+    "technology-selection",
+    "technology-selection-data",
+    "technology-selection-media",
+    "technology-selection-infra",
+    "technology-selection-clients",
     "mutation-testing",
     "profiling-pgo",
     "..."

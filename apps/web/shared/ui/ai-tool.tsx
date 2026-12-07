@@ -5,6 +5,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { cn } from "cn";
 import * as React from "react";
 
+import { hasContent } from "@/shared/lib/utils/has-content";
 import {
   AiChainOfThought,
   AiChainOfThoughtContent,
@@ -53,11 +54,10 @@ function AiTool(props: React.ComponentProps<typeof AiChainOfThought>) {
   return <AiChainOfThought data-slot="ai-tool" {...props} />;
 }
 
-interface AiToolHeaderProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtHeader>,
-    "children" | "status"
-  > {
+interface AiToolHeaderProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "children" | "status"
+> {
   state: AiToolState;
   /** Tensed by the caller: "Running ls", "Ran ls", "Failed to run ls", "Denied ls". */
   title: string;
@@ -93,8 +93,10 @@ function toCode(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
 
-interface AiToolSectionProps
-  extends Omit<React.ComponentProps<"div">, "children"> {
+interface AiToolSectionProps extends Omit<
+  React.ComponentProps<"div">,
+  "children"
+> {
   /** Visible heading, e.g. "Parameters" / "Result". */
   label: string;
   /** Accessible name of the copy button; hidden without it. */
@@ -171,7 +173,7 @@ function AiToolOutput({
   if (errorText != null) {
     body = (
       <Alert variant="destructive">
-        <AlertTitle className="font-mono text-xs font-normal break-words">
+        <AlertTitle className="font-mono text-xs font-normal wrap-break-word">
           {errorText}
         </AlertTitle>
       </Alert>
@@ -196,8 +198,10 @@ function AiToolOutput({
   );
 }
 
-interface AiToolApprovalProps
-  extends Omit<React.ComponentProps<typeof Item>, "title"> {
+interface AiToolApprovalProps extends Omit<
+  React.ComponentProps<typeof Item>,
+  "title"
+> {
   /** "Run ls -la?" */
   title: React.ReactNode;
   description?: React.ReactNode;
@@ -226,7 +230,9 @@ function AiToolApproval({
       </ItemMedia>
       <ItemContent>
         <ItemTitle>{title}</ItemTitle>
-        {description ? <ItemDescription>{description}</ItemDescription> : null}
+        {hasContent(description) ? (
+          <ItemDescription>{description}</ItemDescription>
+        ) : null}
       </ItemContent>
       <ItemActions>
         <Button variant="outline" size="sm" onClick={onDeny}>

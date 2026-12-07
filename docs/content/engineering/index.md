@@ -22,6 +22,7 @@ that remains is written.
 | [Roadmap coverage](/engineering/checklists) | roadmap.sh Frontend Performance, Backend Performance, SEO and API Design, item by item, with the gate and an honest status |
 | [Accessibility](/engineering/accessibility) | WCAG 2.2 AA rules for every client and the gates per platform |
 | [Performance](/engineering/performance) | CI budgets, frontend and backend rules, profiling, scaling order |
+| [Technology selection](/engineering/technology-selection) | Which engine or product fits a scenario (data, media, infrastructure, clients): performance per unit of hardware first, native runtimes without GC in the data plane, a measured trigger for every step |
 | [Fuzzing and mutation testing](/engineering/mutation-testing) | Go fuzz targets for parsers, gremlins thresholds for domain packages, what runs per PR and nightly |
 | [Profiling and PGO](/engineering/profiling-pgo) | Pyroscope push profiling behind the observability port, `task pgo`, the measured PGO result |
 

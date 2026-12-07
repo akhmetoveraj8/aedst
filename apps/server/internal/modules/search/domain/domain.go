@@ -85,7 +85,7 @@ func (c Cursor) Encode() string {
 // DecodeCursor parses token for query; "" is the first page (nil).
 func DecodeCursor(token, query string) (*Cursor, error) {
 	if token == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // an empty token is the first page: a nil cursor is the documented result
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {
@@ -133,12 +133,12 @@ func NormalizeQuery(q string) (string, error) {
 }
 
 // ClampPageSize applies the default and the maximum.
-func ClampPageSize(n int, def, max int) int {
+func ClampPageSize(n int, def, limit int) int {
 	if n <= 0 {
 		return def
 	}
-	if n > max {
-		return max
+	if n > limit {
+		return limit
 	}
 	return n
 }

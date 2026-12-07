@@ -94,13 +94,13 @@ jobs:
           xcode-version: ${{ env.XCODE_VERSION }}
 
       # Tuist is pinned in apps/apple/mise.toml.
-      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           install_args: tuist
           working_directory: apps/apple
 
       # Ruby version == apps/apple/mise.toml; gems from Gemfile.lock (commit it after the first `bundle install`).
-      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
           ruby-version: "3.4.12"
           working-directory: apps/apple

@@ -36,10 +36,14 @@ export const notifications = {
   MarkRead(body, req) {
     const user = authenticate(req);
     const ids = new Set(body.ids ?? []);
-    if (ids.size === 0) throw invalid("ids is required");
+    if (ids.size === 0) {
+      throw invalid("ids is required");
+    }
     const now = new Date().toISOString();
     for (const n of user.notifications) {
-      if (ids.has(n.id) && !n.readAt) n.readAt = now;
+      if (ids.has(n.id) && !n.readAt) {
+        n.readAt = now;
+      }
     }
     return {};
   },
@@ -70,7 +74,9 @@ export const notifications = {
   UnregisterPushDevice(body, req) {
     const user = authenticate(req);
     const device = state.devices.get(body.deviceId);
-    if (!device || device.userId !== user.id) throw notFound("device");
+    if (!device || device.userId !== user.id) {
+      throw notFound("device");
+    }
     state.devices.delete(body.deviceId);
     return {};
   },
@@ -84,7 +90,9 @@ export const notifications = {
   },
   UpdatePreferences(body, req) {
     const user = authenticate(req);
-    if (!body.preferences) throw invalid("preferences is required");
+    if (!body.preferences) {
+      throw invalid("preferences is required");
+    }
     user.preferences = {
       pushEnabled: Boolean(body.preferences.pushEnabled),
       taskCompleted: Boolean(body.preferences.taskCompleted),

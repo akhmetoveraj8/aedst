@@ -40,7 +40,7 @@ to link into the product.
 ## Versions
 
 Every dependency version is pinned once in the `catalog:` of [pnpm-workspace.yaml](pnpm-workspace.yaml); `package.json` files say
-`"catalog:"`. One Biome config ([biome.json](biome.json)) lints all four directories.
+`"catalog:"`. One Oxlint config ([oxlint.config.ts](oxlint.config.ts) + `lint/oxlint/*.ts`) and one Oxfmt config ([.oxfmtrc.json](.oxfmtrc.json)) cover all four directories ([linting](../../docs/content/web/linting.md)).
 
 ## Gates
 

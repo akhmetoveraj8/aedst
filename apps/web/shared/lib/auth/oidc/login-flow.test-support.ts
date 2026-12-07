@@ -72,7 +72,7 @@ export async function run(
   query: Record<string, string>,
   sealed: string | null = begun.started.sealed,
 ) {
-  return await completeLogin({
+  return completeLogin({
     config,
     callbackUrl: callback(query),
     sealed: sealed ?? undefined,

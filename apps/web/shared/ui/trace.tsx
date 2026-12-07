@@ -66,16 +66,15 @@ function flatten(steps: TraceStep[]): TraceStep[] {
 /** Text for the live region: only steps whose status changed since the last render. */
 function useStatusAnnouncement(steps: TraceStep[], labels: TraceStatusLabels) {
   const [message, setMessage] = React.useState("");
-  const previous = React.useRef<Map<string, TraceStatus> | null>(null);
-
-  React.useEffect(() => {
-    const all = flatten(steps);
-    const before = previous.current;
-    previous.current = new Map(all.map((step) => [step.id, step.status]));
-    if (!before) {
-      return;
-    }
-    const changed = all.filter(
+  // Compared during render with the steps of the previous render (react.dev
+  // "Adjusting some state when a prop changes"), not in an effect.
+  const [previousSteps, setPreviousSteps] = React.useState(steps);
+  if (steps !== previousSteps) {
+    setPreviousSteps(steps);
+    const before = new Map<string, TraceStatus>(
+      flatten(previousSteps).map((step) => [step.id, step.status]),
+    );
+    const changed = flatten(steps).filter(
       (step) => before.has(step.id) && before.get(step.id) !== step.status,
     );
     if (changed.length > 0) {
@@ -83,7 +82,7 @@ function useStatusAnnouncement(steps: TraceStep[], labels: TraceStatusLabels) {
         changed.map((s) => `${s.title}: ${labels[s.status]}`).join(". "),
       );
     }
-  }, [steps, labels]);
+  }
 
   return message;
 }
@@ -157,7 +156,7 @@ function TraceItem({
             icon={ArrowRight01Icon}
             strokeWidth={2}
             aria-hidden="true"
-            className="size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded/trace-trigger:rotate-90 rtl:rotate-180 rtl:group-aria-expanded/trace-trigger:rotate-90 motion-reduce:transition-none"
+            className="size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded/trace-trigger:rotate-90 motion-reduce:transition-none rtl:rotate-180 rtl:group-aria-expanded/trace-trigger:rotate-90"
           />
           <TraceStepRow step={step} statusLabels={statusLabels} />
         </CollapsibleTrigger>

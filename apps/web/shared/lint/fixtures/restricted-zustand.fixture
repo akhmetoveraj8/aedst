@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: Zustand is for UI state only
 //// file: src/modules/tasks/ui/bad-store.tsx
 import { create } from "zustand";

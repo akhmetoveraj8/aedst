@@ -5,14 +5,53 @@ import { useQuery } from "@connectrpc/connect-query";
 import { keepPreviousData } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "use-intl";
+
 import { useCursorPages } from "@/modules/admin/lib/use-cursor-pages";
 import { useKeysetTable } from "@/modules/admin/lib/use-keyset-table";
 import { AdminService } from "@/shared/api/connect/client";
 import type { AuditEntry } from "@/shared/api/connect/generated/aedst/admin/v1/admin_pb";
 import { formatDateTime, useDateLocale } from "@/shared/date/format-date";
+import type { Locale } from "@/shared/i18n/locales";
 import { DataTable, type DataTableColumn } from "@/shared/ui/data-table";
 
 const PAGE_SIZE = 50;
+
+type AuditT = ReturnType<typeof useTranslations<"admin.audit">>;
+
+/**
+ * Column definitions live outside the component so their cell renderers are
+ * not re-created as new component types on every render.
+ */
+function auditColumns(
+  t: AuditT,
+  locale: Locale,
+): Array<DataTableColumn<AuditEntry>> {
+  return [
+    {
+      id: "createdAt",
+      header: t("when"),
+      cell: ({ row }) =>
+        row.original.createdAt
+          ? formatDateTime(timestampDate(row.original.createdAt), locale)
+          : "—",
+    },
+    {
+      id: "actor",
+      header: t("actor"),
+      cell: ({ row }) => (
+        <code className="text-xs">{row.original.actorId.slice(0, 8)}</code>
+      ),
+    },
+    { accessorKey: "action", header: t("action") },
+    {
+      id: "target",
+      header: t("target"),
+      cell: ({ row }) =>
+        `${row.original.targetKind}${row.original.targetId ? ` · ${row.original.targetId.slice(0, 8)}` : ""}`,
+    },
+    { accessorKey: "reason", header: t("reason") },
+  ];
+}
 
 /** Append-only record of every admin mutation, newest first. */
 export function AuditLog() {
@@ -28,34 +67,7 @@ export function AuditLog() {
 
   const keyset = useKeysetTable(pages, log.data?.nextPageToken);
 
-  const columns = useMemo<DataTableColumn<AuditEntry>[]>(
-    () => [
-      {
-        id: "createdAt",
-        header: t("when"),
-        cell: ({ row }) =>
-          row.original.createdAt
-            ? formatDateTime(timestampDate(row.original.createdAt), locale)
-            : "—",
-      },
-      {
-        id: "actor",
-        header: t("actor"),
-        cell: ({ row }) => (
-          <code className="text-xs">{row.original.actorId.slice(0, 8)}</code>
-        ),
-      },
-      { accessorKey: "action", header: t("action") },
-      {
-        id: "target",
-        header: t("target"),
-        cell: ({ row }) =>
-          `${row.original.targetKind}${row.original.targetId ? ` · ${row.original.targetId.slice(0, 8)}` : ""}`,
-      },
-      { accessorKey: "reason", header: t("reason") },
-    ],
-    [t, locale],
-  );
+  const columns = useMemo(() => auditColumns(t, locale), [t, locale]);
 
   return (
     <DataTable

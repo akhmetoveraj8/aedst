@@ -43,7 +43,7 @@ const PRESET_KIND: Record<ImagePreset, VariantKind> = {
 /** Presets ordered by distance from `preset` (itself first, then nearest). */
 function nearestFirst(preset: ImagePreset): ImagePreset[] {
   const at = PRESET_ORDER.indexOf(preset);
-  return [...PRESET_ORDER].sort(
+  return PRESET_ORDER.toSorted(
     (a, b) =>
       Math.abs(PRESET_ORDER.indexOf(a) - at) -
       Math.abs(PRESET_ORDER.indexOf(b) - at),
@@ -57,7 +57,8 @@ function nearestFirst(preset: ImagePreset): ImagePreset[] {
 function pickVariant(media: Media, preset: ImagePreset): Variant | undefined {
   for (const candidate of nearestFirst(preset)) {
     const found = media.variants.find(
-      (variant) => variant.kind === PRESET_KIND[candidate] && variant.url,
+      (variant) =>
+        variant.kind === PRESET_KIND[candidate] && variant.url !== "",
     );
     if (found) {
       return found;
@@ -69,7 +70,7 @@ function pickVariant(media: Media, preset: ImagePreset): Variant | undefined {
 /** Stored poster frame (video), if any. */
 function storedPoster(media: Media): Variant | undefined {
   return media.variants.find(
-    (variant) => variant.kind === VariantKind.POSTER && variant.url,
+    (variant) => variant.kind === VariantKind.POSTER && variant.url !== "",
   );
 }
 
@@ -122,14 +123,13 @@ export function pickStoryUrl(media: Media): string {
  * `feed_800x600` rendition of it.
  */
 export function posterUrl(media: Media): string | undefined {
-  return (
-    storedPoster(media)?.url ||
-    pickVariant(media, "feed_800x600")?.url ||
-    undefined
-  );
+  // Both helpers only return variants with a non-empty URL.
+  return storedPoster(media)?.url ?? pickVariant(media, "feed_800x600")?.url;
 }
 
 /** Playback sources: the original only (no re-encoded renditions). */
-export function playbackSources(media: Media): { url: string; type: string }[] {
+export function playbackSources(
+  media: Media,
+): Array<{ url: string; type: string }> {
   return media.url ? [{ url: media.url, type: media.contentType }] : [];
 }

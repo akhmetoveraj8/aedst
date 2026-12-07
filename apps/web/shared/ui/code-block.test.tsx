@@ -1,3 +1,4 @@
+/* oxlint-disable testing-library/no-container -- these tests pin the kit's DOM contract (data-slot parts, <pre dir>), which has no accessible role to query by */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -88,7 +89,9 @@ describe("CodeBlock", () => {
       </>,
     );
     // Give a (wrongly) started highlighter time to resolve.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
     expect(container.querySelector("[data-slot=code-block-token]")).toBeNull();
   });
 

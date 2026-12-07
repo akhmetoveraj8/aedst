@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
+
 import type { Locale } from "@/shared/i18n/locales";
 import { Badge } from "@/shared/ui/badge";
 import { buttonVariants } from "@/shared/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+
 import { registerUrl } from "../lib/app-links";
 import { tierKeys } from "../lib/content-keys";
 
@@ -21,7 +23,7 @@ export async function Pricing({ locale }: { locale: Locale }) {
       <div className="mx-auto mb-10 max-w-2xl text-center">
         <h2
           id="pricing-title"
-          className="font-semibold text-3xl tracking-tight"
+          className="text-3xl font-semibold tracking-tight"
         >
           {t("title")}
         </h2>
@@ -36,7 +38,7 @@ export async function Pricing({ locale }: { locale: Locale }) {
                   {t(`tiers.${key}.name`)}
                   {key === featuredTier ? <Badge>{t("popular")}</Badge> : null}
                 </CardTitle>
-                <p className="font-semibold text-3xl">
+                <p className="text-3xl font-semibold">
                   {t(`tiers.${key}.price`)}
                 </p>
                 <CardDescription>

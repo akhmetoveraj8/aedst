@@ -5,6 +5,7 @@ import { fakeJwt } from "@/test/jwt";
 import { TEST_API_ORIGIN } from "@/test/mocks/connect";
 import { createFakeIdp, TEST_ISSUER } from "@/test/mocks/oidc";
 import { server } from "@/test/mocks/server";
+
 import contract from "../../../../../../docs/contract/behavior/session-refresh.json";
 
 /**

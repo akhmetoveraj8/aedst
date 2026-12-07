@@ -8,11 +8,11 @@ import (
 func testCounters() (forwarded, failed, discarded metric.Int64Counter, err error) {
 	m := otel.Meter("test")
 	if forwarded, err = m.Int64Counter("t_forwarded"); err != nil {
-		return
+		return forwarded, failed, discarded, err
 	}
 	if failed, err = m.Int64Counter("t_failed"); err != nil {
-		return
+		return forwarded, failed, discarded, err
 	}
 	discarded, err = m.Int64Counter("t_discarded")
-	return
+	return forwarded, failed, discarded, err
 }

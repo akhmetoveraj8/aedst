@@ -32,7 +32,7 @@ export function usePushSignOutCleanup() {
         const deviceId = rememberedDeviceId();
         rememberDeviceId(null);
         if (deviceId) {
-          await unregister({ deviceId }).catch((error) =>
+          await unregister({ deviceId }).catch((error: unknown) =>
             reportError(error, { source: "push", feature: "notifications" }),
           );
         }

@@ -35,7 +35,7 @@ type Story = StoryObj<typeof meta>;
 
 const navItems = ["Dashboard", "Projects", "Settings"];
 
-export const Default: Story = {
+export const Default = {
   args: { collapsible: "none" },
   render: (args) => (
     <Sidebar {...args}>
@@ -68,7 +68,7 @@ export const Default: Story = {
       </SidebarFooter>
     </Sidebar>
   ),
-};
+} satisfies Story;
 
 export const SmallButtons: Story = {
   args: { collapsible: "none" },
@@ -104,7 +104,9 @@ export const StartRightToLeft: Story = {
       const el = document.querySelector<HTMLElement>(
         '[data-slot="sidebar-container"]',
       );
-      if (!el) throw new Error("sidebar container missing");
+      if (!el) {
+        throw new Error("sidebar container missing");
+      }
       return el;
     });
     const style = getComputedStyle(container);

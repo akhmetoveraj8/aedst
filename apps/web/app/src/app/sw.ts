@@ -47,14 +47,22 @@ const notifications = createClient(
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
-    // biome-ignore lint/style/useNamingConvention: global injected by Serwist
-    __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
+    __SW_MANIFEST: Array<PrecacheEntry | string> | undefined;
   }
 }
 
 declare const self: ServiceWorkerGlobalScope;
 
 const sameOrigin = (url: URL) => url.origin === self.location.origin;
+
+/** A string field of a structured-clone value (message or notification data). */
+function stringField(data: unknown, key: string): string | undefined {
+  if (typeof data !== "object" || data === null) {
+    return undefined;
+  }
+  const value: unknown = Reflect.get(data, key);
+  return typeof value === "string" ? value : undefined;
+}
 
 const runtimeCaching: RuntimeCaching[] = [
   {
@@ -128,14 +136,14 @@ serwist.addEventListeners();
 
 // The page asks the waiting worker to take over ("Reload" in the update toast).
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "SKIP_WAITING") {
+  if (stringField(event.data, "type") === "SKIP_WAITING") {
     void self.skipWaiting();
   }
 });
 
 // Signing out clears everything this origin cached for the device.
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "CLEAR_RUNTIME_CACHES") {
+  if (stringField(event.data, "type") === "CLEAR_RUNTIME_CACHES") {
     event.waitUntil(
       caches
         .keys()
@@ -175,11 +183,12 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const data = event.notification.data as {
-    url?: string;
-    kind?: string;
-  } | null;
-  const target = resolveNotificationUrl(data?.url, self.location.origin);
+  const data: unknown = event.notification.data;
+  const kind = stringField(data, "kind");
+  const target = resolveNotificationUrl(
+    stringField(data, "url"),
+    self.location.origin,
+  );
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({
@@ -192,10 +201,8 @@ self.addEventListener("notificationclick", (event) => {
       if (existing) {
         await existing.focus();
         // Tell the app (analytics + cache invalidation), then navigate.
-        existing.postMessage({
-          type: "NOTIFICATION_CLICKED",
-          kind: data?.kind,
-        });
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Client.postMessage (service worker to its own page) has no targetOrigin parameter; only Window.postMessage does
+        existing.postMessage({ type: "NOTIFICATION_CLICKED", kind });
         try {
           await existing.navigate(target);
           return;
@@ -246,11 +253,13 @@ self.addEventListener("pushsubscriptionchange", (event) => {
  */
 async function relayErrorToPages(feature: string, error: unknown) {
   const windows = await self.clients.matchAll({ type: "window" });
+  const message = {
+    type: "SW_ERROR",
+    feature,
+    message: error instanceof Error ? error.message : String(error),
+  };
   for (const client of windows) {
-    client.postMessage({
-      type: "SW_ERROR",
-      feature,
-      message: error instanceof Error ? error.message : String(error),
-    });
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Client.postMessage (service worker to its own page) has no targetOrigin parameter; only Window.postMessage does
+    client.postMessage(message);
   }
 }

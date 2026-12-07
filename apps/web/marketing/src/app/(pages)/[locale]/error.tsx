@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+
 import { useErrorMessages } from "@/app/providers/error-messages";
 
 /**
@@ -16,13 +17,13 @@ export default function LocaleError() {
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 px-4 py-24 text-center">
-      <h1 className="font-semibold text-2xl">{messages?.title}</h1>
-      <p className="max-w-md text-muted-foreground text-sm">
+      <h1 className="text-2xl font-semibold">{messages?.title}</h1>
+      <p className="max-w-md text-sm text-muted-foreground">
         {messages?.description}
       </p>
       <a
         href={pathname}
-        className="font-medium text-sm underline underline-offset-4"
+        className="text-sm font-medium underline underline-offset-4"
       >
         {messages?.tryAgain}
       </a>

@@ -1,4 +1,5 @@
 import * as React from "react";
+
 import type { usePromptDraft } from "@/shared/lib/hooks/use-prompt-draft";
 
 // Shared state of `ai-prompt-input.tsx` (kept apart for file size).

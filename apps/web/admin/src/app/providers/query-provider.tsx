@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
+
 import { transport as browserTransport } from "@/shared/api/connect/client";
 import { useAuth } from "@/shared/lib/auth/auth-provider";
 import { type AppError, errorMessageKey } from "@/shared/lib/errors/app-error";
@@ -64,12 +65,18 @@ export function QueryProvider({
     }
   }, [isAuthenticated]);
 
+  // TanStack Query's documented stable-instance pattern (useMemo may discard
+  // its cache); `handlers.current` is read only when a query fails, never during render.
+  // React Doctor (react-hooks-js/refs) and Oxlint (react/refs) both flag it.
+  /* oxlint-disable react/refs -- the ref is read in callbacks only */
+  // react-doctor-disable-next-line react-hooks-js/refs
   const [queryClient] = useState(() =>
     makeQueryClient({
       onUnauthenticated: () => handlers.current.onUnauthenticated(),
       onUserFacingError: (error) => handlers.current.onUserFacingError(error),
     }),
   );
+  /* oxlint-enable react/refs */
 
   return (
     <TransportProvider transport={transport}>

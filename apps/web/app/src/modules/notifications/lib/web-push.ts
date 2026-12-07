@@ -22,8 +22,9 @@ export function getPushSupport(): PushSupport {
   if (typeof window === "undefined") {
     return "unsupported";
   }
+  // Typed as always present, but absent outside secure contexts.
   const hasApis =
-    navigator.serviceWorker !== undefined &&
+    "serviceWorker" in navigator &&
     typeof PushManager !== "undefined" &&
     typeof Notification !== "undefined";
   if (hasApis) {
@@ -37,14 +38,10 @@ export function getPushSupport(): PushSupport {
 
 /** VAPID base64url public key → the bytes `applicationServerKey` expects. */
 export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
-  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const base64 = value.replaceAll("-", "+").replaceAll("_", "/");
   const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
-  const binary = atob(padded);
-  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
+  // atob yields one char per byte (0..255), so each code point is a byte.
+  return Uint8Array.from(atob(padded), (char) => char.codePointAt(0) ?? 0);
 }
 
 export type WebPushKeys = { endpoint: string; p256dh: string; auth: string };
@@ -104,7 +101,7 @@ export async function subscribeToPush(
     }
     await existing.unsubscribe();
   }
-  return await registration.pushManager.subscribe({
+  return registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: base64UrlToBytes(vapidPublicKey),
   });
@@ -137,7 +134,7 @@ export function resubscribeOnKeyRotation(
     }
     await existing.unsubscribe();
     const registration = await navigator.serviceWorker.ready;
-    return await registration.pushManager.subscribe({
+    return registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: base64UrlToBytes(vapidPublicKey),
     });
@@ -174,27 +171,27 @@ export function rememberedDeviceId(): string | null {
   }
 }
 
+// Order matters: Edge also says "Chrome/", Chrome also says "Safari/",
+// Android also says "Linux", iOS also says "Mac OS X".
+const BROWSER_MARKERS: ReadonlyArray<readonly [string, string]> = [
+  ["Edg/", "Edge"],
+  ["Firefox/", "Firefox"],
+  ["Chrome/", "Chrome"],
+  ["Safari/", "Safari"],
+];
+const OS_MARKERS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/Windows/, "Windows"],
+  [/Android/, "Android"],
+  [/iPhone|iPad|iPod/, "iOS"],
+  [/Mac OS X/, "macOS"],
+  [/Linux/, "Linux"],
+];
+
 /** "Chrome · Windows" — shown in the user's device list, no fingerprinting detail. */
 export function describeBrowser(userAgent: string): string {
-  const browser = /Edg\//.test(userAgent)
-    ? "Edge"
-    : /Firefox\//.test(userAgent)
-      ? "Firefox"
-      : /Chrome\//.test(userAgent)
-        ? "Chrome"
-        : /Safari\//.test(userAgent)
-          ? "Safari"
-          : "Browser";
-  const os = /Windows/.test(userAgent)
-    ? "Windows"
-    : /Android/.test(userAgent)
-      ? "Android"
-      : /iPhone|iPad|iPod/.test(userAgent)
-        ? "iOS"
-        : /Mac OS X/.test(userAgent)
-          ? "macOS"
-          : /Linux/.test(userAgent)
-            ? "Linux"
-            : "";
-  return os ? `${browser} · ${os}` : browser;
+  const browser =
+    BROWSER_MARKERS.find(([marker]) => userAgent.includes(marker))?.[1] ??
+    "Browser";
+  const os = OS_MARKERS.find(([marker]) => marker.test(userAgent))?.[1];
+  return os === undefined ? browser : `${browser} · ${os}`;
 }

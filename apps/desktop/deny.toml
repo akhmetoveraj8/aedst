@@ -57,7 +57,7 @@ allow = [
 
 # The approved list of DIRECT dependencies is approved-crates.txt, enforced by scripts/rust/check-approved-crates.sh
 # (no cargo needed). cargo-deny 0.20.2 has no allow-list for direct dependencies only: `[bans] allow` denies every
-# crate that is not listed, transitive ones included (docs/src/checks/bans/cfg.md at tag 0.20.2), so it is not used.
+# crate that is not listed, transitive ones included (docs/src/checks/bans/cfg.md at tag 0.20.2; not re-read for the 0.22.3 that CI now pins, UNVERIFIED), so it is not used.
 [bans]
 multiple-versions = "warn"
 # Approved alternatives are in docs/content/library-first/desktop.md.
@@ -65,6 +65,10 @@ deny = [
     { crate = "keyring", reason = "use keyring-core with explicitly chosen stores (aedst-oidc)" },
     { crate = "posthog-rs", reason = "product analytics goes through the project's own server" },
     { crate = "rusqlite_migration", reason = "pins rusqlite 0.40; migrations are in aedst-persistence" },
+    # TLS is rustls only (same bans as apps/gateway/deny.toml); Cargo.lock had neither crate on 2026-12-07.
+    { crate = "openssl", reason = "TLS is rustls only" },
+    { crate = "openssl-sys", reason = "TLS is rustls only" },
+    { crate = "native-tls", reason = "TLS is rustls only" },
 ]
 wildcards = "deny"
 # Path dependencies between our own crates carry no version.

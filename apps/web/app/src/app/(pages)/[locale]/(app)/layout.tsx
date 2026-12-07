@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+
 import { PrivacySettingsButton } from "@/app/providers/privacy-settings-button";
 import { RouteMessages } from "@/app/providers/route-messages";
 import { SignedInProviders } from "@/app/providers/signed-in-providers";

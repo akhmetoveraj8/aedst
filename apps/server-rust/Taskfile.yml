@@ -35,7 +35,7 @@ tasks:
     desc: cargo-deny (licenses, advisories, bans, sources); prints SKIPPED when cargo-deny is missing.
     cmds:
       - |
-        command -v cargo-deny >/dev/null 2>&1 || { echo "SKIPPED: cargo-deny not installed (cargo install --locked cargo-deny@0.20.2)"; exit 0; }
+        command -v cargo-deny >/dev/null 2>&1 || { echo "SKIPPED: cargo-deny not installed (cargo install --locked cargo-deny@0.22.3)"; exit 0; }
         cargo deny check
 
   run:

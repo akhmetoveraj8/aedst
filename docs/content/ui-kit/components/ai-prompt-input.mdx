@@ -69,7 +69,7 @@ type AiPromptInputSubmitProps = AiPromptInputButtonProps & {
   /** Accessible name while streaming, when `onStop` is set. */
   stopLabel?: string;
   /** Stops the reply; makes the button a stop button while streaming. */
-  onStop?: () => void;
+  onStop?: (() => void) | undefined;
 };
 
 function AiPromptInput({

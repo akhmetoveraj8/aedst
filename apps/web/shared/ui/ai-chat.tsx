@@ -4,6 +4,8 @@ import { ArrowDown02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "cn";
 import type * as React from "react";
+
+import { hasContent } from "@/shared/lib/utils/has-content";
 import {
   Empty,
   EmptyDescription,
@@ -41,7 +43,9 @@ function AiChat({
   return (
     <MessageScrollerProvider
       autoScroll={autoScroll}
-      defaultScrollPosition={defaultScrollPosition}
+      {...(defaultScrollPosition === undefined
+        ? {}
+        : { defaultScrollPosition })}
     >
       <MessageScroller className={cn("min-h-0 flex-1", className)} {...props} />
     </MessageScrollerProvider>
@@ -72,7 +76,7 @@ function AiChatContent({
       <MessageScrollerContent
         role="log"
         aria-busy={busy}
-        className={cn("gap-6 px-4 py-4", className)}
+        className={cn("gap-6 p-4", className)}
         {...props}
       />
     </MessageScrollerViewport>
@@ -97,7 +101,7 @@ function AiChatItem({ from, className, ...props }: AiChatItemProps) {
       data-from={from}
       className={cn(
         isUser &&
-          "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200 motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none",
+          "motion-safe:animate-in motion-safe:duration-200 motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none",
         className,
       )}
       {...props}
@@ -142,9 +146,11 @@ function AiChatEmptyState({
     <Empty className={cn("size-full", className)} {...props}>
       {children ?? (
         <EmptyHeader>
-          {icon ? <EmptyMedia variant="icon">{icon}</EmptyMedia> : null}
-          {title ? <EmptyTitle>{title}</EmptyTitle> : null}
-          {description ? (
+          {hasContent(icon) ? (
+            <EmptyMedia variant="icon">{icon}</EmptyMedia>
+          ) : null}
+          {hasContent(title) ? <EmptyTitle>{title}</EmptyTitle> : null}
+          {hasContent(description) ? (
             <EmptyDescription>{description}</EmptyDescription>
           ) : null}
         </EmptyHeader>

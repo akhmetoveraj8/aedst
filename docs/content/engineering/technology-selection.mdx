@@ -1,0 +1,217 @@
+---
+title: "Technology selection standard"
+description: "How AEDST picks a technology for a scenario: performance per unit of hardware first, native runtimes without a garbage collector for the data plane, a measured trigger for every move up the ladder, and the scenario tables for data, media, infrastructure and clients."
+---
+
+# Technology selection standard
+
+This page is the rule an engineer or an AI agent follows when a task needs a technology that the
+repository does not have yet, or when a measured limit says the current one is outgrown. It does
+not replace [Library-First](../library-first.md) (which libraries a platform uses) or the
+[decisions](../decisions.md) (what the owner already settled); it decides **which product or
+engine fits a scenario, and when to move to the next one**.
+
+## The whole picture
+
+Every engine this standard names, placed where it sits in a request. Colour is the status; select a
+box to read why it is there and what it is written in. Zoom with the buttons, pan by dragging, use
+the map in the corner to move around.
+
+<Flow
+  direction="LR"
+  height={600}
+  minimap
+  caption="AEDST at full scale: green runs today, blue is in the repo but off, amber is decided and waits for its trigger."
+  nodes={[
+    { id: "clients", label: "Clients", sub: "Web, Android, Apple, Desktop", x: 0, y: 260, kind: "external", desc: "All five clients speak ConnectRPC to one API, WebSocket to the gateway and WebRTC to the SFU." },
+    { id: "cdn", label: "CDN + HTTP/3", sub: "TLS, static files, cache", x: 240, y: 120, kind: "external", desc: "Managed CDN first. Images and video segments are served from its cache, not from our servers." },
+    { id: "edge", label: "Envoy / HAProxy", sub: "C++ / C, L7 balancing", x: 480, y: 160, kind: "candidate", desc: "Today the cluster ingress. Envoy or HAProxy when Connect-aware balancing or ingress CPU becomes the cost." },
+    { id: "imgproxy", label: "imgproxy", sub: "libvips (C) on delivery", x: 480, y: 20, kind: "adopted", desc: "Resizes and converts to AVIF/WebP on request; the CDN caches the result. ADR-0015." },
+    { id: "s3", label: "Object storage", sub: "R2 / B2 / Garage / Ceph", x: 720, y: 20, kind: "adopted", desc: "One S3 port. Cloud R2 or B2 (no or low egress); self-hosted Garage (Rust) or Ceph (C++); SeaweedFS for billions of small files." },
+    { id: "api", label: "Go server", sub: "control plane, ConnectRPC", x: 720, y: 220, kind: "adopted", desc: "Business logic and every security decision. GC-based by owner decision; hot paths may move to Rust under ADR-0025." },
+    { id: "gateway", label: "Rust gateway", sub: "WebSocket, no GC", x: 480, y: 400, kind: "optional", desc: "Holds long-lived connections so the API does not. Experimental, off by default (ADR-0021)." },
+    { id: "sfu", label: "LiveKit SFU + coturn", sub: "WebRTC rooms, TURN in C", x: 480, y: 540, kind: "deferred", desc: "Group calls when a product adds them; SDKs exist for every AEDST client. mediasoup (C++) only if SFU CPU is the cost driver." },
+    { id: "pg", label: "PostgreSQL", sub: "C, source of truth", x: 960, y: 0, kind: "adopted", desc: "Users, orders, permissions, the ledger until TigerBeetle. Ladder: replica, database per module, Citus, YugabyteDB." },
+    { id: "cache", label: "DragonflyDB", sub: "C++, multi-threaded cache", x: 960, y: 120, kind: "adopted", desc: "Cache and rate limits only, never correctness. The only in-memory store." },
+    { id: "river", label: "River", sub: "jobs + events inside Postgres", x: 960, y: 260, kind: "adopted", desc: "The one async mechanism: events are jobs inserted in the same transaction as the change (ADR-0014)." },
+    { id: "tb", label: "TigerBeetle", sub: "Zig, static memory", x: 1200, y: 0, kind: "deferred", desc: "Balance engine when hot-account lock contention in Postgres is the measured limit." },
+    { id: "scylla", label: "ScyllaDB", sub: "C++, thread-per-core", x: 1200, y: 100, kind: "deferred", desc: "Messages, likes, comments, timelines, social-graph edges: write-heavy data read by one key." },
+    { id: "meili", label: "Meilisearch", sub: "Rust, full-text", x: 1200, y: 200, kind: "optional", desc: "Product search, indexed only by River jobs. Typesense (C++) when one node is not enough." },
+    { id: "qdrant", label: "Qdrant", sub: "Rust, vectors", x: 1200, y: 300, kind: "deferred", desc: "After pgvector, beyond a few million vectors or heavy filtered ANN." },
+    { id: "nats", label: "NATS JetStream", sub: "Go, realtime fan-out", x: 1200, y: 400, kind: "optional", desc: "Carries allowlisted events to the Rust gateway only (natsbridge)." },
+    { id: "redpanda", label: "Redpanda", sub: "C++, Kafka API", x: 1200, y: 500, kind: "deferred", desc: "Replayable event log when River is outgrown or several services must replay one log. Never Apache Kafka (JVM)." },
+    { id: "ch", label: "ClickHouse", sub: "C++, columnar OLAP", x: 1440, y: 500, kind: "deferred", desc: "Analytics over hundreds of millions of rows, fed by River or Redpanda, never by request handlers." },
+  ]}
+  edges={[
+    { from: "clients", to: "cdn", label: "HTTPS" },
+    { from: "cdn", to: "edge" },
+    { from: "cdn", to: "imgproxy", label: "images" },
+    { from: "imgproxy", to: "s3" },
+    { from: "edge", to: "api", label: "Connect" },
+    { from: "api", to: "s3", label: "presign", dashed: true },
+    { from: "api", to: "pg", label: "SQL" },
+    { from: "api", to: "cache", label: "cache" },
+    { from: "api", to: "river", label: "InsertTx" },
+    { from: "api", to: "tb", label: "transfers", dashed: true },
+    { from: "api", to: "scylla", label: "feeds", dashed: true },
+    { from: "river", to: "meili", label: "index" },
+    { from: "river", to: "qdrant", label: "embed", dashed: true },
+    { from: "river", to: "nats", label: "allowlisted" },
+    { from: "nats", to: "gateway", dashed: true },
+    { from: "river", to: "redpanda", dashed: true },
+    { from: "redpanda", to: "ch", dashed: true },
+    { from: "clients", to: "gateway", label: "WebSocket", dashed: true },
+    { from: "clients", to: "sfu", label: "WebRTC", dashed: true },
+    { from: "api", to: "sfu", label: "room tokens", dashed: true },
+  ]}
+/>
+
+Scenario tables (open only the one you need):
+
+| Page | Scenarios |
+|---|---|
+| [Data and storage](technology-selection-data.mdx) | System of record, money and ledgers, write-heavy feeds, social graph, cache, jobs, event streams, realtime bus, search, ranking, vectors, analytics, object storage, on-device databases |
+| [Media and realtime](technology-selection-media.mdx) | Images, placeholders, video encoding and delivery, live streaming, calls (WebRTC, SFU, TURN), push |
+| [Infrastructure and runtime](technology-selection-infra.mdx) | Service language, edge and proxies, protocols and serialization, compression, allocators, observability, ML inference |
+| [Clients](technology-selection-clients.mdx) | Web, Android, Apple, Desktop: rendering, startup, images, video, local data, heavy compute, shared native code |
+
+## The priority order
+
+1. **Correctness and data safety.** Money, identity and anything a user cannot lose live in a
+   store with transactions and a proven recovery story. No speed gain buys an eventually
+   consistent balance.
+2. **Performance per unit of hardware.** Among correct options, pick the one that does the most
+   work per core, per GiB of RAM and per byte of network: lower p99 latency, higher throughput,
+   smaller memory footprint, lower cloud bill. This is the main criterion of this page.
+3. **Operational cost.** A component someone must run at 3 a.m. counts against itself: prefer
+   fewer moving parts, a managed offering, or one binary over a cluster of services.
+4. **Licence and longevity.** Open licence (OSI) preferred; check the licence of the server, not
+   only the client. A source-available or abandoned community edition needs a written reason.
+
+## Native first: no garbage collector in the data plane
+
+The **data plane** is everything that touches every byte or every request at scale: databases,
+caches, brokers, proxies, search and vector engines, media codecs, the realtime gateway. For it,
+prefer engines written in **C, C++, Rust or Zig** (no tracing garbage collector):
+
+- **Why.** No stop-the-world pauses, so p99 and p999 stay flat under load; memory is bounded and
+  predictable, so a node holds more data per GiB; designs such as thread-per-core
+  (Seastar, Glommio) and static allocation (TigerBeetle) are only possible there.
+- **What it does not mean.** It is a strong preference, not a dogma. A GC-based product wins when
+  its architecture is better for the workload (SeaweedFS for billions of small files, LiveKit for
+  its client SDKs, NATS for its simplicity). The tables say so where it happens, with the reason.
+- **JVM data-plane products are not the default** (Apache Kafka, Cassandra, Elasticsearch,
+  OpenSearch, Neo4j, HBase): each has a native counterpart in the tables with the same API or the
+  same job and smaller hardware needs.
+- **The control plane is different.** Business services, admin tools and glue code are chosen for
+  correctness, team speed and the owner's decisions: the server is Go (the reference,
+  [ADR-0027](../../../apps/server/docs/adr/0027-backend-profiles-go-hybrid-rust.md)), with Rust
+  admitted for hot paths only against the
+  [ADR-0025 criteria](../../../apps/server/docs/adr/0025-rust-admission-criteria.md). We **run**
+  C/C++ engines; we do not **write** C or C++.
+
+<Flow
+  direction="LR"
+  height={330}
+  caption="Where the no-GC rule applies: the data plane carries every byte; the control plane decides."
+  nodes={[
+    { id: "cp", label: "Control plane", sub: "business rules, auth, admin", x: 0, y: 130, kind: "process", desc: "Chosen for correctness and team speed: Go (reference), Rust only under ADR-0025 or the rust profile. We never write C or C++." },
+    { id: "native", label: "Native engines", sub: "C, C++, Rust, Zig", x: 300, y: 40, kind: "adopted", desc: "Default for the data plane: flat p99 without GC pauses, bounded memory, thread-per-core designs." },
+    { id: "gcok", label: "GC engine with a reason", sub: "written in the row", x: 300, y: 220, kind: "candidate", desc: "Allowed when the architecture wins: SeaweedFS (small files), LiveKit (client SDKs), NATS (simplicity)." },
+    { id: "jvm", label: "JVM data plane", sub: "Kafka, Cassandra, Elasticsearch, Neo4j", x: 600, y: 220, kind: "avoid", desc: "Each has a native counterpart with the same API or job: Redpanda, ScyllaDB, Meilisearch or Quickwit, ScyllaDB edges." },
+    { id: "examples", label: "PostgreSQL, DragonflyDB, ScyllaDB, TigerBeetle, Meilisearch, Qdrant, ClickHouse, libvips, FFmpeg", x: 600, y: 20, width: 280, kind: "external", desc: "The engines this standard picks for the data plane." },
+  ]}
+  edges={[
+    { from: "cp", to: "native", label: "runs" },
+    { from: "cp", to: "gcok", label: "runs if justified", dashed: true },
+    { from: "native", to: "examples" },
+    { from: "gcok", to: "jvm", label: "not this", dashed: true },
+  ]}
+/>
+
+## The scale ladder: a trigger for every step
+
+Every scenario row has a **default** (what the template ships or what a new project starts on), a
+**scale-up** choice, and a **trigger**: the measured condition that justifies the move. The rules:
+
+1. **Start on the default.** PostgreSQL plus River plus DragonflyDB covers more than most products
+   ever need. A new engine on day one is a cost with no measured benefit.
+2. **Tune before you add.** Indexes, keyset pagination, batching, partitioning, a read replica,
+   `GOMEMLIMIT`/PGO and the [performance standard](performance.md) come first. The trigger is
+   measured **after** tuning.
+3. **Move one step, not three.** The next rung of the ladder, not the end state of a company with
+   a thousand engineers.
+4. **The trigger is a number from production or a load test** ([scaling guide](../server/scaling.md),
+   k6), not "we will be big". Write the number in the decision row.
+5. **Every new component ships with an off switch** (empty configuration = disabled), like
+   Meilisearch and NATS do today ([ADR-0023](../../../apps/server/docs/adr/0023-optional-components-and-scaling-limits.md)).
+
+## Status words used in the tables
+
+| Status | Meaning | What an agent may do |
+|---|---|---|
+| **Adopted** | In the repository, decided | Use it |
+| **Optional** | In the repository, off until configured | Turn it on when its trigger holds |
+| **Deferred** | Recorded in a decision with triggers, no code | Implement only after the owner confirms the trigger holds |
+| **Candidate** | The chosen product for this scenario if it ever arises; no code, no decision row yet | Propose it in a decision row (with the trigger and the numbers) before any code |
+| **Blocked** | Conflicts with an Accepted decision | Do not implement or re-propose; only the owner reopens the decision |
+| **Avoid** | Not chosen, with the reason in the row | Do not propose it |
+
+A Candidate becomes Adopted only through the normal path: a row in the platform decisions page
+with "Revisit when", the Library-First page updated, the version verified against its registry
+(`add-dependency` skill), and an off switch. This page never overrides a decision; where they
+disagree, [decisions.md](../decisions.md) wins and this page is fixed.
+
+## How to choose, step by step
+
+1. Name the scenario in one sentence (shape of the data, read/write ratio, latency target,
+   consistency need, volume per second and in total, growth per month).
+2. Find the row in the scenario page. If its status is Adopted or Optional, you are done.
+3. If the row is Candidate or Deferred, collect the trigger numbers. No numbers, no new engine.
+4. Check the licence and the managed offering in the region the product runs in.
+5. Benchmark on the target hardware with the real access pattern (a vendor benchmark is a
+   hypothesis, not evidence). Record p50/p99, throughput, RAM and cost per request.
+6. Write the decision row (status, rationale, trigger, revisit when) and update Library-First.
+7. Ship behind an off switch with a dual-write or shadow-read phase when data moves.
+
+<Flow
+  direction="TB"
+  height={720}
+  caption="The same procedure as a flow: follow the arrows from the top."
+  nodes={[
+    { id: "s", label: "Name the scenario", sub: "shape, read/write ratio, latency, volume", x: 220, y: 0, kind: "step", width: 220, desc: "One sentence with numbers: what is stored, how often it is written and read, by which key, and the p99 target." },
+    { id: "row", label: "Row in a scenario page?", x: 245, y: 110, kind: "question", desc: "Data, media, infrastructure or clients page." },
+    { id: "use", label: "Adopted or Optional", sub: "use it or turn it on", x: 0, y: 230, kind: "adopted", desc: "Done: no new engine needed." },
+    { id: "def", label: "Deferred or Candidate", sub: "a decided next step", x: 245, y: 230, kind: "deferred", desc: "The product is chosen; its trigger decides when." },
+    { id: "avoid", label: "Avoid or Blocked", sub: "do not propose", x: 490, y: 230, kind: "avoid", desc: "Only the owner reopens it." },
+    { id: "trig", label: "Trigger measured after tuning?", x: 245, y: 350, kind: "question", desc: "A number from production or a k6 run, after indexes, partitioning, replicas, PGO." },
+    { id: "tune", label: "Tune the default", sub: "indexes, partitions, replica, PGO", x: 0, y: 470, kind: "step", desc: "The cheapest speed-up is the one that adds no component." },
+    { id: "bench", label: "Benchmark on target hardware", sub: "real access pattern: p99, RAM, cost", x: 330, y: 470, kind: "step", width: 210, desc: "A vendor benchmark is a hypothesis, not evidence." },
+    { id: "dec", label: "Decision row + Library-First", sub: "version verified, trigger written", x: 330, y: 580, kind: "step", width: 210, desc: "Status, rationale, trigger, revisit when; add-dependency skill for the version." },
+    { id: "ship", label: "Ship behind an off switch", sub: "dual write or shadow read", x: 330, y: 690, kind: "adopted", width: 210, desc: "Empty configuration means disabled, like Meilisearch and NATS today." },
+  ]}
+  edges={[
+    { from: "s", to: "row" },
+    { from: "row", to: "use", label: "yes, in use" },
+    { from: "row", to: "def", label: "yes, next step" },
+    { from: "row", to: "avoid", label: "listed as no" },
+    { from: "def", to: "trig" },
+    { from: "trig", to: "tune", label: "no" },
+    { from: "tune", to: "trig", label: "re-measure", dashed: true },
+    { from: "trig", to: "bench", label: "yes", trigger: true },
+    { from: "bench", to: "dec" },
+    { from: "dec", to: "ship" },
+  ]}
+/>
+
+## What a senior reviewer rejects
+
+- A distributed database for a dataset that fits on one PostgreSQL primary with headroom.
+- Microservices, a broker or a second database "for scale" without a trigger number.
+- An eventually consistent store as the source of truth for money, identity or permissions.
+- A JVM data-plane product where a native one with the same API exists (Kafka vs Redpanda,
+  Cassandra vs ScyllaDB, Elasticsearch vs Meilisearch or Quickwit).
+- Hand-written infrastructure (a queue, a cache, a codec, a consensus protocol) instead of a
+  proven engine; the [Library-First rule](../library-first.md) applies to engines too.
+- A product chosen from a benchmark that did not use the project's access pattern.
+- A community edition that has stopped shipping releases or security fixes.

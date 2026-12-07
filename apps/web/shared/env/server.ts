@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 
 import { edgeEnv } from "@/shared/env/edge";
+import { unsetIfEmpty } from "@/shared/env/unset-if-empty";
 
 // `import "server-only"` makes the build fail immediately if a Client
 // Component ever imports this file — the only thing standing between a
@@ -56,13 +57,13 @@ const serverEnvSchema = z.object({
 
 export const serverEnv = serverEnvSchema.parse({
   API_BASE_URL: edgeEnv.API_BASE_URL,
-  OIDC_ISSUER: process.env.OIDC_ISSUER || undefined,
-  OIDC_CLIENT_ID: process.env.OIDC_CLIENT_ID || undefined,
-  OIDC_CLIENT_SECRET: process.env.OIDC_CLIENT_SECRET || undefined,
-  OIDC_PROJECT_ID: process.env.OIDC_PROJECT_ID || undefined,
-  OIDC_SCOPE: process.env.OIDC_SCOPE || undefined,
-  OIDC_STATE_SECRET: process.env.OIDC_STATE_SECRET || undefined,
-  SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN || undefined,
-  GITHUB_SHA: process.env.GITHUB_SHA || undefined,
-  VERCEL_GIT_COMMIT_SHA: process.env.VERCEL_GIT_COMMIT_SHA || undefined,
+  OIDC_ISSUER: unsetIfEmpty(process.env.OIDC_ISSUER),
+  OIDC_CLIENT_ID: unsetIfEmpty(process.env.OIDC_CLIENT_ID),
+  OIDC_CLIENT_SECRET: unsetIfEmpty(process.env.OIDC_CLIENT_SECRET),
+  OIDC_PROJECT_ID: unsetIfEmpty(process.env.OIDC_PROJECT_ID),
+  OIDC_SCOPE: unsetIfEmpty(process.env.OIDC_SCOPE),
+  OIDC_STATE_SECRET: unsetIfEmpty(process.env.OIDC_STATE_SECRET),
+  SENTRY_AUTH_TOKEN: unsetIfEmpty(process.env.SENTRY_AUTH_TOKEN),
+  GITHUB_SHA: unsetIfEmpty(process.env.GITHUB_SHA),
+  VERCEL_GIT_COMMIT_SHA: unsetIfEmpty(process.env.VERCEL_GIT_COMMIT_SHA),
 });

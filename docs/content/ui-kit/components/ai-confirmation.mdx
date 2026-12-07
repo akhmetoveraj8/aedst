@@ -57,7 +57,7 @@ type AiConfirmationState =
 type AiConfirmationApproval = {
   id: string;
   /** Unset until the person answers. */
-  approved?: boolean;
+  approved?: boolean | undefined;
   reason?: string;
 };
 

@@ -1,11 +1,6 @@
 import { addStaticKeyToTransport } from "@connectrpc/connect-query";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
-import { AdminService } from "@/shared/api/connect/generated/aedst/admin/v1/admin_pb";
-import { MediaService } from "@/shared/api/connect/generated/aedst/media/v1/media_pb";
-import { NotificationsService } from "@/shared/api/connect/generated/aedst/notifications/v1/notifications_pb";
-import { SearchService } from "@/shared/api/connect/generated/aedst/search/v1/search_pb";
-import { TasksService } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import { TRANSPORT_STATIC_KEY } from "@/shared/api/connect/transport-key";
 
 /**
@@ -33,10 +28,8 @@ export const transport = createBrowserTransport();
 // Re-exported so callers using `@connectrpc/connect-query`'s `useQuery` /
 // `useMutation` (which take a method descriptor, e.g. `TasksService.method.listTasks`)
 // don't need their own import path into `generated/`.
-export {
-  AdminService,
-  MediaService,
-  NotificationsService,
-  SearchService,
-  TasksService,
-};
+export { AdminService } from "@/shared/api/connect/generated/aedst/admin/v1/admin_pb";
+export { MediaService } from "@/shared/api/connect/generated/aedst/media/v1/media_pb";
+export { NotificationsService } from "@/shared/api/connect/generated/aedst/notifications/v1/notifications_pb";
+export { SearchService } from "@/shared/api/connect/generated/aedst/search/v1/search_pb";
+export { TasksService } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";

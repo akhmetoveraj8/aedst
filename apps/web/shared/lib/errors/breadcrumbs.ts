@@ -2,7 +2,7 @@ import { addBreadcrumb as sentryBreadcrumb, setUser } from "@sentry/nextjs";
 
 /**
  * The only other doors to Sentry besides `reportError` / `ErrorBoundary`
- * (Biome `noRestrictedImports` keeps `@sentry/nextjs` inside
+ * (Oxlint `eslint/no-restricted-imports` keeps `@sentry/nextjs` inside
  * `src/app/config`, `src/instrumentation*.ts` and this folder).
  */
 

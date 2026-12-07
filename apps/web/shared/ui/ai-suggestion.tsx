@@ -2,6 +2,7 @@
 
 import { cn } from "cn";
 import type * as React from "react";
+
 import { Button } from "@/shared/ui/button";
 
 // A prompt the person sends in one click (shadcn AI Elements "Suggestion",

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useLocale } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import {
   describeBrowser,
@@ -16,6 +16,18 @@ import { NotificationsService } from "@/shared/api/connect/client";
 import { PushPlatform } from "@/shared/api/connect/generated/aedst/notifications/v1/notifications_pb";
 import { reportError } from "@/shared/lib/errors/report-error";
 
+// Permission and the remembered device have no change event; the value is
+// re-read on render.
+const subscribeToNothing = () => () => {};
+
+function isOptedIn(): boolean {
+  return (
+    getPushSupport() === "supported" &&
+    Notification.permission === "granted" &&
+    rememberedDeviceId() !== null
+  );
+}
+
 /**
  * On every app start of a browser that already opted in, compare its
  * subscription's key with `GetWebPushConfig` and, if the server rotated the
@@ -25,15 +37,12 @@ import { reportError } from "@/shared/lib/errors/report-error";
  */
 export function usePushKeyRotation() {
   const locale = useLocale();
-  const [optedIn, setOptedIn] = useState(false);
-
-  useEffect(() => {
-    setOptedIn(
-      getPushSupport() === "supported" &&
-        Notification.permission === "granted" &&
-        rememberedDeviceId() !== null,
-    );
-  }, []);
+  // Browser-only state: `false` on the server and during hydration.
+  const optedIn = useSyncExternalStore(
+    subscribeToNothing,
+    isOptedIn,
+    () => false,
+  );
 
   const config = useQuery(
     NotificationsService.method.getWebPushConfig,
@@ -66,7 +75,7 @@ export function usePushKeyRotation() {
         locale,
       });
       rememberDeviceId(deviceId);
-    })().catch((error) =>
+    })().catch((error: unknown) =>
       reportError(error, { source: "push", feature: "notifications" }),
     );
   }, [vapidKey, register, locale]);

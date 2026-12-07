@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  enableAnalytics,
+  resetAnalyticsForTests,
+} from "@/shared/lib/analytics/analytics";
+import { reportWebVital } from "@/shared/lib/analytics/web-vitals";
+
 const posthog = vi.hoisted(() => ({
   init: vi.fn(),
   onFeatureFlags: vi.fn(),
@@ -17,12 +23,6 @@ vi.mock("@/shared/env/client", () => ({
     NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
   },
 }));
-
-import {
-  enableAnalytics,
-  resetAnalyticsForTests,
-} from "@/shared/lib/analytics/analytics";
-import { reportWebVital } from "@/shared/lib/analytics/web-vitals";
 
 beforeEach(() => {
   resetAnalyticsForTests();

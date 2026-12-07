@@ -9,7 +9,6 @@ import {
   ConnectError,
   createRouterTransport,
   type HandlerContext,
-  type ServiceImpl,
 } from "@connectrpc/connect";
 import { addStaticKeyToTransport } from "@connectrpc/connect-query";
 
@@ -85,7 +84,7 @@ function createMockBackend() {
           return await handler(input, context);
         };
       }
-      router.service(service, impl as unknown as ServiceImpl<typeof service>);
+      router.service(service, impl);
     }
   });
 
@@ -125,7 +124,7 @@ function createMockBackend() {
     /** Inputs received by one RPC, in order. */
     inputsOf<I extends DescMessage, O extends DescMessage>(
       method: DescMethodUnary<I, O>,
-    ): MessageShape<I>[] {
+    ): Array<MessageShape<I>> {
       const key = methodKey(method);
       return requests
         .filter((request) => request.method === key)

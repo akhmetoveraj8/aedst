@@ -37,7 +37,8 @@ export function entryScripts(html) {
   const urls = [];
   for (const tag of html.match(/<(?:script|link)\b[^>]*>/g) ?? []) {
     const isEntry = /^<script\b/.test(tag) && /\bsrc=/.test(tag);
-    const isPreload = /^<link\b/.test(tag) && /rel="modulepreload"/.test(tag);
+    const isPreload =
+      /^<link\b/.test(tag) && tag.includes('rel="modulepreload"');
     const url = /\b(?:src|href)="([^"]+)"/.exec(tag)?.[1];
     if ((isEntry || isPreload) && url) {
       urls.push(url);

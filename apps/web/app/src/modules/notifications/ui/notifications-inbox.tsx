@@ -3,6 +3,8 @@
 import { useInfiniteQuery } from "@connectrpc/connect-query";
 import { useTranslations } from "next-intl";
 import { parseAsBoolean, useQueryState } from "nuqs";
+import type { ReactNode } from "react";
+
 import { useMarkNotifications } from "@/modules/notifications/lib/use-notifications";
 import { NotificationsList } from "@/modules/notifications/ui/notifications-list";
 import { NotificationsService } from "@/shared/api/connect/client";
@@ -53,7 +55,9 @@ export function NotificationsInbox() {
 
   function open(item: Notification) {
     track("notification_opened", {
-      kind: NotificationKind[item.kind] ?? "UNKNOWN",
+      kind: Object.hasOwn(NotificationKind, item.kind)
+        ? NotificationKind[item.kind]
+        : "UNKNOWN",
       via: "inbox",
     });
     if (!item.readAt) {
@@ -65,10 +69,53 @@ export function NotificationsInbox() {
     }
   }
 
+  let body: ReactNode;
+  if (inbox.isPending) {
+    body = (
+      <div className="flex flex-col gap-2" role="status" aria-busy="true">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-16 w-full" />
+        ))}
+      </div>
+    );
+  } else if (inbox.isError) {
+    body = (
+      <Empty role="alert">
+        <EmptyHeader>
+          <EmptyTitle>{t("errorTitle")}</EmptyTitle>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant="outline" onClick={() => inbox.refetch()}>
+            {t("retry")}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    );
+  } else if (items.length === 0) {
+    body = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("emptyTitle")}</EmptyTitle>
+          <EmptyDescription>{t("emptyDescription")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  } else {
+    body = (
+      <NotificationsList
+        items={items}
+        onOpen={open}
+        hasNextPage={inbox.hasNextPage}
+        isFetchingNextPage={inbox.isFetchingNextPage}
+        fetchNextPage={() => void inbox.fetchNextPage()}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-semibold text-2xl">{t("title")}</h1>
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <div className="flex items-center gap-2">
           <Link
             href="/notifications/preferences"
@@ -99,39 +146,7 @@ export function NotificationsInbox() {
         </TabsList>
       </Tabs>
 
-      {inbox.isPending ? (
-        <div className="flex flex-col gap-2" role="status" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-16 w-full" />
-          ))}
-        </div>
-      ) : inbox.isError ? (
-        <Empty role="alert">
-          <EmptyHeader>
-            <EmptyTitle>{t("errorTitle")}</EmptyTitle>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button variant="outline" onClick={() => inbox.refetch()}>
-              {t("retry")}
-            </Button>
-          </EmptyContent>
-        </Empty>
-      ) : items.length === 0 ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("emptyTitle")}</EmptyTitle>
-            <EmptyDescription>{t("emptyDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <NotificationsList
-          items={items}
-          onOpen={open}
-          hasNextPage={inbox.hasNextPage}
-          isFetchingNextPage={inbox.isFetchingNextPage}
-          fetchNextPage={() => void inbox.fetchNextPage()}
-        />
-      )}
+      {body}
 
       {inbox.hasNextPage && (
         <Button

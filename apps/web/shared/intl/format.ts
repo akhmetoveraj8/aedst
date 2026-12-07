@@ -1,6 +1,6 @@
 import type { Locale } from "@/shared/i18n/locales";
 
-// THE ONLY PLACE `new Intl.*` may appear (Biome plugin shared/lint/no-intl-constructors.grit).
+// THE ONLY PLACE `new Intl.*` may appear (Oxlint `aedst/no-intl-constructors`).
 // Every formatter is keyed by the locale (each code is a BCP 47 tag) and is
 // cached, because constructing an Intl object is the expensive part.
 // Dates stay in `@/shared/date/format-date` (date-fns).

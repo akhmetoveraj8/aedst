@@ -7,6 +7,7 @@ import {
   MAX_ATTEMPTS,
   type OutboxHandler,
 } from "@/shared/lib/outbox/types";
+
 import contract from "../../../../../../docs/contract/behavior/offline-outbox.json";
 
 /**
@@ -88,23 +89,23 @@ describe("offline-outbox contract", () => {
       }
       for (let i = 0; i < (step.repeatRun ?? 1); i++) {
         const { result, sent } = await run(step.run.outcomes);
+        // Only what the fixture states is compared; an absent key stays undefined on both sides.
         const expected = step.expect ?? {};
-        if (expected.result !== undefined) {
-          expect(result).toBe(expected.result);
-        }
-        if (expected.sent !== undefined) {
-          expect(sent).toEqual(expected.sent);
-        }
+        expect({
+          result: expected.result === undefined ? undefined : result,
+          sent: expected.sent === undefined ? undefined : sent,
+        }).toEqual({ result: expected.result, sent: expected.sent });
       }
-      const expected = step.expect;
-      if (expected?.queue !== undefined) {
-        const queue = (await outbox.list()).map(({ id, status, attempts }) => ({
-          id,
-          status,
-          attempts,
-        }));
-        expect(queue).toEqual(expected.queue);
-      }
+      const expectedQueue = step.expect?.queue;
+      const queue =
+        expectedQueue === undefined
+          ? undefined
+          : (await outbox.list()).map(({ id, status, attempts }) => ({
+              id,
+              status,
+              attempts,
+            }));
+      expect(queue).toEqual(expectedQueue);
     }
   });
 });

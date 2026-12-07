@@ -55,8 +55,10 @@ describe("Trace", () => {
     rerender(<Trace steps={[...steps]} statusLabels={statusLabels} />);
     expect(live).toBeEmptyDOMElement();
 
-    const next = steps.map((step) =>
-      step.id === "test" ? { ...step, status: "running" as const } : step,
+    const next = steps.map((step): TraceStep =>
+      step.id === "test"
+        ? { id: step.id, title: step.title, status: "running" }
+        : step,
     );
     rerender(<Trace steps={next} statusLabels={statusLabels} />);
     expect(live).toHaveTextContent("Test: Running");

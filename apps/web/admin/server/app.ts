@@ -1,10 +1,12 @@
 import { Hono } from "hono";
+import { except } from "hono/combine";
 import { compress } from "hono/compress";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 
 import { legacyLocaleRedirect } from "@/shared/i18n/locales";
+
 import { staticFiles } from "./http/static";
 import { authRoutes } from "./routes/auth";
 import { healthRoutes } from "./routes/health";
@@ -78,8 +80,9 @@ export function createApp(deps: AppDeps) {
     }
   });
   // Streaming RPC responses must not be buffered by a compressor.
-  app.use("*", (c, next) =>
-    isApiPath(c.req.path) ? next() : compress()(c, next),
+  app.use(
+    "*",
+    except((c) => isApiPath(c.req.path), compress()),
   );
 
   app.route("/", healthRoutes);

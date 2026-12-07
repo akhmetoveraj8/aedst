@@ -1,5 +1,7 @@
 import { getTranslations } from "next-intl/server";
+
 import type { Locale } from "@/shared/i18n/locales";
+
 import { stepKeys } from "../lib/content-keys";
 
 export async function HowItWorks({ locale }: { locale: Locale }) {
@@ -16,7 +18,7 @@ export async function HowItWorks({ locale }: { locale: Locale }) {
     >
       <h2
         id="how-title"
-        className="mb-10 text-center font-semibold text-3xl tracking-tight"
+        className="mb-10 text-center text-3xl font-semibold tracking-tight"
       >
         {t("title")}
       </h2>
@@ -29,7 +31,7 @@ export async function HowItWorks({ locale }: { locale: Locale }) {
             >
               {index + 1}
             </span>
-            <h3 className="font-medium text-lg">{t(`steps.${key}.title`)}</h3>
+            <h3 className="text-lg font-medium">{t(`steps.${key}.title`)}</h3>
             <p className="text-muted-foreground">
               {t(`steps.${key}.description`)}
             </p>

@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 	"time"
@@ -19,7 +20,7 @@ func TestSnapshotEventsAreTheFlatSnapshotOnTheWire(t *testing.T) {
 	}
 	for _, p := range []events.Payload{api.TaskCreatedEvent{TaskSnapshot: s}, api.TaskUpdatedEvent{TaskSnapshot: s}} {
 		got, err := json.Marshal(p)
-		if err != nil || string(got) != string(want) {
+		if err != nil || !bytes.Equal(got, want) {
 			t.Errorf("%s = %s, %v; want %s", p.EventType(), got, err, want)
 		}
 	}

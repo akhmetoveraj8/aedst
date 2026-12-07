@@ -86,7 +86,7 @@ Use:
   turning them on is a decision ([decisions/web](/decisions/web)), and Next 17 makes them the default.
 
 Not used: experimental Next flags (`turbopackRustReactCompiler`, `turbopackGc`), `unstable_*` APIs in new
-code, `any` (Biome `noExplicitAny` is an error), non-null `!` without a comment. Naming and export
+code, `any` (Oxlint `typescript/no-explicit-any` is an error), non-null `!` without a comment. Naming and export
 shapes follow [conventions/web](../../agent/conventions/web.md).
 
 ## Kotlin 2.5.0-RC (Android, frozen)

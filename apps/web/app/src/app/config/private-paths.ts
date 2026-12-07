@@ -1,4 +1,5 @@
 import { locales } from "@/shared/i18n/locales";
+
 import { moduleRoutes } from "./modules/registry";
 
 /**

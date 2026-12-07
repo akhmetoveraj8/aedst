@@ -8,6 +8,7 @@ import useEmblaCarousel, {
 } from "embla-carousel-react";
 import * as React from "react";
 import { useTranslations } from "use-intl";
+
 import { usePrefersReducedMotion } from "@/shared/lib/hooks/use-prefers-reduced-motion";
 import { Button } from "@/shared/ui/button";
 import { useDirection } from "@/shared/ui/direction";
@@ -67,14 +68,31 @@ function Carousel({
     },
     plugins,
   );
-  const [canScrollPrev, setCanScrollPrev] = React.useState(false);
-  const [canScrollNext, setCanScrollNext] = React.useState(false);
-
-  const onSelect = React.useCallback((api: CarouselApi) => {
-    if (!api) return;
-    setCanScrollPrev(api.canScrollPrev());
-    setCanScrollNext(api.canScrollNext());
-  }, []);
+  // Embla is an external store: read its scroll state, re-read on its events.
+  const subscribe = React.useCallback(
+    (onChange: () => void) => {
+      if (!api) {
+        return () => {};
+      }
+      api.on("reInit", onChange);
+      api.on("select", onChange);
+      return () => {
+        api.off("reInit", onChange);
+        api.off("select", onChange);
+      };
+    },
+    [api],
+  );
+  const canScrollPrev = React.useSyncExternalStore(
+    subscribe,
+    () => api?.canScrollPrev() ?? false,
+    () => false,
+  );
+  const canScrollNext = React.useSyncExternalStore(
+    subscribe,
+    () => api?.canScrollNext() ?? false,
+    () => false,
+  );
 
   const scrollPrev = React.useCallback(() => {
     api?.scrollPrev(reducedMotion);
@@ -88,12 +106,12 @@ function Carousel({
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       // Arrow keys follow the visual order: in right-to-left the previous
       // slide is on the right; a vertical carousel uses up and down.
-      const [prevKey, nextKey] =
-        orientation === "vertical"
-          ? ["ArrowUp", "ArrowDown"]
-          : direction === "rtl"
-            ? ["ArrowRight", "ArrowLeft"]
-            : ["ArrowLeft", "ArrowRight"];
+      let [prevKey, nextKey] = ["ArrowLeft", "ArrowRight"];
+      if (orientation === "vertical") {
+        [prevKey, nextKey] = ["ArrowUp", "ArrowDown"];
+      } else if (direction === "rtl") {
+        [prevKey, nextKey] = ["ArrowRight", "ArrowLeft"];
+      }
       if (event.key === prevKey) {
         event.preventDefault();
         scrollPrev();
@@ -106,35 +124,40 @@ function Carousel({
   );
 
   React.useEffect(() => {
-    if (!api || !setApi) return;
-    setApi(api);
+    // `setApi` is the kit's public seam: only this component can create the
+    // Embla instance, so it hands it up once it exists.
+    // oxlint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- see above: not an event, the instance appears after mount
+    if (api && setApi) {
+      // oxlint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- see above: the parent cannot create the instance itself
+      setApi(api);
+    }
   }, [api, setApi]);
 
-  React.useEffect(() => {
-    if (!api) return;
-    onSelect(api);
-    api.on("reInit", onSelect);
-    api.on("select", onSelect);
-
-    return () => {
-      api?.off("select", onSelect);
-    };
-  }, [api, onSelect]);
+  const context = React.useMemo<CarouselContextProps>(
+    () => ({
+      carouselRef,
+      api,
+      opts,
+      orientation,
+      scrollPrev,
+      scrollNext,
+      canScrollPrev,
+      canScrollNext,
+    }),
+    [
+      carouselRef,
+      api,
+      opts,
+      orientation,
+      scrollPrev,
+      scrollNext,
+      canScrollPrev,
+      canScrollNext,
+    ],
+  );
 
   return (
-    <CarouselContext.Provider
-      value={{
-        carouselRef,
-        api: api,
-        opts,
-        orientation:
-          orientation || (opts?.axis === "y" ? "vertical" : "horizontal"),
-        scrollPrev,
-        scrollNext,
-        canScrollPrev,
-        canScrollNext,
-      }}
-    >
+    <CarouselContext.Provider value={context}>
       <div
         onKeyDownCapture={handleKeyDown}
         className={cn("relative", className)}
@@ -206,7 +229,7 @@ function CarouselPrevious({
         "absolute touch-manipulation rounded-full",
         orientation === "horizontal"
           ? "inset-y-0 -start-12 my-auto"
-          : "-top-12 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 rotate-90",
+          : "start-1/2 -top-12 -translate-x-1/2 rotate-90 rtl:translate-x-1/2",
         className,
       )}
       disabled={!canScrollPrev}
@@ -241,7 +264,7 @@ function CarouselNext({
         "absolute touch-manipulation rounded-full",
         orientation === "horizontal"
           ? "inset-y-0 -end-12 my-auto"
-          : "-bottom-12 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 rotate-90",
+          : "start-1/2 -bottom-12 -translate-x-1/2 rotate-90 rtl:translate-x-1/2",
         className,
       )}
       disabled={!canScrollNext}

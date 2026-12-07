@@ -12,7 +12,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-SQUAWK_VERSION="${SQUAWK_VERSION:-2.73.0}"
+SQUAWK_VERSION="${SQUAWK_VERSION:-2.74.0}"
 # Every schema directory under migrations/ (derived, see scripts/migration-modules.sh);
 # MODULES="tasks admin" narrows the run. File names may be sequential (00001_x.sql) or
 # goose timestamps (20261129120000_x.sql); both are linted the same way.
@@ -23,7 +23,7 @@ if command -v squawk >/dev/null 2>&1; then
 elif command -v npx >/dev/null 2>&1; then
   run_squawk() { npx --yes "squawk-cli@${SQUAWK_VERSION}" "$@"; }
 elif command -v docker >/dev/null 2>&1; then
-  run_squawk() { docker run --rm -v "$PWD:/work:ro" -w /work "ghcr.io/sbdchd/squawk:v${SQUAWK_VERSION}" "$@"; }
+  run_squawk() { docker run --rm -v "$PWD:/work:ro" -w /work "ghcr.io/sbdchd/squawk:${SQUAWK_VERSION}" "$@"; }
 else
   echo "lint-migrations: need squawk, npx or docker on PATH" >&2
   exit 127

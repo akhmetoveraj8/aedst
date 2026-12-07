@@ -4,6 +4,7 @@ import {
   buildEndSessionUrl,
   revokeRefreshToken,
 } from "@/shared/lib/auth/oidc/login-flow";
+
 import { logoutAction } from "./auth-actions";
 
 type SetCall = [string, string, Record<string, unknown>];

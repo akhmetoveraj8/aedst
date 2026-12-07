@@ -5,9 +5,9 @@
 # The schema is not migrated by this image: apps/server's migration image (Goose) owns it for every backend profile.
 #
 # UNVERIFIED: never built (no Docker and no Rust toolchain where it was written); the server-rust-ci `image` job
-# is its acceptance test. Tags: rust 1.100.1 = rust-toolchain.toml, buf 1.75.0 = mise.toml, Debian 13 (trixie)
-# like apps/server's image; the image tags themselves were not checked against the registries.
-FROM bufbuild/buf:1.75.0 AS buf
+# is its acceptance test. Tags: rust 1.100.1 = rust-toolchain.toml, buf 1.76.0 = mise.toml, Debian 13 (trixie)
+# like apps/server's image; rust:1.100.1-slim-trixie and debian:trixie-slim exist on Docker Hub (checked 2026-12-07).
+FROM bufbuild/buf:1.76.0 AS buf
 
 FROM rust:1.100.1-slim-trixie AS build
 COPY --from=buf /usr/local/bin/buf /usr/local/bin/buf

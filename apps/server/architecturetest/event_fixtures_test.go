@@ -125,7 +125,7 @@ func eventsIn(files []*ast.File) []declaredEvent {
 			}
 		}
 	}
-	var out []declaredEvent
+	out := make([]declaredEvent, 0, len(types))
 	for prefix, typ := range types {
 		out = append(out, declaredEvent{Name: typ[strings.LastIndex(typ, ".")+1:], Version: versions[prefix]})
 	}

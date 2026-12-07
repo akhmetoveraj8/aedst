@@ -67,7 +67,7 @@ design. A green gate means "no known-bad pattern", never "secure".
 | Gate files | the hooks refuse agent edits to `.claude/settings.json`, `.claude/hooks/**`, the dangerous-code scripts and rules, `.semgrep/**` and `lefthook.yml`; they are human-maintained | always |
 | Pre-commit | `lefthook` runs `check-dangerous-code.mjs --staged` on the staged content | `git commit` |
 | Check | `task check:dangerous` (part of `task check`, so also the Stop gate, which still runs the scan when `AEDST_STOP_GATE=off` or `task` is missing): scan of every tracked and new source file, plus the self-test | before "done" |
-| Language linters | `gosec`, `forbidigo`, `depguard` (server), Biome `security` group (web), clippy `-D warnings` and `cargo-deny` (Rust) | `task lint` |
+| Language linters | `gosec`, `forbidigo`, `depguard` (server), Oxlint security rules (`eslint-plugin-security`, `no-unsanitized`, `react/no-danger`; web), clippy `-D warnings` and `cargo-deny` (Rust) | `task lint` |
 | SAST | Semgrep (`sast` job of `policies-ci.yml`): OWASP Top Ten, Go, TypeScript, React and secrets packs plus the AST rules in `.semgrep/aedst-ai-safe.yml`, which formatting or aliases cannot hide; the `dangerous-code` job runs the gate, its self-test, and lists every waiver in the job summary | CI, every PR |
 | Secrets and dependencies | gitleaks, `govulncheck`, Trivy, Renovate | pre-commit and CI |
 

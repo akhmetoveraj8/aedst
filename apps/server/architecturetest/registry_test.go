@@ -134,8 +134,10 @@ var generatedHandlerCtor = regexp.MustCompile(`^Register\w+ServiceHandler$`)
 // only receive the non-RPC handlers. Checked in cmd/server and in every module
 // package.
 func TestEveryConnectHandlerIsMountedThroughTheMounter(t *testing.T) {
-	dirs := []string{"../cmd/server"}
-	for _, name := range moduleNames(t) {
+	names := moduleNames(t)
+	dirs := make([]string, 0, len(names)+1)
+	dirs = append(dirs, "../cmd/server")
+	for _, name := range names {
 		dirs = append(dirs, filepath.Join(modulesDir, name, "module"))
 	}
 	mounted := 0

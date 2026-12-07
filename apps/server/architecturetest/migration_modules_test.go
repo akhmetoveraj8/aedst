@@ -99,7 +99,7 @@ func TestMigrationModuleListsAreDerived(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`(?m)^migrations:\n(?:  .*\n|\s*\n)*?  modules: \[\]`).Match([]byte(strings.ReplaceAll(string(values), "\r\n", "\n"))) {
+	if !regexp.MustCompile(`(?m)^migrations:\n(?: {2}.*\n|\s*\n)*? {2}modules: \[\]`).MatchString(strings.ReplaceAll(string(values), "\r\n", "\n")) {
 		t.Error("values.yaml migrations.modules must default to [] (every directory in the migrate image)")
 	}
 }
@@ -147,8 +147,9 @@ var sqlcSchema = regexp.MustCompile(`(?m)^\s*(?:- schema:\s*|-\s+)migrations/([a
 // sqlcProblems reports schemas without a sqlc block (their queries could not be
 // generated) and blocks whose migrations directory does not exist.
 func sqlcProblems(sqlc string, dirs []string) []string {
-	var declared []string
-	for _, m := range sqlcSchema.FindAllStringSubmatch(sqlc, -1) {
+	matches := sqlcSchema.FindAllStringSubmatch(sqlc, -1)
+	declared := make([]string, 0, len(matches))
+	for _, m := range matches {
 		declared = append(declared, m[1])
 	}
 	var out []string

@@ -31,7 +31,7 @@ describe("subscriptionKeys", () => {
     ).toEqual({ endpoint: "https://push.example/1", p256dh: "p", auth: "a" });
     expect(() =>
       subscriptionKeys(subscription({ endpoint: "https://push.example/1" })),
-    ).toThrow();
+    ).toThrow("push subscription is missing its keys");
   });
 });
 
@@ -92,10 +92,10 @@ describe("VAPID key rotation", () => {
       subscribe: vi.fn(async () => created),
     };
     const registration = { pushManager };
-    vi.stubGlobal("PushManager", class {});
+    vi.stubGlobal("PushManager", vi.fn());
     vi.stubGlobal(
       "Notification",
-      Object.assign(class {}, {
+      Object.assign(vi.fn(), {
         permission,
         requestPermission: vi.fn().mockResolvedValue(permission),
       }),

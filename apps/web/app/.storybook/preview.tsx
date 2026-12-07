@@ -1,9 +1,10 @@
-import commonMessages from "@i18n/common/en.json";
 import type { Decorator, Preview } from "@storybook/nextjs-vite";
 import { NextIntlClientProvider } from "next-intl";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
+
 import { DirectionProvider } from "@/shared/ui/direction";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import commonMessages from "@i18n/common/en.json";
 
 import "../src/app/styles/globals.css";
 
@@ -15,10 +16,15 @@ type Direction = "ltr" | "rtl";
  * text direction (`dir` on <html> plus Base UI's DirectionProvider, as in the
  * app's locale layout), so every story can be checked in light/dark and RTL.
  */
-const withThemeAndDirection: Decorator = (Story, context) => {
-  const theme = (context.globals.theme ?? "light") as Theme;
-  const direction = (context.globals.direction ?? "ltr") as Direction;
-
+function ThemeAndDirection({
+  theme,
+  direction,
+  children,
+}: {
+  theme: Theme;
+  direction: Direction;
+  children: ReactNode;
+}) {
   useEffect(() => {
     const root = document.documentElement;
     root.classList.toggle("dark", theme === "dark");
@@ -31,13 +37,23 @@ const withThemeAndDirection: Decorator = (Story, context) => {
       <DirectionProvider direction={direction}>
         <TooltipProvider>
           <div className="bg-background p-6 font-sans text-foreground">
-            <Story />
+            {children}
           </div>
         </TooltipProvider>
       </DirectionProvider>
     </NextIntlClientProvider>
   );
-};
+}
+
+// The toolbars below offer exactly these values; anything else is the default.
+const withThemeAndDirection: Decorator = (Story, context) => (
+  <ThemeAndDirection
+    theme={context.globals["theme"] === "dark" ? "dark" : "light"}
+    direction={context.globals["direction"] === "rtl" ? "rtl" : "ltr"}
+  >
+    <Story />
+  </ThemeAndDirection>
+);
 
 const preview: Preview = {
   decorators: [withThemeAndDirection],

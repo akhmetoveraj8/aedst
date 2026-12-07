@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+
 import { privateDisallowPaths } from "@/app/config/private-paths";
 import { siteConfig } from "@/app/config/seo";
 import {

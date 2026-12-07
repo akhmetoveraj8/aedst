@@ -136,7 +136,7 @@ describe("TaskAttachments", () => {
     const deleted: string[] = [];
     backend.use(
       rpc(MediaService.method.listMedia, () => ({
-        media: deleted.length ? [] : [pdf],
+        media: deleted.length > 0 ? [] : [pdf],
       })),
       rpc(MediaService.method.deleteMedia, (input) => {
         deleted.push(input.id);

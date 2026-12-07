@@ -1,5 +1,4 @@
 import "server-only";
-
 import {
   createCipheriv,
   createDecipheriv,
@@ -8,6 +7,7 @@ import {
 } from "node:crypto";
 
 import { isSecureSite } from "@/shared/lib/auth/session-cookies";
+import { isRecord } from "@/shared/lib/utils/is-record";
 
 /**
  * Everything the callback needs to finish one login and to reject anything
@@ -81,23 +81,22 @@ export function openPreAuth(
       decipher.update(raw.subarray(IV_BYTES + TAG_BYTES)),
       decipher.final(),
     ]).toString("utf8");
-    const parsed = JSON.parse(json) as Partial<Sealed>;
+    const parsed: unknown = JSON.parse(json);
+    if (!isRecord(parsed)) {
+      return null;
+    }
+    const { state, nonce, codeVerifier, next, exp } = parsed;
     if (
-      typeof parsed.state !== "string" ||
-      typeof parsed.nonce !== "string" ||
-      typeof parsed.codeVerifier !== "string" ||
-      typeof parsed.next !== "string" ||
-      typeof parsed.exp !== "number" ||
-      parsed.exp <= nowMs
+      typeof state !== "string" ||
+      typeof nonce !== "string" ||
+      typeof codeVerifier !== "string" ||
+      typeof next !== "string" ||
+      typeof exp !== "number" ||
+      exp <= nowMs
     ) {
       return null;
     }
-    return {
-      state: parsed.state,
-      nonce: parsed.nonce,
-      codeVerifier: parsed.codeVerifier,
-      next: parsed.next,
-    };
+    return { state, nonce, codeVerifier, next };
   } catch {
     return null;
   }

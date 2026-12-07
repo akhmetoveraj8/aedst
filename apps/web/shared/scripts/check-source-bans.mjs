@@ -16,16 +16,15 @@
 //    cached, not lazy and bloats the JS or CSS that carries it: use a file in
 //    `public/` or an SVG component.
 //
-// Biome cannot express either (GritQL plugins match syntax nodes of one
+// A lint rule cannot express either (Oxlint rules match syntax nodes of one
 // language, not class strings across ts, tsx and css), so it is a script,
 // like check-color-literals.mjs. Tests, stories and generated code are not
 // scanned. Justified exceptions go to source-bans-allowlist.json next to this
 // file, each with a reason. Uses only node built-ins.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const scriptDir = dirname(fileURLToPath(import.meta.url));
+const scriptDir = import.meta.dirname;
 // AEDST_WEB_ROOT points the check at another tree (`pnpm check:selftest`).
 const rootDir = resolve(
   process.env.AEDST_WEB_ROOT ?? process.argv[2] ?? process.cwd(),

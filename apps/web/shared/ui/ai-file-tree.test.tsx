@@ -52,7 +52,9 @@ describe("AiFileTree", () => {
     expect(item("page.tsx")).toHaveAttribute("aria-posinset", "2");
     expect(item("package.json")).toHaveAttribute("aria-selected", "false");
     // Collapsed folders render no group.
-    expect(screen.queryByRole("treeitem", { name: "utils.ts" })).toBeNull();
+    expect(
+      screen.queryByRole("treeitem", { name: "utils.ts" }),
+    ).not.toBeInTheDocument();
   });
 
   it("keeps exactly one item in the tab order (roving tabindex)", async () => {

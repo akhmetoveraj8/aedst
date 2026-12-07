@@ -6,6 +6,7 @@ import { Questionnaire as QuestionnairePrimitive } from "@shadcn/react/questionn
 import { cn } from "cn";
 import type * as React from "react";
 import { useTranslations } from "use-intl";
+
 import { withSlot } from "@/shared/lib/utils/with-slot";
 import type { Button } from "@/shared/ui/button";
 import {
@@ -39,12 +40,13 @@ function QuestionnaireProgress({
       render={
         render ??
         ((renderProps, state) => {
-          const text = state.total
-            ? t("questionProgress", {
-                current: state.current,
-                total: state.total,
-              })
-            : undefined;
+          const text =
+            state.total > 0
+              ? t("questionProgress", {
+                  current: state.current,
+                  total: state.total,
+                })
+              : undefined;
           return (
             <div {...renderProps} role="progressbar" aria-valuetext={text}>
               {children ?? text}
@@ -53,7 +55,7 @@ function QuestionnaireProgress({
         })
       }
       className={cn(
-        "min-h-[1lh] w-fit min-w-[14ch] text-xs font-medium text-muted-foreground tabular-nums",
+        "min-h-lh w-fit min-w-[14ch] text-xs font-medium text-muted-foreground tabular-nums",
         className,
       )}
       {...props}
@@ -94,7 +96,7 @@ function QuestionnaireChoice({
     <QuestionnairePrimitive.Choice
       data-slot="questionnaire-choice"
       className={cn(
-        "group/questionnaire-choice relative flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-input bg-transparent px-3 py-2.5 text-start text-sm transition-colors outline-none select-none hover:bg-muted/50 has-[>input:focus-visible]:border-ring has-[>input:focus-visible]:ring-3 has-[>input:focus-visible]:ring-ring data-invalid:border-destructive dark:bg-input/20 data-checked:border-primary/40 data-checked:bg-muted dark:data-checked:bg-muted motion-reduce:transition-none",
+        "group/questionnaire-choice relative flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg border border-input bg-transparent px-3 py-2.5 text-start text-sm transition-colors outline-none select-none hover:bg-muted/50 has-[>input:focus-visible]:border-ring has-[>input:focus-visible]:ring-3 has-[>input:focus-visible]:ring-ring data-invalid:border-destructive motion-reduce:transition-none dark:bg-input/20 data-checked:border-primary/40 data-checked:bg-muted dark:data-checked:bg-muted",
         "data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}
@@ -134,7 +136,7 @@ function QuestionnaireInput({
       <QuestionnairePrimitive.Input
         data-slot="questionnaire-input"
         className={cn(
-          "h-8 min-h-11 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-[color,box-shadow,background-color] motion-reduce:transition-none outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 focus-visible:aria-invalid:ring-destructive sm:min-h-0 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:focus-visible:aria-invalid:ring-destructive",
+          "h-8 min-h-11 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-[color,box-shadow,background-color] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 focus-visible:aria-invalid:ring-destructive motion-reduce:transition-none sm:min-h-0 md:text-sm dark:bg-input/30 dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:focus-visible:aria-invalid:ring-destructive",
           "selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground",
           className,
         )}
@@ -176,8 +178,7 @@ function QuestionnairePrevious({
     <QuestionnairePrimitive.Previous
       {...navButton(
         "previous",
-        size,
-        variant,
+        { size, variant },
         "col-start-1 justify-self-start",
         className,
       )}
@@ -199,8 +200,7 @@ function QuestionnaireSkip({
     <QuestionnairePrimitive.Skip
       {...navButton(
         "skip",
-        size,
-        variant,
+        { size, variant },
         "col-start-2 justify-self-end",
         className,
       )}
@@ -222,8 +222,7 @@ function QuestionnaireNext({
     <QuestionnairePrimitive.Next
       {...navButton(
         "next",
-        size,
-        variant,
+        { size, variant },
         "col-start-3 justify-self-end",
         className,
       )}
@@ -246,8 +245,7 @@ function QuestionnaireSubmit({
     <QuestionnairePrimitive.Submit
       {...navButton(
         "submit",
-        size,
-        variant,
+        { size, variant },
         "col-start-3 justify-self-end",
         className,
       )}

@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./support/fixtures";
 
 /**
@@ -5,7 +7,7 @@ import { expect, test } from "./support/fixtures";
  * filter in the URL, no-results state, files found by name, and paging.
  */
 
-async function typeQuery(page: import("@playwright/test").Page, query: string) {
+async function typeQuery(page: Page, query: string) {
   // Text typed before hydration is reset when React takes over the controlled
   // input; retry until the URL reflects it (i.e. the handler is live).
   await expect(async () => {

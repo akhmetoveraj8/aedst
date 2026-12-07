@@ -15,7 +15,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 /** Measured usage this far under a limit prints a "can be lowered" hint. */
 export const SLACK_RATIO = 0.95;
@@ -164,10 +163,7 @@ function isRecord(value) {
 // "ratchet"): compares two budget files without git and exits 1 on an
 // unjustified raise.
 //   node bundle-ratchet.mjs <base-budget.json> <head-budget.json>
-if (
-  process.argv[1] &&
-  fileURLToPath(import.meta.url) === resolve(process.argv[1])
-) {
+if (process.argv[1] && import.meta.filename === resolve(process.argv[1])) {
   const [basePath, headPath] = process.argv.slice(2);
   if (!basePath || !headPath) {
     console.error(

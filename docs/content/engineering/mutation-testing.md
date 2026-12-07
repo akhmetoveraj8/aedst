@@ -37,9 +37,9 @@ Taskfile edit. **A new parser of untrusted bytes ships with a fuzz target.**
 
 ## Mutation testing
 
-Tool: [`go-gremlins/gremlins`](https://github.com/go-gremlins/gremlins) v0.6.0 (latest in the module
-proxy on 2026-11-18, pinned in `mise.toml`). It works on the AST and runs `go test` per mutant, so it is
-independent of the Go version: verified on Go 1.27.3 by running it on all domain packages. go-mutesting
+Tool: [`go-gremlins/gremlins`](https://github.com/go-gremlins/gremlins) v0.8.0 (latest in the module
+proxy on 2026-12-07, pinned in `mise.toml`; v0.8.0 itself not yet run here). It works on the AST and runs `go test` per mutant, so it is
+independent of the Go version: verified on Go 1.27.3 by running v0.6.0 on all domain packages. go-mutesting
 forks mutate by source rewriting and need per-fork Go-version compatibility checks; Stryker is the
 equivalent on Web.
 

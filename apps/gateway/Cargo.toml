@@ -8,7 +8,7 @@ publish = false
 description = "AEDST realtime gateway: NATS JetStream events to authenticated WebSocket clients (ADR-0021, ADR-0026)."
 build = "build.rs"
 
-# Versions verified against crates.io on 2026-11-18. Every version and every feature name below was checked
+# Versions verified against crates.io on 2026-11-18 (re-checked 2026-12-07). Every version and every feature name below was checked
 # against the crates.io API (`/api/v1/crates/<name>/<version>`, the `features` map) on 2026-11-21: all exist.
 # Compiled together on 2026-11-28 (Windows, Rust 1.99.1): build, clippy -D warnings, tests and cargo-deny pass.
 # UNVERIFIED since 2026-12-03: the opentelemetry-otlp feature switch to `reqwest-blocking-client` + `reqwest-rustls`
@@ -33,7 +33,7 @@ buffa = "0.9.2"
 buffa-types = { version = "0.9.2", features = ["json"] }
 serde = { version = "1.0.229", features = ["derive"] }
 # `raw_value`: the client frame embeds the producer's JSON payload unchanged.
-serde_json = { version = "1.0.154", features = ["raw_value"] }
+serde_json = { version = "1.0.156", features = ["raw_value"] }
 thiserror = "2.0.21"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
@@ -61,6 +61,13 @@ expect_used = "deny"
 panic = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
+# Restriction lints denied in all three Rust apps (rule L1; docs/content/desktop/quality-tooling.md). Added
+# 2026-12-07 without a compiler: a search found no dbg!, todo!, unimplemented!, process::exit or mem::forget.
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+exit = "deny"
+mem_forget = "deny"
 
 [profile.release]
 lto = "thin"

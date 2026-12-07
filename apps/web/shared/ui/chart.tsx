@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import ReactEChartsCore from "echarts-for-react/lib/core";
 import { BarChart, LineChart, PieChart } from "echarts/charts";
 import {
   AriaComponent,
@@ -12,7 +13,6 @@ import {
 import type { EChartsCoreOption } from "echarts/core";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import ReactEChartsCore from "echarts-for-react/lib/core";
 import * as React from "react";
 
 // Tree-shaken ECharts: only the chart types, components and renderer the kit
@@ -54,9 +54,13 @@ export type ChartTheme = {
 // Canvas cannot paint `var()` and zrender cannot parse `oklch()`, so every
 // token is flattened to an rgb() string through a 1x1 canvas.
 function toRgb(cssColor: string): string {
-  if (typeof document === "undefined") return cssColor;
+  if (typeof document === "undefined") {
+    return cssColor;
+  }
   const context = document.createElement("canvas").getContext("2d");
-  if (!context) return cssColor;
+  if (!context) {
+    return cssColor;
+  }
   context.clearRect(0, 0, 1, 1);
   context.fillStyle = cssColor;
   context.fillRect(0, 0, 1, 1);
@@ -87,19 +91,35 @@ function readTheme(): ChartTheme {
  * attributes of `<html>` change (next-themes, light/dark). `null` until mounted.
  */
 function useChartTheme(): ChartTheme | null {
-  const [theme, setTheme] = React.useState<ChartTheme | null>(null);
+  const themeKey = React.useSyncExternalStore(
+    subscribeToThemeAttributes,
+    readThemeKey,
+    () => null,
+  );
+  // The key only says *when* to re-read: the colors live in computed styles.
+  return React.useMemo(
+    () => (themeKey === null ? null : readTheme()),
+    [themeKey],
+  );
+}
 
-  React.useEffect(() => {
-    setTheme(readTheme());
-    const observer = new MutationObserver(() => setTheme(readTheme()));
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-theme", "style"],
-    });
-    return () => observer.disconnect();
-  }, []);
+const THEME_ATTRIBUTES = ["class", "data-theme", "style"];
 
-  return theme;
+function subscribeToThemeAttributes(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: THEME_ATTRIBUTES,
+  });
+  return () => observer.disconnect();
+}
+
+/** The `<html>` attributes the theme depends on, as one comparable string. */
+function readThemeKey(): string {
+  const root = document.documentElement;
+  return THEME_ATTRIBUTES.map((name) => root.getAttribute(name) ?? "").join(
+    "|",
+  );
 }
 
 function withTheme(option: ChartOption, theme: ChartTheme): ChartOption {

@@ -77,7 +77,7 @@ func normalizeVersions(in map[string]string) map[string]string {
 // value, so a caller that went through Load never sees the error.
 func (c ClientConfig) Features() (map[string]Feature, error) {
 	if c.FeaturesJSON == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // AEDST_FEATURES unset means no feature overrides: a nil map reads as empty
 	}
 	dec := json.NewDecoder(bytes.NewReader([]byte(c.FeaturesJSON)))
 	dec.DisallowUnknownFields()
@@ -106,8 +106,8 @@ func (c Config) validateClient(bad func(string, ...any)) {
 		}
 	}
 	for platform, rec := range c.Client.RecommendedVersions {
-		if min, ok := c.Client.MinVersions[platform]; ok && semver.IsValid("v"+min) && semver.IsValid("v"+rec) && semver.Compare("v"+rec, "v"+min) < 0 {
-			bad("AEDST_RECOMMENDED_CLIENT_VERSIONS: %s %s is below the minimum %s", platform, rec, min)
+		if minVer, ok := c.Client.MinVersions[platform]; ok && semver.IsValid("v"+minVer) && semver.IsValid("v"+rec) && semver.Compare("v"+rec, "v"+minVer) < 0 {
+			bad("AEDST_RECOMMENDED_CLIENT_VERSIONS: %s %s is below the minimum %s", platform, rec, minVer)
 		}
 	}
 

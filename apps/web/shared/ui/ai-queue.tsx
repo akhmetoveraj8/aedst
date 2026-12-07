@@ -40,11 +40,10 @@ function AiQueueSection({
   );
 }
 
-interface AiQueueSectionTriggerProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtHeader>,
-    "children"
-  > {
+interface AiQueueSectionTriggerProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "children"
+> {
   /** "2 to do", "Completed" (the caller pluralises). */
   label: string;
   icon?: IconSvgElement;
@@ -89,8 +88,10 @@ const ITEM_STATUS: Record<AiQueueItemStatus, TraceStatus> = {
   completed: "success",
 };
 
-interface AiQueueItemProps
-  extends Omit<React.ComponentProps<typeof AiChainOfThoughtStep>, "status"> {
+interface AiQueueItemProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtStep>,
+  "status"
+> {
   status?: AiQueueItemStatus;
 }
 
@@ -136,8 +137,10 @@ function AiQueueItemActions({
   );
 }
 
-interface AiQueueItemActionProps
-  extends Omit<React.ComponentProps<typeof Button>, "children"> {
+interface AiQueueItemActionProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "children"
+> {
   /** Accessible name (the button shows only the icon). */
   label: string;
   icon: IconSvgElement;

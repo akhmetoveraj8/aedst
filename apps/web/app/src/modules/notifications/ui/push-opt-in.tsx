@@ -3,7 +3,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@connectrpc/connect-query";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
   describeBrowser,
@@ -30,6 +30,19 @@ type Status =
   | "off"
   | "on";
 
+type BrowserState = "checking" | PushSupport | "blocked" | "ready";
+
+// Support and permission have no change event; they are re-read on render.
+const subscribeToNothing = () => () => {};
+
+function readBrowserState(): BrowserState {
+  const support = getPushSupport();
+  if (support !== "supported") {
+    return support;
+  }
+  return Notification.permission === "denied" ? "blocked" : "ready";
+}
+
 /**
  * Web Push opt-in for this browser: GetWebPushConfig (VAPID key) →
  * Notification permission → PushManager.subscribe → RegisterPushDevice
@@ -39,7 +52,16 @@ type Status =
 export function PushOptIn() {
   const t = useTranslations("notifications.push");
   const locale = useLocale();
-  const [status, setStatus] = useState<Status>("checking");
+  // Browser-only state: "checking" on the server and during hydration.
+  const browser = useSyncExternalStore(
+    subscribeToNothing,
+    readBrowserState,
+    (): BrowserState => "checking",
+  );
+  // This browser's subscription, or a prompt the user just denied.
+  const [subscription, setSubscription] = useState<
+    "checking" | "off" | "on" | "blocked"
+  >("checking");
   const [failed, setFailed] = useState(false);
 
   const config = useQuery(
@@ -56,41 +78,44 @@ export function PushOptIn() {
   );
   const vapidKey = config.data?.vapidPublicKey ?? "";
 
+  const notConfigured = config.isSuccess && !vapidKey;
+  let status: Status;
+  if (browser === "ready" || browser === "blocked") {
+    if (notConfigured) {
+      status = "not-configured";
+    } else {
+      status = browser === "blocked" ? "blocked" : subscription;
+    }
+  } else {
+    status = browser;
+  }
+  const needsSubscription = browser === "ready" && !notConfigured;
+
   useEffect(() => {
-    const support = getPushSupport();
-    if (support !== "supported") {
-      setStatus(support);
+    if (!needsSubscription) {
       return;
     }
-    if (config.isSuccess && !vapidKey) {
-      setStatus("not-configured");
-      return;
-    }
-    if (Notification.permission === "denied") {
-      setStatus("blocked");
-      return;
-    }
-    void getActiveSubscription().then((subscription) =>
-      setStatus(subscription && rememberedDeviceId() ? "on" : "off"),
+    void getActiveSubscription().then((active) =>
+      setSubscription(active && rememberedDeviceId() ? "on" : "off"),
     );
-  }, [config.isSuccess, vapidKey]);
+  }, [needsSubscription]);
 
   async function enable() {
     setFailed(false);
     try {
-      const subscription = await subscribeToPush(vapidKey);
+      const created = await subscribeToPush(vapidKey);
       const { deviceId } = await register.mutateAsync({
         platform: PushPlatform.WEB_PUSH,
-        webPush: subscriptionKeys(subscription),
+        webPush: subscriptionKeys(created),
         deviceName: describeBrowser(navigator.userAgent),
         locale,
       });
       rememberDeviceId(deviceId);
-      setStatus("on");
+      setSubscription("on");
       track("push_opt_in", { result: "granted" });
     } catch (error) {
       if (error instanceof PushPermissionError) {
-        setStatus(error.permission === "denied" ? "blocked" : "off");
+        setSubscription(error.permission === "denied" ? "blocked" : "off");
         track("push_opt_in", { result: "denied" });
         return;
       }
@@ -116,7 +141,7 @@ export function PushOptIn() {
     }
     rememberDeviceId(null);
     await (await getActiveSubscription())?.unsubscribe();
-    setStatus("off");
+    setSubscription("off");
   }
 
   const busy = register.isPending || unregister.isPending;
@@ -129,7 +154,7 @@ export function PushOptIn() {
       <h2 id="push-heading" className="font-medium">
         {t("title")}
       </h2>
-      <p className="text-muted-foreground text-sm" role="status">
+      <p className="text-sm text-muted-foreground" role="status">
         {status === "checking" && t("checking")}
         {status === "unsupported" && t("unsupported")}
         {status === "requires-install" && t("requiresInstall")}
@@ -154,7 +179,7 @@ export function PushOptIn() {
         </Button>
       )}
       {failed && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-sm text-destructive">
           {t("failed")}
         </p>
       )}

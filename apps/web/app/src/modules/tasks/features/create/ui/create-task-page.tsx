@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+
 import { useCreateTask } from "@/modules/tasks/lib/use-task-writes";
 import { TaskForm, type TaskFormValues } from "@/modules/tasks/ui/task-form";
 import { TaskPriority } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
@@ -25,7 +26,7 @@ export function CreateTaskPage() {
       {
         onSuccess: (result) => {
           track("task_created", {
-            priority: TaskPriority[values.priority] ?? "UNKNOWN",
+            priority: TaskPriority[values.priority],
             has_due_date: Boolean(values.dueDate),
           });
           // A queued task has no server id yet: the list shows it as pending.
@@ -47,7 +48,7 @@ export function CreateTaskPage() {
       >
         {t("details.backToList")}
       </Link>
-      <h1 className="font-semibold text-xl">{t("form.createTitle")}</h1>
+      <h1 className="text-xl font-semibold">{t("form.createTitle")}</h1>
       <TaskForm
         mode="create"
         onSubmit={handleSubmit}

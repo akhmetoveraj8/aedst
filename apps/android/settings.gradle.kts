@@ -49,3 +49,6 @@ include(":feature:admin")
 include(":feature:admin:domain")
 
 include(":benchmark")
+
+// Konsist architecture tests over every module's sources (docs/content/android/quality-tooling.md).
+include(":konsist")

@@ -8,6 +8,7 @@ import {
   shouldReport,
   toAppError,
 } from "@/shared/lib/errors/app-error";
+
 import contract from "../../../../../../docs/contract/behavior/error-kinds.json";
 
 /**
@@ -40,7 +41,11 @@ function withReason(error: ConnectError, reason: string) {
 function failureFor(c: Case): unknown {
   switch (c.transport) {
     case "offline":
-      vi.stubGlobal("navigator", { ...navigator, onLine: false });
+      // Spreading `navigator` copied nothing (its fields live on the prototype).
+      vi.stubGlobal(
+        "navigator",
+        Object.create(navigator, { onLine: { value: false } }),
+      );
       return new TypeError("Failed to fetch");
     case "timeout":
       return new DOMException("x", "TimeoutError");
@@ -53,7 +58,11 @@ function failureFor(c: Case): unknown {
         .split("_")
         .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
         .join("");
-      const code = Code[name as keyof typeof Code];
+      // Numeric enum: the reverse mapping `Code[value]` is the member's name.
+      const code = Object.values(Code).find(
+        (value): value is Code =>
+          typeof value === "number" && Code[value] === name,
+      );
       if (code === undefined) {
         throw new Error(`fixture ${c.id}: unknown Connect code ${c.code}`);
       }
@@ -81,8 +90,8 @@ describe("error-kinds contract", () => {
       storage: true,
       unknown: true,
     };
-    expect(Object.keys(contract.kinds).sort()).toEqual(
-      Object.keys(kinds).sort(),
+    expect(Object.keys(contract.kinds).toSorted()).toEqual(
+      Object.keys(kinds).toSorted(),
     );
   });
 

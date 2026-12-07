@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { describe, expect, it, vi } from "vitest";
+
 import { DashboardStatsFallback } from "@/modules/tasks/features/dashboard/ui/dashboard-stats-fallback";
 import { DashboardStatsSection } from "@/modules/tasks/features/dashboard/ui/dashboard-stats-section";
 import { TaskDetailsFallback } from "@/modules/tasks/features/details/ui/task-details-fallback";
@@ -18,8 +19,8 @@ import { messages, renderWithProviders } from "@/test/render";
 // the in-memory Connect backend; the bearer/cookie handling of the real server
 // transport is covered by prefetch.test.ts and the BFF route tests.
 vi.mock("@/shared/api/connect/server", async () => {
-  const { backend } = await import("@/test/mocks/transport");
-  return { getServerTransport: () => backend.transport };
+  const mocks = await import("@/test/mocks/transport");
+  return { getServerTransport: () => mocks.backend.transport };
 });
 
 /**
@@ -91,7 +92,7 @@ describe("server sections", () => {
 
 describe("fallbacks", () => {
   it("are labelled busy placeholders", () => {
-    const { container } = render(
+    render(
       <NextIntlClientProvider locale="en" messages={messages}>
         <NuqsTestingAdapter>
           <DashboardStatsFallback />
@@ -101,7 +102,7 @@ describe("fallbacks", () => {
       </NextIntlClientProvider>,
     );
 
-    expect(container.querySelectorAll('[aria-busy="true"]').length).toBe(3);
-    expect(screen.getAllByRole("status").length).toBe(3);
+    expect(screen.getAllByRole("status", { busy: true })).toHaveLength(3);
+    expect(screen.getAllByRole("status")).toHaveLength(3);
   });
 });

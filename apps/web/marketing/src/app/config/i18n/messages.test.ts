@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+
 import { describe, expect, it } from "vitest";
+
 import { legalSectionKeys } from "@/modules/legal/entries/section-keys";
 import {
   faqKeys,
@@ -42,7 +44,8 @@ function flatten(value: Json, prefix = ""): Record<string, string> {
   );
 }
 
-const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+const placeholders = (text: string) =>
+  (text.match(/\{\w+\}/g) ?? []).toSorted();
 
 describe.each(Object.entries(catalogs))("%s catalog", (_name, file) => {
   const reference = flatten(load(file("en")));
@@ -51,7 +54,9 @@ describe.each(Object.entries(catalogs))("%s catalog", (_name, file) => {
     "%s has exactly the keys of en, none empty, same placeholders",
     (locale) => {
       const other = flatten(load(file(locale)));
-      expect(Object.keys(other).sort()).toEqual(Object.keys(reference).sort());
+      expect(Object.keys(other).toSorted()).toEqual(
+        Object.keys(reference).toSorted(),
+      );
       for (const [key, text] of Object.entries(other)) {
         expect(text.trim(), `${locale}:${key}`).not.toBe("");
         expect(placeholders(text), `${locale}:${key}`).toEqual(

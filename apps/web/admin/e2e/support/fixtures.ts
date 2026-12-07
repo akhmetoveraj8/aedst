@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from "@playwright/test";
+
 // The mock API client and the mock IdP form helper are single-sourced in
 // ../shared/e2e (test infrastructure for apps/server's contract, used by app too).
 import {
@@ -35,7 +36,9 @@ export async function inboxTitles(user: SeededUser): Promise<string[]> {
       },
       body: JSON.stringify(body),
     });
-    if (!response.ok) throw new Error(`mock API ${path} -> ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`mock API ${path} -> ${response.status}`);
+    }
     return response.json();
   };
   const { accessToken } = await call("/__test/token", { email: user.email });
@@ -44,7 +47,7 @@ export async function inboxTitles(user: SeededUser): Promise<string[]> {
     {},
     accessToken,
   );
-  return (notifications as { title: string }[]).map((n) => n.title);
+  return (notifications as Array<{ title: string }>).map((n) => n.title);
 }
 
 type Fixtures = {
@@ -66,16 +69,18 @@ async function seed(
   return mockApi.seedUser(email, 5, { roles, notifications: 3 });
 }
 
+// Playwright passes the fixture setter positionally; it is named `provide`, not
+// the documented `use`, so it is not mistaken for React's `use` hook.
 export const test = base.extend<Fixtures>({
-  member: async ({ page }, use, testInfo) => {
+  member: async ({ page }, provide, testInfo) => {
     const user = await seed(testInfo.workerIndex, "member", ["user"]);
     await signInToAdmin(page, user);
-    await use(user);
+    await provide(user);
   },
-  admin: async ({ page }, use, testInfo) => {
+  admin: async ({ page }, provide, testInfo) => {
     const user = await seed(testInfo.workerIndex, "admin", ["user", "admin"]);
     await signInToAdmin(page, user);
     await expect(page).toHaveURL(/\/admin/);
-    await use(user);
+    await provide(user);
   },
 });

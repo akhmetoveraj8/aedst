@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,29 +10,27 @@ import {
   rememberedDeviceId,
   subscribeToPush,
 } from "@/modules/notifications/lib/web-push";
+import type * as WebPush from "@/modules/notifications/lib/web-push";
 import { PushOptIn } from "@/modules/notifications/ui/push-opt-in";
 import {
   NotificationsService,
   PushPlatform,
 } from "@/shared/api/connect/generated/aedst/notifications/v1/notifications_pb";
 import { track } from "@/shared/lib/analytics/analytics";
+import type * as Analytics from "@/shared/lib/analytics/analytics";
 import { backend, rpc } from "@/test/mocks/transport";
 import { renderWithProviders } from "@/test/render";
 
 // Browser push APIs (permission prompt, service worker, PushManager) are the
 // platform's; what is under test is the opt-in state machine around them.
 vi.mock("@/modules/notifications/lib/web-push", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/modules/notifications/lib/web-push")
-  >()),
+  ...(await importOriginal<typeof WebPush>()),
   getPushSupport: vi.fn(),
   getActiveSubscription: vi.fn(),
   subscribeToPush: vi.fn(),
 }));
 vi.mock("@/shared/lib/analytics/analytics", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/shared/lib/analytics/analytics")
-  >()),
+  ...(await importOriginal<typeof Analytics>()),
   track: vi.fn(),
 }));
 vi.mock("@/shared/lib/errors/report-error", () => ({ reportError: vi.fn() }));
@@ -190,11 +188,9 @@ describe("PushOptIn", () => {
 
     await user.click(await screen.findByRole("button", { name: "Turn off" }));
 
-    await waitFor(() =>
-      expect(
-        screen.getByText(/Get notified on this device/),
-      ).toBeInTheDocument(),
-    );
+    expect(
+      await screen.findByText(/Get notified on this device/),
+    ).toBeInTheDocument();
     expect(unregistered).toEqual([
       expect.objectContaining({ deviceId: "device-3" }),
     ]);
