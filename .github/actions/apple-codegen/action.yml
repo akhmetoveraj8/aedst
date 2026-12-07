@@ -17,12 +17,12 @@ inputs:
     default: ""
   buf-version:
     description: buf version (keep in sync with server-ci.yml BUF_VERSION and mise.toml).
-    default: "1.73.0"
+    default: "1.76.0"
 
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: apps/server/go.mod
 

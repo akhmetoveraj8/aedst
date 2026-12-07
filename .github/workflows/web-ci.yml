@@ -10,7 +10,11 @@ on:
         "apps/web/app/**",
         "apps/web/shared/**",
         "apps/web/package.json",
-        "apps/web/biome.json",
+        "apps/web/oxlint.config.ts",
+        "apps/web/.oxfmtrc.json",
+        "apps/web/.browserslistrc",
+        "apps/web/tsconfig*.json",
+        "apps/web/lint/**",
         "apps/web/pnpm-*.yaml",
         "apps/server/api/proto/**",
         ".github/workflows/web-ci.yml",
@@ -21,7 +25,11 @@ on:
         "apps/web/app/**",
         "apps/web/shared/**",
         "apps/web/package.json",
-        "apps/web/biome.json",
+        "apps/web/oxlint.config.ts",
+        "apps/web/.oxfmtrc.json",
+        "apps/web/.browserslistrc",
+        "apps/web/tsconfig*.json",
+        "apps/web/lint/**",
         "apps/web/pnpm-*.yaml",
         "apps/server/api/proto/**",
         ".github/workflows/web-ci.yml",
@@ -44,7 +52,7 @@ defaults:
 
 env:
   NODE_VERSION: "26"
-  PNPM_VERSION: "12.23.0"
+  PNPM_VERSION: "12.26.0"
   # The e2e/Lighthouse servers listen here; NEXT_PUBLIC_* is inlined at build
   # time, so the build must already know the origin it will be served from.
   SITE_URL: http://127.0.0.1:3100
@@ -56,11 +64,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -70,11 +78,32 @@ jobs:
         working-directory: apps/web
         run: pnpm install --frozen-lockfile
 
-      # `pnpm lint` is `biome check --error-on-warnings`: the mandatory-library
-      # rules (noProcessEnv, restricted imports/elements, GritQL plugins in
-      # apps/web/app/lint, naming, import cycles) are all Biome diagnostics.
-      - name: Biome (lint + format check; Biome only, no ESLint/Prettier)
+      # Type-aware rules need every type the source imports: the generated
+      # ConnectRPC stubs and Next's route types must exist before the lint.
+      - name: Generate ConnectRPC client stubs
+        run: pnpm connect:generate
+
+      - name: Generate Next.js route types
+        run: pnpm exec next typegen
+
+      # `pnpm lint` is `oxfmt --check` + `oxlint --type-aware --deny-warnings`
+      # (config apps/web/oxlint.config.ts): the mandatory-library rules
+      # (no-process-env, restricted imports/elements, the aedst plugin in
+      # apps/web/lint/plugin, naming, import cycles) are all Oxlint diagnostics.
+      - name: Oxfmt + Oxlint (format check, type-aware lint; no ESLint CLI/Prettier/Biome)
         run: pnpm lint
+
+      # Each project lints only its own directory; the source-only kit and the
+      # lint tooling are linted here, once (admin-ci and marketing-ci skip them).
+      - name: Oxfmt + Oxlint (shared kit, lint tooling)
+        working-directory: apps/web
+        run: |
+          pnpm exec oxfmt --check shared lint oxlint.config.ts unlighthouse.config.ts
+          pnpm exec oxlint --type-aware --deny-warnings shared lint oxlint.config.ts unlighthouse.config.ts
+
+      # React Doctor, offline: no score upload, no supply-chain lookups.
+      - name: React Doctor
+        run: pnpm check:react
 
       - name: Feature module boundaries
         run: pnpm check:feature-boundaries
@@ -95,11 +124,6 @@ jobs:
       - name: Gate self-test
         run: pnpm check:selftest
 
-      # Generated ConnectRPC stubs are gitignored/generated; knip needs them
-      # to resolve imports.
-      - name: Generate ConnectRPC client stubs
-        run: pnpm connect:generate
-
       - name: knip (unused files/exports/deps)
         run: pnpm knip
 
@@ -109,11 +133,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -139,17 +163,23 @@ jobs:
       - name: Type check
         run: pnpm typecheck
 
+      # The source-only kit and the lint tooling (oxlint.config.ts, lint/) have
+      # their own tsconfig; the shared kit is also checked by every project.
+      - name: Type check (shared kit, lint tooling)
+        working-directory: apps/web
+        run: pnpm --dir shared typecheck && pnpm exec tsc --noEmit
+
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -195,11 +225,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -229,11 +259,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -254,7 +284,7 @@ jobs:
         working-directory: .
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
 
@@ -265,11 +295,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -351,11 +381,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -402,11 +432,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
