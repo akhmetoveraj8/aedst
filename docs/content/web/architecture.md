@@ -30,7 +30,7 @@ onto.
 - React Hook Form + Zod, date-fns, dnd-kit, and the rest of the approved
   stack in [library-first.md](/library-first).
 - Sentry, Vitest + Testing Library, Playwright.
-- **Biome is the only linter/formatter** (no ESLint/Prettier); feature isolation is enforced by `apps/web/app/scripts/check-feature-boundaries.sh`; **knip** (`apps/web/app/knip.jsonc`) fails CI on unused dependencies/exports, its allowlist being the approved-not-yet-used libraries (adding to it requires a [library-first](/library-first) update).
+- **Oxlint + Oxfmt are the only linter/formatter** (no ESLint CLI, Prettier or Biome; ESLint plugins run inside Oxlint; [linting](/web/linting)); feature isolation is enforced by `apps/web/app/scripts/check-feature-boundaries.sh`; **knip** (`apps/web/app/knip.jsonc`) fails CI on unused dependencies/exports, its allowlist being the approved-not-yet-used libraries (adding to it requires a [library-first](/library-first) update).
 - **No RxJS**: use TanStack Query, `AbortController`, async iterators, or Connect server streaming.
 - Environment variables are parsed with Zod in `apps/web/shared/env/{client,server}.ts`.
 - The nonce-based CSP is built per request in `apps/web/app/src/proxy.ts` only (not in `apps/web/app/next.config.ts`); any new third-party origin must be added to it. Storybook 10 (devDependencies) documents every `apps/web/shared/ui` component and fails on a11y violations.
@@ -145,8 +145,8 @@ browser ──same-origin──▶ Next.js server ──API_BASE_URL──▶ ap
 
 | Gate | Where | What it enforces |
 |---|---|---|
-| Biome, knip, feature boundaries, naming | `web-ci` lint job; `admin-ci` and `marketing-ci` run the same boundary script for their project | style, unused code, module and feature isolation (the boundary script is the authoritative gate, see [modules and features](/architecture/modules-and-features)) |
-| Biome `noImportCycles` and knip | `web-ci` lint job, `admin-ci`, `marketing-ci` | no import cycles (Biome), no unused or orphan files (knip); import direction and feature isolation are the boundary script above |
+| Oxlint + Oxfmt, knip, feature boundaries, naming | `web-ci` lint job; `admin-ci` and `marketing-ci` run the same boundary script for their project | style, unused code, module and feature isolation (the boundary script is the authoritative gate, see [modules and features](/architecture/modules-and-features)) |
+| Oxlint `import/no-cycle` and knip | `web-ci` lint job, `admin-ci`, `marketing-ci` | no import cycles (Oxlint), no unused or orphan files (knip); import direction and feature isolation are the boundary script above |
 | Stryker mutation testing (`pnpm test:mutation`) | `web-mutation-nightly` workflow, cron + manual (optional `mutate` globs) only | mutation score of `shared/lib/{errors,auth,forms,outbox}` stays above `thresholds.break` in `stryker.config.mjs` (set to first score minus 5, then ratchet); report artifact `web-mutation-report` |
 | `tsc` | typecheck job | types (after `next typegen`) |
 | Vitest (`unit` Node + `browser` real Chromium), coverage thresholds | unit job | behaviour; coverage cannot fall |

@@ -46,15 +46,19 @@ import {
   type AiFileTreeProps,
 } from "@/shared/ui/ai-file-tree";
 
-interface AiFileTreeFolderProps
-  extends Omit<React.ComponentProps<"div">, "children"> {
+interface AiFileTreeFolderProps extends Omit<
+  React.ComponentProps<"div">,
+  "children"
+> {
   path: string;
   name: string;
   children?: React.ReactNode;
 }
 
-interface AiFileTreeFileProps
-  extends Omit<React.ComponentProps<"div">, "children"> {
+interface AiFileTreeFileProps extends Omit<
+  React.ComponentProps<"div">,
+  "children"
+> {
   path: string;
   name: string;
   icon?: IconSvgElement;
@@ -62,8 +66,10 @@ interface AiFileTreeFileProps
   actions?: React.ReactNode;
 }
 
-interface AiFileTreeIconProps
-  extends Omit<React.ComponentProps<typeof HugeiconsIcon>, "icon"> {
+interface AiFileTreeIconProps extends Omit<
+  React.ComponentProps<typeof HugeiconsIcon>,
+  "icon"
+> {
   icon: IconSvgElement;
 }
 

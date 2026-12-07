@@ -54,9 +54,11 @@ function CalendarDayButton({
   className,
   day,
   modifiers,
-  locale,
+  locale: localeProp,
   ...props
-}: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> })
+}: React.ComponentProps<typeof DayButton> & {
+  locale?: Partial<Locale> | undefined;
+})
 ```
 
 **Usage** (from the `Default` story):

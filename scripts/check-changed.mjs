@@ -92,7 +92,7 @@ export function plan(files) {
     add('server-arch', 'go', ['test', './architecturetest/...'], { cwd: 'apps/server' });
   }
 
-  // Web: Biome on the touched files, typecheck and boundaries of the touched projects (all three
+  // Web: Oxfmt and Oxlint on the touched files, typecheck and boundaries of the touched projects (all three
   // when shared/ changed, since every project imports it).
   const webFiles = pick(files, /^apps\/web\/.*\.(ts|tsx|js|jsx|mjs|cjs|json|jsonc|css)$/).map((f) => f.slice('apps/web/'.length));
   if (webFiles.length && !existsSync(path.join(ROOT, 'apps/web/node_modules'))) {
@@ -100,7 +100,11 @@ export function plan(files) {
     add('web-toolchain', 'node', ['-e', 'console.error("apps/web/node_modules is missing: run pnpm --dir apps/web install, or tell the user the web checks did not run"); process.exit(1)']);
   } else if (webFiles.length) {
     // Binaries are run through node, never through a shell: file names are arguments, not command text.
-    add('web-biome', 'node', ['node_modules/@biomejs/biome/bin/biome', 'check', '--error-on-warnings', '--no-errors-on-unmatched', ...webFiles], { cwd: 'apps/web' });
+    add('web-oxfmt', 'node', ['node_modules/oxfmt/bin/oxfmt', '--check', '--no-error-on-unmatched-pattern', ...webFiles], { cwd: 'apps/web' });
+    const lintFiles = webFiles.filter((f) => /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(f));
+    if (lintFiles.length) {
+      add('web-oxlint', 'node', ['node_modules/oxlint/bin/oxlint', '--type-aware', '--deny-warnings', '--no-error-on-unmatched-pattern', ...lintFiles], { cwd: 'apps/web' });
+    }
     const shared = webFiles.some((f) => f.startsWith('shared/') || !WEB_PROJECTS.some((p) => f.startsWith(`${p}/`)));
     for (const project of WEB_PROJECTS) {
       if (!shared && !webFiles.some((f) => f.startsWith(`${project}/`))) continue;

@@ -1,0 +1,108 @@
+---
+title: "Technology selection: infrastructure and runtime"
+description: "Scenario table for service languages, edge and proxies, protocols, serialization, compression, allocators, observability and ML inference: default, scale-up choice, trigger and what to avoid."
+---
+
+# Technology selection: infrastructure and runtime
+
+Rules and status words: [Technology selection standard](technology-selection.mdx).
+
+## Language of a new backend component
+
+| Scenario | Choice | Why | Avoid |
+|---|---|---|---|
+| Business logic, modules, RPC handlers | **Go**, the reference server (Core first) | Owner decision ([ADR-0027](../../../apps/server/docs/adr/0027-backend-profiles-go-hybrid-rust.md)); the limits of a typical service are PostgreSQL, network and locks, not the language | A second business-logic language next to Go |
+| Go hot path that misses its target after tuning | Tune first: allocations (`task bench:check` gates allocs/op), `GOMEMLIMIT`, `GOGC`, PGO ([profiling and PGO](profiling-pgo.md)) | Most GC cost is allocation rate, which tuning removes | Rewriting before profiling |
+| CPU- or memory-bound component with a stated target Go cannot meet | **Rust**, only against the [ADR-0025 criteria](../../../apps/server/docs/adr/0025-rust-admission-criteria.md) (Protobuf contract, off switch, no business rule on the Rust side) | No GC, predictable p99, smaller memory | cgo or FFI into our own Rust; C or C++ written by us |
+| Whole backend without GC | The `rust` / `hybrid` profile (`apps/server-rust`, EXPERIMENTAL, never compiled) | Owner decision; Go stays the reference | Claiming it builds before its CI run |
+| Long-lived connections (WebSocket, SSE at scale) | The Rust **gateway** ([ADR-0021](../../../apps/server/docs/adr/0021-nats-jetstream-and-rust-gateway.md)) | Memory per connection and tail latency | Holding connections in the API process |
+
+<Flow
+  direction="TB"
+  height={560}
+  caption="A component is slow: the order of moves before any new language enters the backend."
+  nodes={[
+    { id: "slow", label: "Misses its stated target", sub: "p99, throughput or memory", x: 240, y: 0, kind: "question", width: 200, desc: "A number from a profile or load test, never a feeling." },
+    { id: "prof", label: "Profile: CPU or memory in our process?", x: 240, y: 110, kind: "question", width: 200, desc: "If the time is in Postgres, the network or locks, a faster language changes nothing." },
+    { id: "io", label: "Fix the I/O", sub: "queries, indexes, batching, cache", x: 0, y: 230, kind: "step", desc: "The common case." },
+    { id: "tune", label: "Tune Go", sub: "allocs, GOMEMLIMIT, GOGC, PGO", x: 480, y: 230, kind: "step", desc: "Most GC cost is allocation rate; bench:check gates allocs/op." },
+    { id: "native", label: "Off-the-shelf native engine", sub: "C, C++, Rust product", x: 480, y: 350, kind: "adopted", desc: "A proven engine beats our own code (Library-First)." },
+    { id: "rust", label: "Our own Rust component", sub: "ADR-0025: Protobuf, off switch", x: 480, y: 470, kind: "candidate", desc: "No business rule or security decision on the Rust side; one green CI run before it counts." },
+    { id: "cgo", label: "cgo / FFI into our Rust, our own C++", x: 160, y: 470, kind: "avoid", width: 200, desc: "Rejected: crash and memory-safety risk inside the Go process." },
+  ]}
+  edges={[
+    { from: "slow", to: "prof" },
+    { from: "prof", to: "io", label: "no: I/O bound" },
+    { from: "prof", to: "tune", label: "yes" },
+    { from: "tune", to: "native", label: "still misses", trigger: true },
+    { from: "native", to: "rust", label: "none fits", trigger: true },
+    { from: "rust", to: "cgo", label: "not this", dashed: true },
+  ]}
+/>
+
+## Edge, proxies and networking
+
+| Scenario | Default | Scale-up | Trigger to move | Avoid |
+|---|---|---|---|---|
+| CDN, TLS termination, DDoS, static files | Managed CDN (Cloudflare or the cloud's own) | Own edge nodes | CDN bill or data residency | Serving static files from the app |
+| Ingress and L7 load balancing in Kubernetes | The cluster's standard ingress controller | **Envoy** [C++] (directly or through Gateway API) or **HAProxy** [C] | Need for gRPC/Connect-aware balancing, retries budgets, or the ingress CPU is the cost | Caddy or Traefik [Go] for high-traffic edges (fine for small setups) |
+| Custom programmable proxy | n/a | **Pingora** [Rust] (Candidate) | A routing need no Envoy filter covers | Writing a proxy from scratch |
+| Transport to clients | HTTP/2 everywhere, **HTTP/3 (QUIC)** at the CDN edge | n/a | n/a | HTTP/1.1-only paths for the API |
+| Connection pooling to PostgreSQL | **PgBouncer** [C] in transaction mode for the `api` pool ([database](../server/database.md)) | PgBouncer per node; PgCat or Supavisor only with a decision | Connection budget ([scaling guide](../server/scaling.md)) | More replicas without a pooler |
+
+<Flow
+  direction="LR"
+  height={300}
+  caption="One request from the phone to the disk: every hop on the hot path is a native engine except the Go control plane."
+  nodes={[
+    { id: "c", label: "Client", sub: "HTTP/3, Protobuf", x: 0, y: 100, kind: "external", desc: "Binary Protobuf over Connect; zstd or Brotli where it pays." },
+    { id: "cdn", label: "CDN edge", sub: "QUIC, TLS", x: 220, y: 100, kind: "external", desc: "Terminates TLS close to the user." },
+    { id: "lb", label: "Ingress: Envoy / HAProxy", sub: "C++ / C", x: 440, y: 100, kind: "candidate", desc: "The cluster's ingress today; Envoy or HAProxy when balancing needs grow." },
+    { id: "go", label: "Go server", sub: "load shedding, rate limits", x: 680, y: 100, kind: "adopted", desc: "AEDST_MAX_IN_FLIGHT returns 429 early instead of queueing." },
+    { id: "pgb", label: "PgBouncer", sub: "C, transaction mode", x: 900, y: 30, kind: "adopted", desc: "Keeps Postgres connections bounded as replicas grow." },
+    { id: "pg", label: "PostgreSQL", sub: "C", x: 1120, y: 30, kind: "adopted", desc: "Source of truth." },
+    { id: "df", label: "DragonflyDB", sub: "C++", x: 900, y: 180, kind: "adopted", desc: "Cache-aside with TTL, fails open." },
+  ]}
+  edges={[
+    { from: "c", to: "cdn" },
+    { from: "cdn", to: "lb" },
+    { from: "lb", to: "go", label: "HTTP/2" },
+    { from: "go", to: "pgb", label: "SQL" },
+    { from: "pgb", to: "pg" },
+    { from: "go", to: "df", label: "cache", dashed: true },
+  ]}
+/>
+
+## Protocols, serialization, compression
+
+| Scenario | Choice | When to change | Avoid |
+|---|---|---|---|
+| Client and service API | **Protobuf + ConnectRPC**, Adopted ([API design](api-design.md)) | n/a | REST with hand-written JSON DTOs for new RPCs; GraphQL as a second API style |
+| Internal hot path with zero-copy reads (large messages read partially) | Protobuf | **FlatBuffers** or **Cap'n Proto** only when a profile shows decoding as the cost | JSON on internal hot paths |
+| Compression on the wire | **zstd** between services and for stored blobs; **Brotli** for static web assets, gzip as a fallback | n/a | Compressing already compressed media |
+| Ids | UUIDv7 (`uuidv7()` in PostgreSQL) | n/a | Random UUIDv4 as a clustered key (index locality) |
+
+## Process-level performance (Rust components)
+
+| Topic | Choice | Rule |
+|---|---|---|
+| Async runtime | **Tokio** | `io_uring` runtimes (tokio-uring, Glommio, Monoio) only when a profile shows syscall overhead as the limit |
+| Allocator | System allocator by default | **mimalloc** or **jemalloc** (`tikv-jemallocator`) only after a benchmark on the target OS shows the gain |
+| Build | Release with LTO (`thin` or `fat`), `codegen-units = 1`, `panic = "abort"` where unwinding is not needed | PGO through `cargo-pgo` only with a representative workload |
+
+## Observability
+
+| Scenario | Default | Scale-up | Avoid |
+|---|---|---|---|
+| Traces, metrics, logs | **OpenTelemetry** OTLP to any backend, Adopted | Self-hosted only by decision: **ClickHouse**-based backends (SigNoz, HyperDX) [C++ storage] | Self-hosted Elasticsearch stacks for logs; Prometheus-specific instrumentation |
+| Continuous profiling | Push client to an external Pyroscope or Grafana Cloud | n/a | A self-hosted profiling stack by default |
+| Load testing | **k6** [Go runtime, JS scripts], Adopted | n/a | Load numbers from a laptop presented as capacity |
+
+## Machine learning and AI
+
+| Scenario | Default | Scale-up | Avoid |
+|---|---|---|---|
+| Hosted LLM features | Provider API called from the Go server (AI logic lives in Go, see [Library-First general](../library-first/general.md)) | n/a | Model keys or calls in browser or client code |
+| Self-hosted LLM serving on GPU | **vLLM** or **SGLang** (CUDA kernels, Python control) | Multi-GPU tensor parallel | Python in the API request path |
+| CPU or edge inference, embeddings | **ONNX Runtime** [C++]; **llama.cpp** [C++] for small LLMs; **candle** [Rust] inside a Rust component | GPU pool | A full Python service for one small model |
+| On-device inference | Core ML (Apple), LiteRT / ONNX Runtime Mobile (Android), ONNX Runtime Web with WebGPU (Web) | n/a | Sending private data to a server when the model fits on the device |

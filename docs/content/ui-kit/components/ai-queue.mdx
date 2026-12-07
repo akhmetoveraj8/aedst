@@ -48,11 +48,10 @@ import {
   type AiQueueSectionTriggerProps,
 } from "@/shared/ui/ai-queue";
 
-interface AiQueueSectionTriggerProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtHeader>,
-    "children"
-  > {
+interface AiQueueSectionTriggerProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "children"
+> {
   /** "2 to do", "Completed" (the caller pluralises). */
   label: string;
   icon?: IconSvgElement;
@@ -60,13 +59,17 @@ interface AiQueueSectionTriggerProps
 
 type AiQueueItemStatus = "pending" | "in-progress" | "completed";
 
-interface AiQueueItemProps
-  extends Omit<React.ComponentProps<typeof AiChainOfThoughtStep>, "status"> {
+interface AiQueueItemProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtStep>,
+  "status"
+> {
   status?: AiQueueItemStatus;
 }
 
-interface AiQueueItemActionProps
-  extends Omit<React.ComponentProps<typeof Button>, "children"> {
+interface AiQueueItemActionProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "children"
+> {
   /** Accessible name (the button shows only the icon). */
   label: string;
   icon: IconSvgElement;

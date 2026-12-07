@@ -50,7 +50,7 @@ interface DataTableProps<TData extends RowData> {
   /** Accessible name of the table and of its scrollable region. */
   label: string;
   /** Define at module scope or memoize: a new array rebuilds the row model. */
-  columns: DataTableColumn<TData>[];
+  columns: Array<DataTableColumn<TData>>;
   data: TData[] | undefined;
   /** Shown in the single body row while there are no rows. */
   emptyText: string;

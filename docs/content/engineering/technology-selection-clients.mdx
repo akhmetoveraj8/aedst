@@ -1,0 +1,116 @@
+---
+title: "Technology selection: clients"
+description: "Scenario table for Web, Android, Apple and Desktop: rendering, startup, images, video, local data, heavy computation, GPU work and shared native code, with the trigger for each step."
+---
+
+# Technology selection: clients
+
+Rules and status words: [Technology selection standard](technology-selection.mdx). The libraries
+per platform are fixed by [Library-First](../library-first.md); this page says which **platform
+mechanism** gives the most speed per device for a scenario. Core first: Server and Web before
+the other clients ([rule](../../agent/rules.md#core-first)); Android, Apple and Desktop are
+frozen until each has a green CI run ([status](../status.md)).
+
+The client rule: the fastest work is the work the device never does. Send less (server-side
+rendering, smaller images and bundles), do it off the main thread, use the hardware block that
+exists for it (GPU, video encoder, neural engine), and measure on a low-end device.
+
+<Flow
+  direction="LR"
+  height={420}
+  minimap
+  caption="Where heavy work goes on a device: move right only when the profile says the step before is not enough."
+  nodes={[
+    { id: "skip", label: "Do not do it on the device", sub: "server render, smaller payloads", x: 0, y: 160, kind: "step", width: 190, desc: "RSC on web, pre-sized images, paged lists: the cheapest work is the work never done." },
+    { id: "bg", label: "Off the UI thread", sub: "Worker, coroutine, actor, Tokio", x: 250, y: 160, kind: "step", width: 190, desc: "Web Worker, Dispatchers.Default, a Swift actor, a Tokio task in Slint." },
+    { id: "wasm", label: "Rust to WebAssembly", sub: "Web", x: 520, y: 0, kind: "candidate", desc: "When JavaScript in a worker still misses the target." },
+    { id: "ndk", label: "NDK / Rust via UniFFI", sub: "Android", x: 520, y: 100, kind: "candidate", desc: "Only for a measured hot path; no hand-written JNI for convenience." },
+    { id: "acc", label: "Accelerate, vImage, Core Image", sub: "Apple", x: 520, y: 200, kind: "adopted", desc: "SIMD and image math from the OS." },
+    { id: "rs", label: "Plain Rust", sub: "Desktop", x: 520, y: 300, kind: "adopted", desc: "Already native; keep it off the UI thread." },
+    { id: "gpu", label: "GPU and NPU", sub: "WebGPU, Metal, Core ML, LiteRT, MediaCodec", x: 800, y: 160, kind: "adopted", width: 200, desc: "Hardware blocks for pixels, video and models: fastest and most battery-friendly." },
+  ]}
+  edges={[
+    { from: "skip", to: "bg", label: "still needed" },
+    { from: "bg", to: "wasm", label: "long tasks over 50 ms", trigger: true },
+    { from: "bg", to: "ndk", label: "profile says Kotlin", trigger: true },
+    { from: "bg", to: "acc", label: "math-heavy", trigger: true },
+    { from: "bg", to: "rs" },
+    { from: "wasm", to: "gpu", label: "pixels or models", dashed: true },
+    { from: "ndk", to: "gpu", dashed: true },
+    { from: "acc", to: "gpu", dashed: true },
+    { from: "rs", to: "gpu", dashed: true },
+  ]}
+/>
+
+## Web (Next.js `app` and `marketing`, Vite `admin`)
+
+| Scenario | Choice | Trigger or rule | Avoid |
+|---|---|---|---|
+| Rendering | React Server Components and streaming; client components only where there is interaction | Bundle budgets in [performance](performance.md) fail CI | A client-only SPA for `app` or `marketing` (owner decision) |
+| Long lists and tables | TanStack Virtual, Adopted | Any list that can exceed ~100 rows | Rendering thousands of DOM nodes |
+| Images | AVIF/WebP through imgproxy or `next/image`, `width`/`height` set, lazy below the fold, ThumbHash placeholder | LCP budget | Unsized images; full-size originals |
+| CPU-heavy work in the browser (parsing, crypto, image or audio processing) | A **Web Worker** first; **Rust compiled to WebAssembly** (`wasm-bindgen`) when JavaScript in a worker still misses the target | Profile shows main-thread long tasks over 50 ms | Blocking the main thread; a WASM module for work the server should do |
+| GPU work (visualisation, ML inference, video effects) | **WebGPU**, WebGL 2 as the fallback | Capability check at runtime | Canvas 2D for heavy per-pixel work |
+| Offline data | TanStack Query cache; IndexedDB; SQLite WASM on OPFS only by decision | Offline-first feature with relational queries | Tokens in browser storage (security rule) |
+
+## Android (Kotlin, Jetpack Compose)
+
+| Scenario | Choice | Trigger or rule | Avoid |
+|---|---|---|---|
+| Startup and jank | **Baseline Profiles** and Startup Profiles, **R8** full mode, Macrobenchmark in CI | Cold start and frame-time budgets measured on a low-end device | Shipping without a baseline profile |
+| Lists | `LazyColumn` with stable keys and `contentType`, immutable state | Recomposition counts in Layout Inspector | Unstable lambdas and collections in hot items |
+| Images | Coil 3, Adopted; hardware bitmaps; size-aware requests | n/a | Decoding full-size bitmaps |
+| Video | **Media3** ExoPlayer and Transformer (hardware codecs through MediaCodec), Adopted | n/a | A bundled software codec where MediaCodec has the format |
+| Camera | CameraX | n/a | Camera2 directly in feature code |
+| Native code (codecs, crypto, a shared engine) | NDK only for a measured hot path, Rust through **UniFFI** if a shared Rust core is decided (below) | Profile shows the Kotlin path as the limit | JNI written by hand for convenience |
+
+## Apple (Swift 6, SwiftUI)
+
+| Scenario | Choice | Trigger or rule | Avoid |
+|---|---|---|---|
+| Rendering and state | SwiftUI with Observation (`@Observable`), small views, stable identity in `List`/`LazyVStack` | Instruments (SwiftUI and Hangs templates) | Large `ObservableObject` graphs that redraw everything |
+| Concurrency | Swift 6 strict concurrency, actors for shared state, work off the main actor | n/a | `DispatchQueue` pyramids in new code |
+| Images | **Nuke** through `Core/AedstMedia`, ImageIO downsampling, Adopted | n/a | Loading full-size `UIImage` into a list cell |
+| Image and signal math | **Accelerate** / vImage, Core Image | Profile shows Swift loops as the limit | Hand-vectorised Swift |
+| Video and audio | AVFoundation, AVPlayer (native HLS), **VideoToolbox** hardware encode | n/a | Bundling FFmpeg for what AVFoundation does |
+| GPU and ML | **Metal**, **Core ML** (Neural Engine) | n/a | Server inference for a model that fits on the device |
+
+## Desktop (Rust + Slint)
+
+Already native with no GC. Rules: nothing slow on the UI thread, SQLite on one dedicated
+thread, `ListView` for long lists ([slint rules](../desktop/slint-rules.md)).
+
+| Scenario | Choice | Trigger or rule | Avoid |
+|---|---|---|---|
+| Heavy work | Tokio tasks or a blocking thread pool, results back through Slint's event loop | Frame time | Work in callbacks on the UI thread |
+| Images | `image` crate on a blocking thread with pixel caps, Adopted | n/a | Decoding on the UI thread |
+| Video playback or calls | **GStreamer** [C] or `ffmpeg` bindings for playback; the **LiveKit Rust SDK** for calls (Candidate) | A video or call feature is decided for Desktop | A WebView for media (Tauri and WebView are rejected) |
+
+## Shared native core across clients
+
+| Scenario | Choice | Trigger | Status |
+|---|---|---|---|
+| The same non-UI logic (sync engine, end-to-end crypto, a codec, a parser) duplicated on three or more clients | One **Rust** crate exposed through **UniFFI** (Kotlin, Swift) and `wasm-bindgen` (Web); Desktop links it directly | The duplicated logic has had parity bugs or is measured as slow on two platforms | Candidate: needs a cross-cutting decision row. UI stays native on every platform; never a shared UI runtime |
+
+<Flow
+  direction="LR"
+  height={330}
+  caption="A shared Rust core (Candidate): one crate, generated bindings, native UI everywhere."
+  nodes={[
+    { id: "core", label: "Rust core crate", sub: "sync, crypto, codec, parser", x: 0, y: 120, kind: "candidate", desc: "Only non-UI logic duplicated on three or more clients with parity bugs or measured slowness." },
+    { id: "uniffi", label: "UniFFI", sub: "generated bindings", x: 260, y: 40, kind: "candidate", desc: "Generates Kotlin and Swift APIs; no hand-written JNI or C headers." },
+    { id: "wb", label: "wasm-bindgen", sub: "WebAssembly", x: 260, y: 200, kind: "candidate", desc: "Same crate for the browser." },
+    { id: "and", label: "Android", sub: "Kotlin + Compose UI", x: 520, y: 0, kind: "external", desc: "UI stays Compose." },
+    { id: "ios", label: "Apple", sub: "Swift + SwiftUI", x: 520, y: 100, kind: "external", desc: "UI stays SwiftUI." },
+    { id: "web", label: "Web", sub: "React", x: 520, y: 200, kind: "external", desc: "UI stays React." },
+    { id: "desk", label: "Desktop", sub: "Rust + Slint, direct link", x: 260, y: 300, kind: "external", desc: "No binding layer needed." },
+  ]}
+  edges={[
+    { from: "core", to: "uniffi" },
+    { from: "core", to: "wb" },
+    { from: "core", to: "desk", label: "cargo dependency" },
+    { from: "uniffi", to: "and" },
+    { from: "uniffi", to: "ios" },
+    { from: "wb", to: "web" },
+  ]}
+/>

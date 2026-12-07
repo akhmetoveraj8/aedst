@@ -50,16 +50,18 @@ import {
 type AiChainOfThoughtProps = Omit<
   React.ComponentProps<typeof Collapsible>,
   "className"
-> & { className?: string };
+> & { className?: string | undefined };
 
-interface AiChainOfThoughtHeaderProps
-  extends Omit<React.ComponentProps<typeof CollapsibleTrigger>, "className"> {
-  className?: string;
+interface AiChainOfThoughtHeaderProps extends Omit<
+  React.ComponentProps<typeof CollapsibleTrigger>,
+  "className"
+> {
+  className?: string | undefined;
   /** Leading icon; a running or failed `status` replaces it. */
-  icon?: IconSvgElement;
-  status?: TraceStatus;
+  icon?: IconSvgElement | undefined;
+  status?: TraceStatus | undefined;
   /** Visually hidden status in words, e.g. "Running". */
-  statusLabel?: string;
+  statusLabel?: string | undefined;
   /** Short text after the title: a duration, "2 of 5 done". */
   description?: React.ReactNode;
 }
@@ -67,17 +69,19 @@ interface AiChainOfThoughtHeaderProps
 type AiChainOfThoughtContentProps = Omit<
   React.ComponentProps<typeof CollapsibleContent>,
   "className"
-> & { className?: string };
+> & { className?: string | undefined };
 
-interface AiChainOfThoughtStepProps
-  extends Omit<React.ComponentProps<"li">, "children"> {
+interface AiChainOfThoughtStepProps extends Omit<
+  React.ComponentProps<"li">,
+  "children"
+> {
   label: React.ReactNode;
   description?: React.ReactNode;
   /** Defaults to `success` (done). */
-  status?: TraceStatus;
-  icon?: IconSvgElement;
+  status?: TraceStatus | undefined;
+  icon?: IconSvgElement | undefined;
   /** Visually hidden status in words. */
-  statusLabel?: string;
+  statusLabel?: string | undefined;
   /** Extra content under the label: search results, an image, a file. */
   children?: React.ReactNode;
 }

@@ -9,7 +9,7 @@
 //   NAME     kebab-case feature id (bulk-edit, archive); becomes the folder name
 //
 // Creates  src/modules/<m>/features/<f>/ui/<f>-view.tsx and its test
-// Edits    public.ts (one export line, in Biome's sort order) and packages/i18n/<module>/{en,ru,tg,uz,ar}.json and its Web copy under apps/web/shared/i18n/catalogs (key <featureKey>.title,
+// Edits    public.ts (one export line, in Oxfmt's sort order) and packages/i18n/<module>/{en,ru,tg,uz,ar}.json and its Web copy under apps/web/shared/i18n/catalogs (key <featureKey>.title,
 //          the English text in every locale: translate it before merging)
 //
 // Templates: scripts/templates/web/feature/**/*.ftmpl, relative to the module folder. They end in
@@ -57,7 +57,7 @@ const eol = (text) => (text.includes('\r\n') ? '\r\n' : '\n');
 function publicEdit(c) {
   const line = `export { ${c.Feature}View } from "@/modules/${c.module}/features/${c.feature}/ui/${c.feature}-view";`;
   return {
-    // Biome sorts re-exports by source path: insert before the first single-line export that sorts later.
+    // Oxfmt sorts re-exports by source path: insert before the first single-line export that sorts later.
     add(text) {
       if (text.includes(line)) return text;
       const nl = eol(text);

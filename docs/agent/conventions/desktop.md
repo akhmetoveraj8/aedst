@@ -21,7 +21,7 @@ Rust follows the standard API guidelines; `rustfmt` and `clippy -D warnings` enf
 
 ## Enforcement gates (apps/desktop)
 
-`cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo deny check` (see `task verify:desktop`), plus `scripts/check-naming.sh` for file names. Without cargo: `apps/desktop/scripts/check-feature-boundaries.sh` (in `task check:boundaries`) checks crate boundaries, the feature layout and the approved-crate list; rules in [desktop/boundaries](../../content/desktop/boundaries.md). The desktop CI workflow is experimental and non-blocking until its first green run.
+`cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo deny check` (see `task verify:desktop`); `task desktop:check` adds cargo-audit, cargo-machete and cargo-nextest, and the manual/nightly reports are listed in [desktop/quality-tooling](../../content/desktop/quality-tooling.md), plus `scripts/check-naming.sh` for file names. Without cargo: `apps/desktop/scripts/check-feature-boundaries.sh` (in `task check:boundaries`) checks crate boundaries, the feature layout and the approved-crate list; rules in [desktop/boundaries](../../content/desktop/boundaries.md). The desktop CI workflow is experimental and non-blocking until its first green run.
 
 ## Cross-platform vocabulary (same concept, same name on every client)
 

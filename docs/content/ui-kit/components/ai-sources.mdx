@@ -41,8 +41,10 @@ import {
   AiSourcesTrigger,
 } from "@/shared/ui/ai-sources";
 
-interface AiSourceProps
-  extends Omit<React.ComponentProps<"a">, "title" | "target" | "rel"> {
+interface AiSourceProps extends Omit<
+  React.ComponentProps<"a">,
+  "title" | "target" | "rel"
+> {
   href: string;
   /** Link text; falls back to the host name of `href`. */
   title?: React.ReactNode;

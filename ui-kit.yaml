@@ -429,8 +429,8 @@ components:
   toast:
     variants: []
     sizes: []
-    # Web keeps the Sonner implementation (sonner.tsx): Sonner is the only toast on web (Biome bans
-    # @/shared/ui/toast; docs/content/library-first/web.md). Upstream shadcn `toast` is Base UI Toast.
+    # Web keeps the Sonner implementation (sonner.tsx): Sonner is the only toast on web (Oxlint
+    # no-restricted-imports bans @/shared/ui/toast; docs/content/library-first/web.md). Upstream shadcn `toast` is Base UI Toast.
     web:     { status: implemented, file: sonner.tsx }
     android: { status: implemented, file: AedstSnackbar.kt }
     apple:   { status: implemented, file: AedstToast.swift }

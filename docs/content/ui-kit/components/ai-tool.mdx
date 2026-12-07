@@ -57,19 +57,20 @@ type AiToolState =
   | "output-error"
   | "output-denied";
 
-interface AiToolHeaderProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtHeader>,
-    "children" | "status"
-  > {
+interface AiToolHeaderProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "children" | "status"
+> {
   state: AiToolState;
   /** Tensed by the caller: "Running ls", "Ran ls", "Failed to run ls", "Denied ls". */
   title: string;
   icon?: IconSvgElement;
 }
 
-interface AiToolSectionProps
-  extends Omit<React.ComponentProps<"div">, "children"> {
+interface AiToolSectionProps extends Omit<
+  React.ComponentProps<"div">,
+  "children"
+> {
   /** Visible heading, e.g. "Parameters" / "Result". */
   label: string;
   /** Accessible name of the copy button; hidden without it. */
@@ -89,8 +90,10 @@ interface AiToolOutputProps extends AiToolSectionProps {
   errorText?: string;
 }
 
-interface AiToolApprovalProps
-  extends Omit<React.ComponentProps<typeof Item>, "title"> {
+interface AiToolApprovalProps extends Omit<
+  React.ComponentProps<typeof Item>,
+  "title"
+> {
   /** "Run ls -la?" */
   title: React.ReactNode;
   description?: React.ReactNode;

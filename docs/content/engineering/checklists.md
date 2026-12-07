@@ -112,7 +112,7 @@ indexed. Details per project: [SEO by project](/web/seo-by-project).
 | Open Graph and social cards | Per-locale OG image; `og:url` equals the page canonical (`buildOpenGraph`) | gated on `marketing` (`og:url` equals the canonical in the rendered HTML; unit-tested builder) |
 | Core Web Vitals | LCP <= 2 s, CLS <= 0.05, TBT <= 150 ms on `marketing` | gated in `marketing-ci.yml` (Lighthouse CI); passes on the authoring machine (2026-11-21: LCP 1.7 to 2.1 s, CLS <= 0.01, median TBT 113 to 146 ms) |
 | Mobile friendly, HTTPS, clean URLs, no redirect chains | Responsive layout, one 308 for trailing slashes | implemented |
-| Image SEO | `alt` on every content image, sized images | gated (Biome a11y) |
+| Image SEO | `alt` on every content image, sized images | gated (Oxlint `jsx-a11y`) |
 | Internal linking, breadcrumbs | Breadcrumb JSON-LD plus visible links | implemented |
 | Content, keywords, E-E-A-T, link building | Product work, not template work: replace the placeholder copy | not applicable to the template |
 | Answer engines | `llms.txt`, crawler policy | implemented |

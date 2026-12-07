@@ -75,7 +75,7 @@ Why: a feature costs about five times more when it must land on five platforms a
 | Android | **Kotlin, Jetpack Compose, Metro**, connect-kotlin, Room | [Android stack](/android/stack) |
 | Apple | **Swift, SwiftUI**, GRDB, connect-swift, Tuist | [Apple stack](/apple/stack) |
 | Desktop | **Rust, Slint**, connectrpc, openidconnect, rusqlite | [Desktop stack](/desktop/stack) |
-| Tooling | **mise** (pinned toolchains), **Task** (commands), **lefthook** (git hooks), **Biome** (web lint and format), **golangci-lint**, **Renovate** | One way to run everything |
+| Tooling | **mise** (pinned toolchains), **Task** (commands), **lefthook** (git hooks), **Oxlint** + **Oxfmt** (web lint and format), **golangci-lint**, **Renovate** | One way to run everything |
 
 Exact versions live on each platform's Stack page and are checked against the registries; the table above deliberately has none so it never goes stale.
 

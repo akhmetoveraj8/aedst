@@ -45,6 +45,14 @@ rule and the decisions; it never overrides them. Open the full page only for the
 - Server: indexed keyset queries, only needed columns, no N+1, slow work in River jobs, bounded payloads,
   cache-aside with TTL and invalidation, nothing network-bound inside a transaction.
 
+## Technology selection ([full](../content/engineering/technology-selection.mdx))
+
+- Correctness first, then performance per unit of hardware, then operational cost, then licence.
+- Data plane (databases, caches, brokers, proxies, search, codecs): prefer engines in C, C++, Rust or Zig
+  (no GC); a GC-based or JVM product needs the reason written in the row.
+- Start on the default (PostgreSQL, River, DragonflyDB); move one rung up only on a measured trigger after
+  tuning, behind an off switch, with a decision row. Candidate and Blocked rows are not code.
+
 ## Structure, accessibility, SEO
 
 - Code goes into a module, then a feature; modules meet only through public contracts, features never

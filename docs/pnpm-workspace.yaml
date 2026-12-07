@@ -1,19 +1,5 @@
 allowBuilds:
   esbuild: true
-# next@16.4.6 is newer than pnpm's default minimumReleaseAge; excluded explicitly
-# (verified against the npm registry). Remove entries once they age past it.
-minimumReleaseAgeExclude:
-  - '@next/env@16.4.6'
-  - '@next/swc-darwin-arm64@16.4.6'
-  - '@next/swc-darwin-x64@16.4.6'
-  - '@next/swc-linux-arm64-gnu@16.4.6'
-  - '@next/swc-linux-arm64-musl@16.4.6'
-  - '@next/swc-linux-x64-gnu@16.4.6'
-  - '@next/swc-linux-x64-musl@16.4.6'
-  - '@next/swc-win32-arm64-msvc@16.4.6'
-  - '@next/swc-win32-x64-msvc@16.4.6'
-  - next@16.4.6
-  - '@fumadocs/base-ui@16.19.4'
-  - fumadocs-core@16.19.4
-  - lucide-react@1.74.0
-  - '@xyflow/react@13.0.2'
+# Exact name@version entries for releases younger than pnpm's default
+# minimumReleaseAge go under minimumReleaseAgeExclude; remove them once they
+# age past it. None are needed: next@16.5.0 and the rest are older than the window.

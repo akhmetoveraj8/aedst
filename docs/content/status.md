@@ -233,12 +233,12 @@ Not done (recorded honestly, not hidden):
 - Run the integration tests for ADR-0022 against Postgres (Docker): a producer on its own database with a consumer behind `AEDST_EVENTS_FORWARD`, the module River clients, and an admin mutation on a unit hosted on another database; create the ZITADEL machine user with the `internal` role.
 
 - Run the integration tests against Postgres (Docker) after the auth removal; check `buf breaking` and `govulncheck`; confirm River 0.51's schema migration.
-- Compile Android (Kotlin 2.5.0-RC, Room 3, AGP 9.5.2) and regenerate the Room schema if the identity hash changed.
+- Compile Android (Kotlin 2.5.0, Room 3, AGP 9.6.0-alpha08, Gradle 9.9.3; full stack bump of 2026-12-07) and regenerate the Room schema if the identity hash changed.
 - Apple and Desktop-on-Linux have never been compiled/built; no on-device run of Keystore/Tink/AppAuth/Play Integrity/App Attest/Keychain on any platform.
 - Desktop: four `zip` advisories (RUSTSEC-2026-0367/0368/0369/0429) arrive through `velopack` and are ignored in `deny.toml` with a written reason; whether Velopack reaches the affected code is UNVERIFIED. Four transitive crates behind Slint are marked unmaintained.
 - Desktop: no `aedst-feature-auth` crate (auth lives in `aedst-oidc`, declared exception; it has no views and no catalogue, the sign-in strings are in the shell catalogue `aedst-desktop.po`, see [desktop/i18n](/desktop/i18n)); `client-identification` and `forced-upgrade-ux` have no replay test of `client-version-gate.json`; the Slint Royalty-free licence terms need the owner's confirmation before release.
 - Admin (Vite + Hono BFF): the Docker image has not been built, a real ZITADEL sign-in has not been run, multi-replica refresh behaviour is untested, `admin-ci.yml` has not run on GitHub, Trusted Types is report-only, and `admin-ci.yml` now runs `check:feature-boundaries`.
-- Web import graph (all three projects): the gate is `apps/web/app/scripts/check-feature-boundaries.sh`; import cycles are caught by Biome `noImportCycles` and orphan files by knip. dependency-cruiser was removed on 2026-11-25 because it cannot load TypeScript 7.0 ([decisions/web](/decisions/web)).
+- Web import graph (all three projects): the gate is `apps/web/app/scripts/check-feature-boundaries.sh`; import cycles are caught by Oxlint `import/no-cycle` and orphan files by knip. dependency-cruiser was removed on 2026-11-25 because it cannot load TypeScript 7.0 ([decisions/web](/decisions/web)).
 - Web bundle: first load is now 299-400 KB per route; run the Playwright e2e and check Sentry delivery in a browser after the lazy-SDK change.
 - CI workflows and the server `image` job have never executed on GitHub.
 - Apple snapshot baselines and web visual-regression baselines are unrecorded.

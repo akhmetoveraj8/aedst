@@ -67,7 +67,7 @@ Rules:
 
 1. **Adding an entry to an allowlist (knip `ignoreDependencies`, depguard allow-list and `architecturetest/approved_modules.txt`, `apps/apple/scripts/approved-packages.txt`, `apps/desktop/approved-crates.txt`, `libs.versions.toml`) requires updating this page** (the platform table and, if needed, an entry in [decisions.md](../decisions.md)) in the same PR. An allowlist entry without a docs entry is a violation.
 2. An allowlist position is not permanent: if a library is not wired in within one release cycle, it is removed from the allowlist and from the manifest.
-3. Test/dev-only packages (Vitest, Testing Library, Playwright, knip, Biome, types, etc.) go only into `devDependencies` (Web) / test scope (other platforms).
+3. Test/dev-only packages (Vitest, Testing Library, Playwright, knip, Oxlint, Oxfmt, types, etc.) go only into `devDependencies` (Web) / test scope (other platforms).
 4. One primary tool per responsibility (see below): the allowlist is not the place for a second competitor.
 
 ## Explicit rejections (do not re-propose)
@@ -165,7 +165,7 @@ Documentation is not enough; the rules are checked automatically wherever possib
 
 | Platform | Tool |
 |---|---|
-| Web | Biome (the only linter/formatter), TypeScript, knip (`apps/web/app/knip.jsonc`), `apps/web/app/scripts/check-feature-boundaries.sh` |
+| Web | Oxlint + Oxfmt (the only linter/formatter), TypeScript, knip (`apps/web/app/knip.jsonc`), `apps/web/app/scripts/check-feature-boundaries.sh` |
 | Server | golangci-lint (`depguard`), `go vet`, `go mod tidy` diff, `architecturetest`, `sqlc vet`, squawk (`task lint:migrations`) |
 | Android | Detekt 2.x (JDK 21), ktlint |
 | Apple | swift-format (`make format-check`) + SwiftLint 0.65.1 (semantic rules), `apps/web/app/scripts/check-feature-boundaries.sh` (first run at the first Xcode build) |

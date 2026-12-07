@@ -36,7 +36,7 @@ else level "static only" "$r"; fi
 echo "web (Next.js workspace: shared, app, admin, marketing)"
 if have node && have pnpm; then
   if [[ -d apps/web/node_modules ]]; then row node_modules "${g}installed${z}"; else row node_modules "${y}not installed${z} (pnpm --dir apps/web install --frozen-lockfile)"; fi
-  level "tests + build (typecheck, Biome, knip, Vitest, next build); Playwright needs browsers" "$g"
+  level "tests + build (typecheck, Oxlint + Oxfmt, knip, Vitest, next build); Playwright needs browsers" "$g"
 else level "static only" "$r"; fi
 
 echo "android (Kotlin / Gradle)"

@@ -62,8 +62,10 @@ interface AiParsedStack {
   frames: AiStackFrame[];
 }
 
-interface AiStackTraceFramesProps
-  extends Omit<React.ComponentProps<"div">, "children"> {
+interface AiStackTraceFramesProps extends Omit<
+  React.ComponentProps<"div">,
+  "children"
+> {
   frames: readonly AiStackFrame[];
   /** Turns an app frame into a link (open the file at the line). */
   getFrameHref?: (frame: AiStackFrame) => string | undefined;

@@ -7,27 +7,27 @@
 #   task/sqlc -> server-ci.yml
 #   gofumpt/govulncheck/goose -> go: backend (built with the pinned go)
 [tools]
-go = "1.27.4"   # latest stable, verified 2026-11-18 (go.dev/dl)
-node = "26"        # Node 26.13.1 = latest stable and now LTS ("Lithium"), verified 2026-11-18 (nodejs.org/dist/index.json)
-pnpm = "12.23.0"     # latest stable, verified 2026-11-25 (npm view pnpm version)
+go = "1.27.4"   # latest stable, verified 2026-12-07 (go.dev/dl)
+node = "26"        # Node 26.14.0 = latest stable LTS ("Lithium"; 27 is alpha only), verified 2026-12-07 (nodejs.org/dist/index.json)
+pnpm = "12.26.0"     # latest stable, verified 2026-12-07 (npm view pnpm version)
 java = "temurin-21"      # Android (AGP 9 / Gradle)
-buf = "1.75.0"        # latest stable, verified 2026-10-28 (GitHub releases)
-task = "3.54.0"       # latest stable, verified 2026-10-28 (GitHub releases)
-sqlc = "1.31.1"       # latest stable, verified 2026-10-28 (GitHub releases)
-"go:mvdan.cc/gofumpt" = "0.12.0"                       # tag v0.12.0 = latest, verified 2026-10-28 (GitHub releases)
-"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"       # task vuln; tag v1.10.0 = latest, verified 2026-11-18 via git ls-remote
-"go:github.com/pressly/goose/v3/cmd/goose" = "3.30.1"   # task migrate; v3.30.1 = latest, verified 2026-11-18 (git ls-remote)
-"go:github.com/go-gremlins/gremlins/cmd/gremlins" = "0.6.0"   # task mutation; v0.6.0 = latest, verified 2026-11-18 (go list -m -versions)
-golangci-lint = "2.15.0"  # latest stable v2.15.0 verified via GitHub releases 2026-10-28
-lefthook = "2.2.4"        # latest stable, verified 2026-11-29 (winget evilmartians.lefthook downloads the v2.2.4 GitHub release)
-gitleaks = "8.30.1"       # secret scanning (.gitleaks.toml); latest v8.30.1 re-verified via GitHub releases 2026-10-28
-opentofu = "1.13.9"      # IaC (decisions.md); latest stable verified 2026-11-18 (git ls-remote)
+buf = "1.76.0"        # latest stable, verified 2026-12-07 (git ls-remote; == npm @bufbuild/buf)
+task = "3.55.0"       # latest stable, verified 2026-12-07 (git ls-remote)
+sqlc = "1.31.1"       # latest stable, verified 2026-12-07 (git ls-remote)
+"go:mvdan.cc/gofumpt" = "0.12.0"                       # tag v0.12.0 = latest, verified 2026-12-07 (proxy.golang.org @latest)
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"       # task vuln; tag v1.10.0 = latest, verified 2026-12-07 (proxy.golang.org @latest)
+"go:github.com/pressly/goose/v3/cmd/goose" = "3.30.2"   # task migrate; v3.30.2 = latest, verified 2026-12-07 (proxy.golang.org @latest)
+"go:github.com/go-gremlins/gremlins/cmd/gremlins" = "0.8.0"   # task mutation; v0.8.0 = latest, verified 2026-12-07 (proxy.golang.org @latest)
+golangci-lint = "2.15.0"  # latest stable v2.15.0, verified 2026-12-07 (git ls-remote)
+lefthook = "2.3.1"        # latest stable, verified 2026-12-07 (git ls-remote)
+gitleaks = "8.30.1"       # secret scanning (.gitleaks.toml); latest v8.30.1, verified 2026-12-07 (git ls-remote)
+opentofu = "1.13.11"     # IaC (decisions.md); latest stable, verified 2026-12-07 (git ls-remote)
 # squawk has no mise registry entry; scripts/lint-migrations.sh uses the npm package.
-"npm:squawk-cli" = "2.73.0"   # latest stable, verified 2026-11-18 (npm view squawk-cli version)
+"npm:squawk-cli" = "2.74.0"   # latest stable, verified 2026-12-07 (npm view squawk-cli version)
 
 # Apple: Tuist is only useful on macOS (Xcode required).
 [tools.tuist]
-version = "4.218.2"   # latest stable, verified 2026-11-21 (git ls-remote --tags, plain X.Y.Z tags only; matches apps/apple/mise.toml)
+version = "4.218.10"   # latest stable, verified 2026-12-07 (git ls-remote --tags, plain X.Y.Z tags only; matches apps/apple/mise.toml)
 os = ["macos"]
 
 # Not managed here (install separately):

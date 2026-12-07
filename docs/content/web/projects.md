@@ -14,7 +14,8 @@ contributors and AI agents is `apps/web/AGENTS.md` in the repository.
 ```
 apps/web/
   AGENTS.md README.md CLAUDE.md   # router for the four directories
-  biome.json                      # ONE Biome config for the workspace
+  oxlint.config.ts lint/          # ONE Oxlint config (+ lint/oxlint/*.ts, lint/plugin/aedst-plugin.ts) for the workspace
+  .oxfmtrc.json                   # ONE Oxfmt config for the workspace
   pnpm-workspace.yaml             # packages + the version catalog (every version pinned once)
   shared/    @aedst/web-shared    # source-only kit, alias @/shared/*
   app/       @aedst/web-app       # product, signed-in end users, :3000
@@ -40,7 +41,7 @@ Paths in the other web pages without a prefix (`src/app/...`, `src/modules/...`,
 - A project imports only itself and `shared` (`@/shared/*`). Projects never import each other's `src`. They meet in `shared/` and over the network.
 - `shared` never imports a project (`@/app/*`, `@/modules/*`). Shared tests may use `@/test/*` of the host project `app`; Storybook of `shared/ui` and the
   Vitest run of `shared/**` tests are hosted by `app`.
-- Inside a project: `app -> modules -> shared`, modules never import each other; inside a module a feature never imports another feature and the module's shared `lib/` and `ui/` import no feature (`apps/web/app/scripts/check-feature-boundaries.sh`, run for `app`, `admin` and `marketing`; import cycles are caught by Biome `noImportCycles`, orphan files by knip).
+- Inside a project: `app -> modules -> shared`, modules never import each other; inside a module a feature never imports another feature and the module's shared `lib/` and `ui/` import no feature (`apps/web/app/scripts/check-feature-boundaries.sh`, run for `app`, `admin` and `marketing`; import cycles are caught by Oxlint `import/no-cycle`, orphan files by knip).
 - A change in `shared/` can break any project: CI for all three triggers on `apps/web/shared/**`.
 
 ## Why shared is source-only

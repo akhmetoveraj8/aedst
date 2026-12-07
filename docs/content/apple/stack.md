@@ -12,9 +12,9 @@ Minimum OS: **iOS / iPadOS 18.0**, **macOS 15.0** (single source: `Project.swift
 | Area | Tool | Version |
 |---|---|---|
 | Language / UI | Swift 6 + SwiftUI | Xcode **26.6** |
-| Project generation | Tuist | **4.215.0** |
-| API client | connect-swift + swift-protobuf | **1.2.3** / **1.41.0** |
-| Persistence | GRDB | **7.12.0** |
+| Project generation | Tuist | **4.218.10** |
+| API client | connect-swift + swift-protobuf | **1.2.3** / **1.42.1** |
+| Persistence | GRDB | **7.12.1** |
 | Observation | Observation (`@Observable`, `@Bindable`) | platform |
 | Navigation | `NavigationStack` + `NavigationPath` | platform |
 | Images | Nuke / NukeUI (only via `Core/AedstMedia`) | **14.0.0** |
@@ -22,14 +22,14 @@ Minimum OS: **iOS / iPadOS 18.0**, **macOS 15.0** (single source: `Project.swift
 | Device attestation | App Attest (DeviceCheck), client facade only | platform |
 | Unit / UI tests | Swift Testing / XCUITest (`performAccessibilityAudit`) | Xcode **26.6** |
 | Snapshot tests | swift-snapshot-testing (`Core/AedstDesignSystem` tests only) | **>= 1.19.7** |
-| Errors / crashes / tracing | Sentry Cocoa | **9.35.0** |
-| Analytics + feature flags | PostHog iOS | **3.98.0** |
+| Errors / crashes / tracing | Sentry Cocoa | **9.36.1** |
+| Analytics + feature flags | PostHog iOS | **4.2.9** |
 | Push | APNs (`UserNotifications`) | platform |
 | Media | AVKit, PhotosUI (PHPicker), ImageIO, AVFoundation, QuickLookThumbnailing, background `URLSession` | platform |
 | Secrets / biometrics / network | Keychain (`Security`), `LocalAuthentication`, `Network` | platform |
-| Offline write delivery | GRDB outbox + `NWPathMonitor` + `BGTaskScheduler` (`BGAppRefreshTask`), see [offline](/apple/offline) | platform / GRDB **7.12.0** |
+| Offline write delivery | GRDB outbox + `NWPathMonitor` + `BGTaskScheduler` (`BGAppRefreshTask`), see [offline](/apple/offline) | platform / GRDB **7.12.1** |
 | Diagnostics | MetricKit, `os.Logger` / `OSSignposter` | platform |
 | Format / lint | swift-format (Xcode 26 toolchain) / SwiftLint (semantic rules) | toolchain / **0.65.1** |
-| Signing / release | fastlane + match (Ruby, `Gemfile`) | **2.240.x** |
+| Signing / release | fastlane + match (Ruby, `Gemfile`) | **2.242.x** |
 | Dependency updates | Renovate (repo-wide) | — |
-| Symbols upload | sentry-cli | 3.8.0 |
+| Symbols upload | sentry-cli | 3.8.3 |
