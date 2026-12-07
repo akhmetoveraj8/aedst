@@ -16,7 +16,7 @@
 # `{staged_files}` to be relative to it instead of the repo root -
 # verified empirically (not just from the docs) before relying on it here.
 #
-# Wired apps: web (Biome, tsc, knip), server (gofumpt, go vet) and, when the
+# Wired apps: web (Oxfmt, Oxlint, tsc, knip), server (gofumpt, go vet) and, when the
 # toolchain is installed, the cheap native linters: ktlint (Android), swiftlint
 # (Apple), cargo fmt (Desktop). Each native command
 # first checks `command -v <tool>` and is SKIPPED (not failed) when the binary
@@ -24,21 +24,21 @@
 # pre-commit hook. CI is the authority; locally run `task lint`.
 # Repo-wide guards: naming, file size, color literals, staged-file hygiene
 # (ASCII names, <= 1 MiB) and gitleaks (when installed).
-# Biome is the only JS linter/formatter (no ESLint/Prettier).
+# Oxlint + Oxfmt are the only JS linter/formatter (no ESLint CLI, Prettier or Biome).
 pre-commit:
   parallel: true
   commands:
-    # One Biome config for the whole web workspace (apps/web/biome.json), run
-    # from apps/web so shared/, app/, admin/ and marketing/ are all covered.
+    # One Oxlint config for the whole web workspace (apps/web/oxlint.config.ts),
+    # run from apps/web so shared/, app/, admin/ and marketing/ are all covered.
     # Staged files only, deliberately: `pnpm lint` (whole project) would also
     # fail on any pre-existing violation in a file this commit never touched.
-    # `--write` autofixes what Biome can; `stage_fixed` re-stages the result.
+    # Oxfmt formats and `oxlint --fix` autofixes; `stage_fixed` re-stages the result.
     web-lint:
       root: "apps/web/"
       glob:
-        - "apps/web/**/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
+        - "apps/web/**/*.{ts,tsx,js,jsx,mjs,json,jsonc,css}"
         - "apps/web/*.{ts,tsx,js,jsx,mjs,json,jsonc}"
-      run: pnpm biome check --write --error-on-warnings --no-errors-on-unmatched {staged_files}
+      run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files} && pnpm exec oxlint --type-aware --fix --deny-warnings --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
 
     # tsc has no single-file mode, so each project is checked whole. A change in
@@ -110,7 +110,8 @@ pre-commit:
     web-gate-selftest:
       root: "apps/web/app/"
       glob:
-        - "apps/web/biome.json"
+        - "apps/web/oxlint.config.ts"
+        - "apps/web/lint/**"
         - "apps/web/app/lint/**"
         - "apps/web/app/scripts/**"
       run: node scripts/check-selftest.mjs
