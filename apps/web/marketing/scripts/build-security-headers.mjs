@@ -63,7 +63,8 @@ function inlineScriptHashes(html) {
       `'sha256-${createHash("sha256").update(body).digest("base64")}'`,
     );
   }
-  return [...hashes].sort();
+  // Code-unit order (not locale order): the header must be byte-stable.
+  return [...hashes].toSorted((a, b) => Number(a > b) - Number(a < b));
 }
 
 /** `out/en/privacy.html` -> `/en/privacy`; `out/index.html` -> `/`. */

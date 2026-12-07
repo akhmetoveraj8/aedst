@@ -3,7 +3,7 @@
 //
 //   pnpm check:selftest
 //
-// Every "mandatory library per concern" rule (Biome rules and GritQL plugins,
+// Every "mandatory library per concern" rule (Oxlint rules and the project plugin lint/plugin,
 // check-feature-boundaries.sh, the bundle budget ratchet, check-color-literals, check-source-bans, check-forms, check-validation,
 // check-naming.sh) is run against a deliberately broken fixture and MUST
 // fail with the expected message; the `control-*` fixtures are clean and MUST
@@ -11,9 +11,9 @@
 //
 // Fixtures: lint/fixtures/*.fixture. Header lines (`//// run: <kind>`,
 // `//// expect: <text | pass>`) then one or more `//// file: <path>` sections
-// whose bodies are written into a temp tree, with the app's real
-// biome.json (VCS off), lint/*.grit and scripts. Nothing under src is
-// touched. Uses only node built-ins.
+// whose bodies are written into a temp tree, with the workspace's real
+// oxlint.config.ts and lint/ (node_modules linked, type-aware rules off) and
+// scripts. Nothing under src is touched. Uses only node built-ins.
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -22,23 +22,17 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const webDir = dirname(dirname(fileURLToPath(import.meta.url)));
+const webDir = dirname(import.meta.dirname);
 const repoRoot = dirname(dirname(dirname(webDir)));
 const fixturesDir = join(webDir, "lint", "fixtures");
-const biomeBin = join(
-  webDir,
-  "node_modules",
-  "@biomejs",
-  "biome",
-  "bin",
-  "biome",
-);
+const workspaceDir = dirname(webDir);
+const oxlintBin = join(workspaceDir, "node_modules", "oxlint", "bin", "oxlint");
 
 function parseFixture(name) {
   const text = readFileSync(join(fixturesDir, name), "utf8");
@@ -63,7 +57,7 @@ function parseFixture(name) {
 
 function makeTree(fixture, withApp) {
   // Mirrors the workspace: <base>/app is the project (the dir returned), the
-  // source-only kit is its sibling <base>/shared, the Biome config is <base>.
+  // source-only kit is its sibling <base>/shared, the Oxlint config is <base>.
   const base = mkdtempSync(join(tmpdir(), "aedst-selftest-"));
   const dir = join(base, "app");
   mkdirSync(join(base, "shared"), { recursive: true });
@@ -76,17 +70,22 @@ function makeTree(fixture, withApp) {
     writeFileSync(target, `${file.lines.join("\n").trimEnd()}\n`);
   }
   if (withApp) {
-    const config = JSON.parse(
-      readFileSync(join(webDir, "..", "biome.json"), "utf8"),
+    cpSync(
+      join(workspaceDir, "oxlint.config.ts"),
+      join(base, "oxlint.config.ts"),
     );
-    config.root = true;
-    config.vcs = { enabled: false };
-    delete config.$schema;
-    writeFileSync(join(base, "biome.json"), JSON.stringify(config));
-    cpSync(join(webDir, "lint"), join(dir, "lint"), {
-      recursive: true,
-      filter: (source) => !source.includes("fixtures"),
-    });
+    cpSync(join(workspaceDir, "lint"), join(base, "lint"), { recursive: true });
+    cpSync(
+      join(workspaceDir, ".browserslistrc"),
+      join(base, ".browserslistrc"),
+    );
+    writeFileSync(join(base, "package.json"), `{ "type": "module" }\n`);
+    // A junction needs no admin rights on Windows and is a plain symlink elsewhere.
+    symlinkSync(
+      join(workspaceDir, "node_modules"),
+      join(base, "node_modules"),
+      "junction",
+    );
   }
   return dir;
 }
@@ -95,8 +94,8 @@ const sh = (command, args, options) =>
   spawnSync(command, args, { encoding: "utf8", ...options });
 
 const runners = {
-  biome: (dir) =>
-    sh(process.execPath, [biomeBin, "lint", "--max-diagnostics=200", "."], {
+  lint: (dir) =>
+    sh(process.execPath, [oxlintBin, "--deny-warnings", "app", "shared"], {
       cwd: dirname(dir),
     }),
   boundaries: (dir) =>
@@ -157,14 +156,14 @@ const runners = {
 const rows = [];
 for (const name of readdirSync(fixturesDir)
   .filter((n) => n.endsWith(".fixture"))
-  .sort()) {
+  .toSorted()) {
   const fixture = parseFixture(name);
   const runner = runners[fixture.run];
   if (!runner || !fixture.expect || fixture.files.length === 0) {
     rows.push({ name, ok: false, why: "malformed fixture (run/expect/file)" });
     continue;
   }
-  const dir = makeTree(fixture, fixture.run === "biome");
+  const dir = makeTree(fixture, fixture.run === "lint");
   try {
     const result = runner(dir, fixture);
     const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
@@ -191,6 +190,8 @@ for (const name of readdirSync(fixturesDir)
       rows.push({ name, ok: true, why: "" });
     }
   } finally {
+    // Unlink the node_modules junction first so the recursive delete can never follow it.
+    rmSync(join(dirname(dir), "node_modules"), { force: true });
     rmSync(dirname(dir), { recursive: true, force: true });
   }
 }

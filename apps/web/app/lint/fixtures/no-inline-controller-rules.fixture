@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: No inline validation rules on form controls
 //// file: src/modules/tasks/ui/bad-controller.tsx
 import { Controller } from "react-hook-form";

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "use-intl";
+
 import { AdminService } from "@/shared/api/connect/client";
 import {
   type AdminTask,
@@ -72,8 +73,8 @@ export function AdminDeleteTaskDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={(open) => {
-        if (!open) {
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
           form.reset();
           onClose();
         }

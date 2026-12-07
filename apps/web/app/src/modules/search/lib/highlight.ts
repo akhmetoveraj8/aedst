@@ -40,7 +40,7 @@ export function splitHighlights(snippet: string): HighlightSegment[] {
   // Stray end markers never render.
   return segments
     .map((segment) => ({
-      ...segment,
+      match: segment.match,
       text: segment.text.replaceAll(HIGHLIGHT_END, ""),
     }))
     .filter((segment) => segment.text.length > 0);

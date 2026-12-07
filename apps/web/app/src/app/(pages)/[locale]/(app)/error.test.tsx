@@ -1,9 +1,11 @@
-import commonMessages from "@i18n/common/en.json";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
+
 import { reportError } from "@/shared/lib/errors/report-error";
+import commonMessages from "@i18n/common/en.json";
+
 import AppError from "./error";
 
 vi.mock("@/shared/lib/errors/report-error", () => ({ reportError: vi.fn() }));

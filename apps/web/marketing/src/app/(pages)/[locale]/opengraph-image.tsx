@@ -1,5 +1,6 @@
-import { ImageResponse } from "next/og";
 import { getTranslations } from "next-intl/server";
+import { ImageResponse } from "next/og";
+
 import { loadOgFonts, OG_FONT_FAMILY } from "@/app/config/og-fonts";
 import { siteConfig } from "@/app/config/seo";
 import { requireLocale } from "@/shared/i18n/require-locale";
@@ -65,7 +66,7 @@ export default async function Image({
             from the right (satori ignores `direction: rtl` for text order). */}
         {isRtl
           ? description.split(" ").map((word, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: static words, order never changes
+              // oxlint-disable-next-line react/no-array-index-key -- static words, order never changes
               <div key={index} style={{ display: "flex" }}>
                 {word}
               </div>

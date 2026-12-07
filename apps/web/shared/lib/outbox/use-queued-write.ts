@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+
 import { outcomeForError } from "@/shared/lib/outbox/classify";
 import { useOutbox } from "@/shared/lib/outbox/outbox-provider";
 
@@ -50,7 +51,11 @@ export function useQueuedWrite<Payload, Value>(
       } catch {
         // The device store is unusable (private mode, quota): surface the
         // original failure rather than pretend the write is safe.
-        throw failure ?? new Error("could not save the change on this device");
+        throw failure instanceof Error
+          ? failure
+          : new Error("could not save the change on this device", {
+              cause: failure,
+            });
       }
       return { status: "queued", id };
     },

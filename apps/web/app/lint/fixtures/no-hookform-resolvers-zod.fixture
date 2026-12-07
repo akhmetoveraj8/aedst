@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: Do not import @hookform/resolvers
 //// file: src/modules/tasks/ui/bad-resolver.tsx
 import { zodResolver } from "@hookform/resolvers/zod";

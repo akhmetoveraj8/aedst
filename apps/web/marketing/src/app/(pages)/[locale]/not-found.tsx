@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
+
 import { buttonVariants } from "@/shared/ui/button";
 
 // `noindex` keeps soft-404 URLs out of search results.
@@ -19,9 +20,9 @@ export default async function LocaleNotFound() {
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 px-4 py-24 text-center">
-      <p className="font-medium text-muted-foreground text-sm">404</p>
-      <h1 className="font-semibold text-2xl">{t("errors.notFoundTitle")}</h1>
-      <p className="max-w-md text-muted-foreground text-sm">
+      <p className="text-sm font-medium text-muted-foreground">404</p>
+      <h1 className="text-2xl font-semibold">{t("errors.notFoundTitle")}</h1>
+      <p className="max-w-md text-sm text-muted-foreground">
         {t("errors.notFoundDescription")}
       </p>
       <a href={`/${locale}`} className={buttonVariants()}>

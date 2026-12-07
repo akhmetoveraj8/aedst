@@ -4,6 +4,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { useLocale, useTranslations } from "use-intl";
 
 import { AdminService } from "@/shared/api/connect/client";
+import type { Locale } from "@/shared/i18n/locales";
 import { formatBytes, formatNumber } from "@/shared/intl/format";
 import { Button } from "@/shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -19,6 +20,16 @@ const METRICS = [
   "outboxLagSeconds",
   "jobsPending",
 ] as const;
+
+function formatMetric(
+  metric: (typeof METRICS)[number],
+  value: number | bigint,
+  locale: Locale,
+): string {
+  return metric === "mediaBytes"
+    ? formatBytes(Number(value), locale)
+    : formatNumber(value, locale);
+}
 
 /** Operator dashboard: counts and the two health signals (outbox lag, job backlog). */
 export function AdminOverview() {
@@ -48,18 +59,16 @@ export function AdminOverview() {
         return (
           <Card key={metric} role="group" aria-label={t(`metrics.${metric}`)}>
             <CardHeader>
-              <CardTitle className="font-normal text-muted-foreground text-sm">
+              <CardTitle className="text-sm font-normal text-muted-foreground">
                 <span>{t(`metrics.${metric}`)}</span>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="font-semibold text-2xl tabular-nums">
+              <p className="text-2xl font-semibold tabular-nums">
                 {value === undefined ? (
                   <Skeleton className="h-8 w-16" />
-                ) : metric === "mediaBytes" ? (
-                  formatBytes(Number(value), locale)
                 ) : (
-                  formatNumber(value, locale)
+                  formatMetric(metric, value, locale)
                 )}
               </p>
             </CardContent>

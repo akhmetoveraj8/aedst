@@ -2,6 +2,7 @@
 
 import { cn } from "cn";
 import * as React from "react";
+
 import { Button } from "@/shared/ui/button";
 import {
   Item,
@@ -26,7 +27,7 @@ type AiConfirmationState =
 type AiConfirmationApproval = {
   id: string;
   /** Unset until the person answers. */
-  approved?: boolean;
+  approved?: boolean | undefined;
   reason?: string;
 };
 
@@ -65,7 +66,9 @@ function AiConfirmation({
     () => (approval ? { state, approval } : null),
     [state, approval],
   );
-  if (!value) return null;
+  if (!value) {
+    return null;
+  }
   return (
     <AiConfirmationContext.Provider value={value}>
       <Item
@@ -129,7 +132,9 @@ function AiConfirmationActions({
   ...props
 }: React.ComponentProps<typeof ItemActions>) {
   const { state } = useAiConfirmation();
-  if (state !== "approval-requested") return null;
+  if (state !== "approval-requested") {
+    return null;
+  }
   return <ItemActions className={cn("gap-2", className)} {...props} />;
 }
 

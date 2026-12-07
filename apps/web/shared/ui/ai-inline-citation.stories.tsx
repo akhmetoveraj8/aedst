@@ -25,7 +25,7 @@ const meta = {
   title: "UI/AI/InlineCitation",
   component: AiInlineCitation,
   render: (args) => (
-    <p className="max-w-sm text-sm leading-relaxed">
+    <p className="max-w-sm text-sm/relaxed">
       <AiInlineCitation {...args}>
         <AiInlineCitationText>
           Wrap a slow part of the page in a Suspense boundary and React sends
@@ -53,7 +53,7 @@ export const Default: Story = {};
 /** Several sources behind one trigger, with a quote. */
 export const MultipleSources: Story = {
   render: (args) => (
-    <p className="max-w-sm text-sm leading-relaxed">
+    <p className="max-w-sm text-sm/relaxed">
       <AiInlineCitation {...args}>
         <AiInlineCitationText>
           Next.js streams a route in chunks, so the page shows up before every

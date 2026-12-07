@@ -42,7 +42,7 @@ export const Default: Story = {
   ),
 };
 
-export const Left: Story = {
+export const Left = {
   render: (args) => (
     <Sheet {...args}>
       <SheetTrigger render={<Button variant="outline" />}>Open</SheetTrigger>
@@ -54,7 +54,7 @@ export const Left: Story = {
       </SheetContent>
     </Sheet>
   ),
-};
+} satisfies Story;
 
 export const Bottom: Story = {
   render: (args) => (
@@ -82,7 +82,9 @@ export const StartRightToLeft: Story = {
       const el = document.querySelector<HTMLElement>(
         '[data-slot="sheet-content"]',
       );
-      if (!el) throw new Error("sheet not open");
+      if (!el) {
+        throw new Error("sheet not open");
+      }
       return el;
     });
     const style = getComputedStyle(panel);

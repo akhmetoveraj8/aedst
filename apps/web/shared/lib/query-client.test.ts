@@ -26,7 +26,7 @@ describe("makeQueryClient", () => {
     const client = makeQueryClient({ onUnauthenticated });
 
     await client
-      .fetchQuery({
+      .query({
         queryKey: ["q"],
         queryFn: () => Promise.reject(unauthenticated),
         retry: false,
@@ -100,7 +100,7 @@ describe("makeQueryClient", () => {
     const client = makeQueryClient({ onUserFacingError });
 
     await client
-      .fetchQuery({
+      .query({
         queryKey: ["first"],
         queryFn: () => Promise.reject(unavailable),
         retry: false,
@@ -110,7 +110,7 @@ describe("makeQueryClient", () => {
 
     client.setQueryData(["loaded"], { ok: true });
     await client
-      .fetchQuery({
+      .query({
         queryKey: ["loaded"],
         queryFn: () => Promise.reject(unavailable),
         retry: false,

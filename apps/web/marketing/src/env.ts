@@ -1,5 +1,7 @@
 import * as z from "zod/mini";
 
+import { unsetIfEmpty } from "@/shared/env/unset-if-empty";
+
 // Marketing-only public environment. `shared/env/client.ts` is app-specific
 // (Sentry, PostHog, consent) and has no APP_URL, so this project owns its own
 // schema. Every var is NEXT_PUBLIC_*: inlined into the bundle at build time,
@@ -18,10 +20,12 @@ const clientEnvSchema = z.object({
 });
 
 export const clientEnv = clientEnvSchema.parse({
-  NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || undefined,
-  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || undefined,
-  NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:
-    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
-  NEXT_PUBLIC_BING_SITE_VERIFICATION:
-    process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION || undefined,
+  NEXT_PUBLIC_SITE_URL: unsetIfEmpty(process.env.NEXT_PUBLIC_SITE_URL),
+  NEXT_PUBLIC_APP_URL: unsetIfEmpty(process.env.NEXT_PUBLIC_APP_URL),
+  NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+  ),
+  NEXT_PUBLIC_BING_SITE_VERIFICATION: unsetIfEmpty(
+    process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION,
+  ),
 });

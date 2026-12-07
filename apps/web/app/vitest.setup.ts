@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, expect, vi } from "vitest";
+
 import { routerMock } from "./src/test/mocks/navigation";
 import { backend } from "./src/test/mocks/transport";
 
@@ -14,7 +15,7 @@ configure({ asyncUtilTimeout: 3_000 });
 
 // next-intl's navigation needs a mounted App Router; swap it for a spy-able stub.
 vi.mock("@/shared/i18n/navigation", async () => {
-  return await import("./src/test/mocks/navigation");
+  return import("./src/test/mocks/navigation");
 });
 
 afterEach(() => {
@@ -28,5 +29,6 @@ afterEach(() => {
   // that a test failure instead of a silent error state in the component.
   const unhandled = [...backend.unhandled];
   backend.reset();
+  // oxlint-disable-next-line vitest/no-standalone-expect -- a global afterEach in the setup file is the only hook that runs after every test; it fails the test that called an undeclared RPC
   expect(unhandled, "RPCs called without a declared mock").toEqual([]);
 });

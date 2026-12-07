@@ -11,7 +11,12 @@ import {
   createSortedRowModel,
   type RowData,
   rowSortingFeature,
-  sortFns,
+  sortFn_alphanumeric,
+  sortFn_alphanumericCaseSensitive,
+  sortFn_basic,
+  sortFn_datetime,
+  sortFn_text,
+  sortFn_textCaseSensitive,
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
@@ -31,7 +36,16 @@ import {
 const dataTableFeatures = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
-  sortFns,
+  // Every built-in, registered by name, so `sortFn: "auto"` and named sortFns
+  // resolve exactly as with the deprecated all-in-one `sortFns` export.
+  sortFns: {
+    alphanumeric: sortFn_alphanumeric,
+    alphanumericCaseSensitive: sortFn_alphanumericCaseSensitive,
+    basic: sortFn_basic,
+    datetime: sortFn_datetime,
+    text: sortFn_text,
+    textCaseSensitive: sortFn_textCaseSensitive,
+  },
 });
 
 type DataTableColumn<TData extends RowData, TValue = unknown> = ColumnDef<
@@ -56,7 +70,7 @@ interface DataTableProps<TData extends RowData> {
   /** Accessible name of the table and of its scrollable region. */
   label: string;
   /** Define at module scope or memoize: a new array rebuilds the row model. */
-  columns: DataTableColumn<TData>[];
+  columns: Array<DataTableColumn<TData>>;
   data: TData[] | undefined;
   /** Shown in the single body row while there are no rows. */
   emptyText: string;
@@ -91,7 +105,7 @@ function DataTable<TData extends RowData>({
     <section
       data-slot="data-table"
       aria-label={label}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard reachable
       tabIndex={0}
       className={cn(
         "overflow-x-auto rounded-md border outline-none focus-visible:ring-3 focus-visible:ring-ring",
@@ -104,13 +118,14 @@ function DataTable<TData extends RowData>({
             <TableRow key={group.id}>
               {group.headers.map((header) => {
                 const sortable = header.column.getCanSort();
-                const sorted = header.column.getIsSorted() || "none";
+                const direction = header.column.getIsSorted();
+                const sorted = direction === false ? "none" : direction;
                 return (
                   <TableHead
                     key={header.id}
                     aria-sort={sortable ? ARIA_SORT[sorted] : undefined}
                   >
-                    {header.isPlaceholder ? null : sortable ? (
+                    {!header.isPlaceholder && sortable ? (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -125,9 +140,10 @@ function DataTable<TData extends RowData>({
                           aria-hidden="true"
                         />
                       </Button>
-                    ) : (
+                    ) : null}
+                    {!header.isPlaceholder && !sortable ? (
                       <table.FlexRender header={header} />
-                    )}
+                    ) : null}
                   </TableHead>
                 );
               })}

@@ -1,5 +1,7 @@
 import path from "node:path";
+
 import { serve } from "@hono/node-server";
+
 import { createApp } from "./app";
 import { env } from "./bootstrap";
 import { productionDeps } from "./deps";

@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: one Sentry path
 //// file: src/modules/tasks/lib/bad-sentry.ts
 import * as Sentry from "@sentry/nextjs";

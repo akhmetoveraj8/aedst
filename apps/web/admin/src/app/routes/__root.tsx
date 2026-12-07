@@ -14,6 +14,7 @@ export const Route = createRootRoute({
     if (!parts) {
       // `/` and paths without a known locale prefix: negotiate a locale.
       const locale = negotiateLocale();
+      // oxlint-disable-next-line typescript/only-throw-error -- TanStack Router control flow: a thrown Redirect, and `throw` keeps `parts` narrowed below
       throw redirect({
         href:
           location.pathname === "/"

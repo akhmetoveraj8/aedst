@@ -37,7 +37,9 @@ const TEST_STATUS: Record<AiTestStatus, TraceStatus> = {
 };
 
 /** Totals for a summary the caller words ("Ran 5 tests, 1 failed"). */
-function countTests(tests: readonly { status: AiTestStatus }[]): AiTestCounts {
+function countTests(
+  tests: ReadonlyArray<{ status: AiTestStatus }>,
+): AiTestCounts {
   const counts: AiTestCounts = { total: 0, passed: 0, failed: 0, skipped: 0 };
   for (const test of tests) {
     counts.total += 1;
@@ -53,8 +55,10 @@ function AiTestResults(props: AiChainOfThoughtProps) {
   return <AiChainOfThought data-slot="ai-test-results" {...props} />;
 }
 
-interface AiTestResultsHeaderProps
-  extends Omit<AiChainOfThoughtHeaderProps, "status"> {
+interface AiTestResultsHeaderProps extends Omit<
+  AiChainOfThoughtHeaderProps,
+  "status"
+> {
   status: AiTestStatus;
 }
 
@@ -84,8 +88,10 @@ function AiTestResultsContent(
   );
 }
 
-interface AiTestResultsProgressProps
-  extends Omit<React.ComponentProps<typeof Progress>, "value" | "max"> {
+interface AiTestResultsProgressProps extends Omit<
+  React.ComponentProps<typeof Progress>,
+  "value" | "max"
+> {
   counts: AiTestCounts;
   /** Visible label, e.g. "Passed". */
   label: string;

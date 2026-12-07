@@ -53,7 +53,7 @@ describe("DashboardStats", () => {
     renderWithProviders(<DashboardStats />);
     const overdue = await within(statValue(t.overdue)).findByText("0");
 
-    expect(overdue.className).not.toContain("text-destructive");
+    expect(overdue).not.toHaveClass("text-destructive");
   });
 
   it("marks overdue in the destructive colour when non-zero", async () => {
@@ -66,9 +66,9 @@ describe("DashboardStats", () => {
 
     renderWithProviders(<DashboardStats />);
 
-    expect(
-      (await within(statValue(t.overdue)).findByText("3")).className,
-    ).toContain("text-destructive");
+    expect(await within(statValue(t.overdue)).findByText("3")).toHaveClass(
+      "text-destructive",
+    );
   });
 
   it("degrades to dashes when the request fails", async () => {
@@ -86,7 +86,7 @@ describe("DashboardStats", () => {
     // What a Server Component does (see createRpcPrefetcher): prefetch with a
     // transport carrying the shared static key, then dehydrate.
     const serverClient = new QueryClient();
-    await serverClient.prefetchQuery(
+    await serverClient.query(
       createQueryOptions(
         TasksService.method.getTaskStats,
         {},

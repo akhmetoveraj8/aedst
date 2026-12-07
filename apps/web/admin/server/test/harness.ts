@@ -1,14 +1,11 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
 import { vi } from "vitest";
 
 import type { OidcConfig } from "@/shared/lib/auth/oidc/config";
-import {
-  ACCESS_COOKIE,
-  ID_COOKIE,
-  REFRESH_COOKIE,
-} from "@/shared/lib/auth/session-cookies";
+
 import { createApp } from "../app";
 import { parseEnv, type ServerEnv } from "../env";
 import { silentLogger } from "../logger";
@@ -17,7 +14,22 @@ import type { AuthDeps } from "../types";
 export const ORIGIN = "http://localhost:3001";
 export const API = "http://localhost:8080";
 
-export { ACCESS_COOKIE, ID_COOKIE, REFRESH_COOKIE };
+/** Never reaches a real IdP: every AuthDeps call that receives it is a mock. */
+const TEST_OIDC_CONFIG: OidcConfig = {
+  issuer: new URL("http://localhost:8081"),
+  clientId: "aedst-admin",
+  scope: "openid",
+  redirectUri: `${ORIGIN}/api/auth/callback`,
+  postLogoutRedirectUri: ORIGIN,
+  allowInsecureHttp: true,
+  stateSecret: "test-only-state-secret-not-used-by-mocks",
+};
+
+export {
+  ACCESS_COOKIE,
+  ID_COOKIE,
+  REFRESH_COOKIE,
+} from "@/shared/lib/auth/session-cookies";
 
 /** A Vite-style index.html: the nonce placeholder on every script/style/link. */
 export const INDEX_HTML = `<!doctype html><html><head>
@@ -51,7 +63,7 @@ export function makeHarness(
     async () => new Response("{}", { status: 200 }),
   );
   const auth = {
-    getOidcConfig: vi.fn<AuthDeps["getOidcConfig"]>(() => ({}) as OidcConfig),
+    getOidcConfig: vi.fn<AuthDeps["getOidcConfig"]>(() => TEST_OIDC_CONFIG),
     startLogin: vi.fn<AuthDeps["startLogin"]>(),
     completeLogin: vi.fn<AuthDeps["completeLogin"]>(),
     refreshSession: vi.fn<AuthDeps["refreshSession"]>(),

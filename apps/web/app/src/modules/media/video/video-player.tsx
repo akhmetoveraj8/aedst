@@ -12,15 +12,15 @@ import type { Media } from "@/shared/api/connect/generated/aedst/media/v1/media_
 export function VideoPlayer({ media, label }: { media: Media; label: string }) {
   const sources = playbackSources(media);
   return (
-    // biome-ignore lint/a11y/useMediaCaption: user uploads have no caption track; the server produces none yet
+    // oxlint-disable-next-line jsx-a11y/media-has-caption -- user uploads have no caption track; the server produces none yet
     <video
       controls
       preload="metadata"
       playsInline
       poster={posterUrl(media)}
       aria-label={label}
-      width={media.width || undefined}
-      height={media.height || undefined}
+      width={media.width > 0 ? media.width : undefined}
+      height={media.height > 0 ? media.height : undefined}
       className="max-h-[75vh] w-full rounded-md bg-black"
     >
       {sources.map((source) => (

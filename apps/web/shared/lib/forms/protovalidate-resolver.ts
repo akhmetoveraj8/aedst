@@ -5,7 +5,7 @@ import type {
 } from "@bufbuild/protobuf";
 import { create } from "@bufbuild/protobuf";
 import type { Path } from "@bufbuild/protobuf/reflect";
-import type { Violation } from "@bufbuild/protovalidate";
+import type * as Protovalidate from "@bufbuild/protovalidate";
 import { toNestErrors } from "@hookform/resolvers";
 import type {
   FieldErrors,
@@ -43,7 +43,7 @@ export type ProtovalidateResolverOptions<
   omit?: readonly string[];
 };
 
-type ValidatorModule = typeof import("@bufbuild/protovalidate");
+type ValidatorModule = typeof Protovalidate;
 type Validator = ReturnType<ValidatorModule["createValidator"]>;
 
 let validatorPromise: Promise<Validator> | undefined;
@@ -87,7 +87,7 @@ export function protovalidateResolver<
 ): Resolver<TValues> {
   return async (values, _context, options: ResolverOptions<TValues>) => {
     const validator = await loadValidator();
-    const message = create(schema, toMessage(values)) as MessageShape<Desc>;
+    const message: MessageShape<Desc> = create<Desc>(schema, toMessage(values));
     const result = validator.validate(schema, message);
 
     if (result.kind === "valid") {
@@ -100,7 +100,7 @@ export function protovalidateResolver<
       // server remains the authority and will answer with the real error.
       errors["root"] = { type: "protovalidate", message: result.error.message };
     } else {
-      for (const violation of result.violations as Violation[]) {
+      for (const violation of result.violations) {
         const path = violationFieldName(violation.field);
         if (omit.includes(path)) {
           continue;

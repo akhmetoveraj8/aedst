@@ -5,6 +5,7 @@ import { CLIENT_ID } from "@/shared/api/connect/client-id";
 import { fakeJwt } from "@/test/jwt";
 import { TEST_API_ORIGIN } from "@/test/mocks/connect";
 import { server } from "@/test/mocks/server";
+
 import contract from "../../../../../../docs/contract/behavior/client-version-gate.json";
 
 /**

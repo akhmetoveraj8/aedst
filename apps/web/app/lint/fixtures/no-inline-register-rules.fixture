@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: No inline validation rules in register()
 //// file: src/modules/tasks/ui/bad-register.tsx
 import { useForm } from "react-hook-form";

@@ -32,7 +32,7 @@ export const server = {
             `unhandled request: ${request.method} ${origin}${pathname}`,
           );
         }
-        return await handler(request);
+        return handler(request);
       },
     );
   },

@@ -169,9 +169,7 @@ export function TaskForm({
                 label: priorityLabel(value),
               }))}
               value={String(field.value)}
-              onValueChange={(value) =>
-                field.onChange(Number(value) as SettablePriority)
-              }
+              onValueChange={(value) => field.onChange(Number(value))}
             >
               <SelectTrigger id={priorityId} onBlur={field.onBlur}>
                 <SelectValue />
@@ -210,7 +208,7 @@ export function TaskForm({
       </div>
 
       {submitErrorKind && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-sm text-destructive">
           {t("error", { message: tErrors(errorMessageKey(submitErrorKind)) })}
         </p>
       )}

@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
 import createMiddleware from "next-intl/middleware";
+import { NextRequest, NextResponse } from "next/server";
+
 import { disabledRoutePrefixes } from "@/app/config/modules/registry";
 import {
   buildApiContentSecurityPolicy,
@@ -90,32 +91,7 @@ export default async function proxy(request: NextRequest) {
     request.cookies.getAll().map((cookie) => [cookie.name, cookie.value]),
   );
   const readCookie = (name: string) => held.get(name);
-  let session: SessionState = classifySession({
-    accessToken: readSessionCookie(readCookie, ACCESS_COOKIE),
-    refreshToken: readSessionCookie(readCookie, REFRESH_COOKIE),
-  });
-  let rotated: SessionTokens | null = null;
-  let ended = false;
-
-  if (session === "refreshable") {
-    const refreshToken = readSessionCookie(readCookie, REFRESH_COOKIE) ?? "";
-    const result = await refreshSession(refreshToken);
-    if (result.status === "ok") {
-      rotated = result.tokens;
-      session = "active";
-      // Make the fresh token visible to this same request's Server Components.
-      forwardSessionValue(request, ACCESS_COOKIE, result.tokens.accessToken);
-      forwardSessionValue(request, REFRESH_COOKIE, result.tokens.refreshToken);
-    } else if (result.status === "rejected") {
-      ended = true;
-      session = "anonymous";
-    } else if (result.status === "stale") {
-      // Probably lost a rotation race to another replica whose cookies are on
-      // their way: signed out for this request, cookies left untouched.
-      session = "anonymous";
-    }
-    // "unavailable": apps/server is down — do not sign the user out for it.
-  }
+  const { session, rotated, ended } = await resolveSession(request, readCookie);
 
   const accessToken = rotated
     ? rotated.accessToken
@@ -145,17 +121,7 @@ export default async function proxy(request: NextRequest) {
     );
   }
 
-  response.headers.set("content-security-policy", csp);
-  if (cspReportUri) {
-    response.headers.set(
-      "reporting-endpoints",
-      buildReportingEndpoints(cspReportUri),
-    );
-    response.headers.set(
-      "content-security-policy-report-only",
-      buildTrustedTypesReportOnlyPolicy(cspReportUri),
-    );
-  }
+  setPolicyHeaders(response, csp);
   if (rotated) {
     writeSessionCookies(response.cookies, rotated, readCookie);
   } else if (ended) {
@@ -184,6 +150,61 @@ export const config = {
     },
   ],
 };
+
+type ResolvedSession = {
+  session: SessionState;
+  /** Fresh tokens to write back when the access token was rotated. */
+  rotated: SessionTokens | null;
+  /** The IdP rejected the refresh token: expire the session cookies. */
+  ended: boolean;
+};
+
+/** Classifies the session and, when the access token expired, rotates it. */
+async function resolveSession(
+  request: NextRequest,
+  readCookie: (name: string) => string | undefined,
+): Promise<ResolvedSession> {
+  const session = classifySession({
+    accessToken: readSessionCookie(readCookie, ACCESS_COOKIE),
+    refreshToken: readSessionCookie(readCookie, REFRESH_COOKIE),
+  });
+  if (session !== "refreshable") {
+    return { session, rotated: null, ended: false };
+  }
+  const refreshToken = readSessionCookie(readCookie, REFRESH_COOKIE) ?? "";
+  const result = await refreshSession(refreshToken);
+  if (result.status === "ok") {
+    // Make the fresh token visible to this same request's Server Components.
+    forwardSessionValue(request, ACCESS_COOKIE, result.tokens.accessToken);
+    forwardSessionValue(request, REFRESH_COOKIE, result.tokens.refreshToken);
+    return { session: "active", rotated: result.tokens, ended: false };
+  }
+  if (result.status === "rejected") {
+    return { session: "anonymous", rotated: null, ended: true };
+  }
+  if (result.status === "stale") {
+    // Probably lost a rotation race to another replica whose cookies are on
+    // their way: signed out for this request, cookies left untouched.
+    return { session: "anonymous", rotated: null, ended: false };
+  }
+  // "unavailable": apps/server is down — do not sign the user out for it.
+  return { session, rotated: null, ended: false };
+}
+
+/** The page CSP plus, when Sentry collects reports, the reporting headers. */
+function setPolicyHeaders(response: NextResponse, csp: string): void {
+  response.headers.set("content-security-policy", csp);
+  if (cspReportUri) {
+    response.headers.set(
+      "reporting-endpoints",
+      buildReportingEndpoints(cspReportUri),
+    );
+    response.headers.set(
+      "content-security-policy-report-only",
+      buildTrustedTypesReportOnlyPolicy(cspReportUri),
+    );
+  }
+}
 
 /**
  * Makes a rotated token visible to this same request's Server Components, in

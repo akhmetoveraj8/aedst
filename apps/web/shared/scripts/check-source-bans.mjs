@@ -23,9 +23,8 @@
 // file, each with a reason. Uses only node built-ins.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const scriptDir = dirname(fileURLToPath(import.meta.url));
+const scriptDir = import.meta.dirname;
 // AEDST_WEB_ROOT points the check at another tree (`pnpm check:selftest`).
 const rootDir = resolve(
   process.env.AEDST_WEB_ROOT ?? process.argv[2] ?? process.cwd(),

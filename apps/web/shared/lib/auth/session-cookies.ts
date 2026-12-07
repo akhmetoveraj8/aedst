@@ -83,7 +83,7 @@ const encodedLength = (value: string) => encodeURIComponent(value).length;
 export function sessionCookieParts(
   name: string,
   value: string,
-): { name: string; value: string }[] | null {
+): Array<{ name: string; value: string }> | null {
   if (encodedLength(value) <= MAX_CHUNK_LENGTH) {
     return [{ name, value }];
   }
@@ -93,7 +93,7 @@ export function sessionCookieParts(
     encodedLength(value) === value.length
       ? MAX_CHUNK_LENGTH
       : Math.floor(MAX_CHUNK_LENGTH / 9);
-  const parts: { name: string; value: string }[] = [];
+  const parts: Array<{ name: string; value: string }> = [];
   for (let start = 0; start < value.length; start += size) {
     parts.push({
       name: chunkName(name, parts.length),
@@ -153,11 +153,14 @@ function baseOptions(maxAge: number): CookieOptions {
  */
 function setValue(
   jar: CookieWriter,
-  name: string,
-  parts: { name: string; value: string }[],
-  maxAge: number,
+  target: {
+    name: string;
+    parts: Array<{ name: string; value: string }>;
+    maxAge: number;
+  },
   existing?: CookieReader,
 ): void {
+  const { name, parts, maxAge } = target;
   const used = new Set(parts.map((part) => part.name));
   for (const part of parts) {
     jar.set(part.name, part.value, baseOptions(maxAge));
@@ -204,9 +207,11 @@ export function writeSessionCookies(
           },
         ]
       : []),
-  ].map((entry) => ({
-    ...entry,
-    parts: sessionCookieParts(entry.name, entry.value),
+  ].map(({ name, value, maxAge }) => ({
+    name,
+    value,
+    maxAge,
+    parts: sessionCookieParts(name, value),
   }));
 
   const total = values.reduce(
@@ -215,7 +220,7 @@ export function writeSessionCookies(
   );
   const tooLarge = values.find((entry) => entry.parts === null);
   if (tooLarge || total > MAX_SESSION_COOKIE_LENGTH) {
-    // biome-ignore lint/suspicious/noConsole: server-side operational log; sizes and cookie names only, no token content
+    // oxlint-disable-next-line eslint/no-console -- server-side operational log; sizes and cookie names only, no token content
     console.error(
       "auth.session_cookie_too_large: the session was refused and cleared",
       {
@@ -231,7 +236,11 @@ export function writeSessionCookies(
     return false;
   }
   for (const entry of values) {
-    setValue(jar, entry.name, entry.parts ?? [], entry.maxAge, existing);
+    setValue(
+      jar,
+      { name: entry.name, parts: entry.parts ?? [], maxAge: entry.maxAge },
+      existing,
+    );
   }
   return true;
 }
@@ -245,14 +254,14 @@ export function clearAccessCookie(
   jar: CookieWriter,
   existing?: CookieReader,
 ): void {
-  setValue(jar, ACCESS_COOKIE, [], 0, existing);
+  setValue(jar, { name: ACCESS_COOKIE, parts: [], maxAge: 0 }, existing);
 }
 
 export function clearSessionCookies(
   jar: CookieWriter,
   existing?: CookieReader,
 ): void {
-  setValue(jar, ACCESS_COOKIE, [], 0, existing);
-  setValue(jar, REFRESH_COOKIE, [], 0, existing);
-  setValue(jar, ID_COOKIE, [], 0, existing);
+  setValue(jar, { name: ACCESS_COOKIE, parts: [], maxAge: 0 }, existing);
+  setValue(jar, { name: REFRESH_COOKIE, parts: [], maxAge: 0 }, existing);
+  setValue(jar, { name: ID_COOKIE, parts: [], maxAge: 0 }, existing);
 }

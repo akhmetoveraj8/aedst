@@ -8,6 +8,7 @@ import {
   useState,
   useTransition,
 } from "react";
+
 import { saveConsentAction } from "@/shared/lib/consent/consent-action";
 import type { ConsentState } from "@/shared/lib/consent/consent-cookie";
 

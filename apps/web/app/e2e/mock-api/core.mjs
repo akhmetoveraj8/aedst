@@ -186,7 +186,15 @@ export function requireAdmin(req) {
   return user;
 }
 
-export const iso = (date) => (date ? date : undefined);
+/** Proto3 JSON omits empty strings: a missing or "" value becomes undefined. */
+export function nonEmpty(value) {
+  if (!value) {
+    return undefined;
+  }
+  return value;
+}
+
+export const iso = nonEmpty;
 
 export function publicTask(task) {
   return {
@@ -213,14 +221,17 @@ export function findTask(user, id) {
 }
 
 function decodePageToken(token) {
-  if (!token) return 0;
+  if (!token) {
+    return 0;
+  }
   const offset = Number(Buffer.from(token, "base64url").toString().slice(2));
   return Number.isFinite(offset) ? offset : 0;
 }
 
 /** Offset paging behind opaque tokens, like the real keyset tokens. */
 export function paginate(rows, body, defaultSize = 20, max = PAGE_SIZE_MAX) {
-  const size = Math.min(body.pageSize || defaultSize, max);
+  // 0, a missing field and garbage all mean "the default size".
+  const size = Math.min(Number(body.pageSize) || defaultSize, max);
   const offset = decodePageToken(body.pageToken);
   const next = offset + size;
   return {

@@ -16,7 +16,7 @@ type Test = Pick<AiTestProps, "status" | "error" | "duration"> & {
   name: string;
 };
 
-const suites: { name: string; tests: Test[] }[] = [
+const suites: Array<{ name: string; tests: Test[] }> = [
   {
     name: "auth.test.ts",
     tests: [

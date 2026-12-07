@@ -7,7 +7,7 @@
 // CI run (see docs/content/web/architecture.md, "Quality gates") and ratchet up.
 
 /** @type {import('@stryker-mutator/core').PartialStrykerOptions} */
-export default {
+const config = {
   // The vitest-runner plugin (10.0.0) cannot activate runtime mutants under
   // Vitest 5.0.x (only static mutants were killed, score 5%: values it injects per
   // mutant never reach the worker). The command runner works with any Vitest:
@@ -60,3 +60,5 @@ export default {
   // placeholder floor until the first nightly run records the real score.
   thresholds: { high: 80, low: 60, break: 40 },
 };
+
+export default config;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { OidcConfigError } from "@/shared/lib/auth/oidc/config";
 import { PRE_AUTH_COOKIE } from "@/shared/lib/auth/oidc/pre-auth-cookie";
+
 import {
   ACCESS_COOKIE,
   cookieHeader,

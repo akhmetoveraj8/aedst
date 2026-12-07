@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { expect, logIn, test } from "./support/fixtures";
@@ -16,7 +16,9 @@ async function expectNoViolations(page: Page) {
   // Let webfonts and any in-flight paint settle so colours are final.
   await page.evaluate(async () => {
     await document.fonts.ready;
-    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => resolve(null));
+    });
   });
 
   const results = await new AxeBuilder({ page })

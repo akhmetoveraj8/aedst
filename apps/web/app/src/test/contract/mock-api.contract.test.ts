@@ -7,12 +7,14 @@ import {
   toJson,
 } from "@bufbuild/protobuf";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 import { AdminService } from "@/shared/api/connect/generated/aedst/admin/v1/admin_pb";
 import { CapabilitiesService } from "@/shared/api/connect/generated/aedst/capabilities/v1/capabilities_pb";
 import { MediaService } from "@/shared/api/connect/generated/aedst/media/v1/media_pb";
 import { NotificationsService } from "@/shared/api/connect/generated/aedst/notifications/v1/notifications_pb";
 import { SearchService } from "@/shared/api/connect/generated/aedst/search/v1/search_pb";
 import { TasksService } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
+
 // The Playwright mock API (plain ESM, shared with e2e/mock-api/server.mjs).
 import {
   control,
@@ -83,12 +85,12 @@ describe("mock API ↔ proto descriptors", () => {
   it("mocks exactly the services and procedures the protos define", () => {
     const fromProtos = SERVICES.flatMap((service) =>
       service.methods.map((m) => `${service.typeName}/${m.name}`),
-    ).sort();
+    ).toSorted();
     const fromMock = Object.entries(mocks)
       .flatMap(([service, handlers]) =>
         Object.keys(handlers).map((name) => `${service}/${name}`),
       )
-      .sort();
+      .toSorted();
     expect(fromMock).toEqual(fromProtos);
   });
 });
@@ -119,6 +121,7 @@ describe("mock API responses parse strictly as the declared messages", () => {
       throw new Error(`${service.typeName}/${m.name} is not mocked`);
     }
     // Through JSON text, exactly as it travels on the wire.
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- the JSON round trip is the point (wire format), not a deep clone
     const output = JSON.parse(JSON.stringify(handler(body, req))) as JsonValue;
     return fromJson(m.output, output, { ignoreUnknownFields: false });
   }
@@ -171,7 +174,7 @@ describe("mock API responses parse strictly as the declared messages", () => {
     const result = call(SearchService, "Search", {
       query: "contract",
       pageSize: 5,
-    }) as unknown as { hits: { title: string }[] };
+    }) as unknown as { hits: Array<{ title: string }> };
     expect(result.hits[0]?.title).toContain("");
     call(SearchService, "Suggest", { prefix: "Seed", limit: 3 });
   });
@@ -179,7 +182,7 @@ describe("mock API responses parse strictly as the declared messages", () => {
   it("NotificationsService", () => {
     const list = call(NotificationsService, "ListNotifications", {
       pageSize: 10,
-    }) as unknown as { notifications: { id: string }[] };
+    }) as unknown as { notifications: Array<{ id: string }> };
     notificationId = list.notifications[0]?.id ?? "";
     expect(notificationId).toBeTruthy();
     call(NotificationsService, "GetUnreadCount");
@@ -217,25 +220,28 @@ describe("mock API responses parse strictly as the declared messages", () => {
   });
 
   it("CapabilitiesService", () => {
-    call(CapabilitiesService, "GetCapabilities");
+    expect(() => call(CapabilitiesService, "GetCapabilities")).not.toThrow();
   });
 
   it("AdminService", () => {
-    call(AdminService, "GetOverview");
-    call(AdminService, "ListTasks", { ownerId, pageSize: 5 });
-    call(AdminService, "BroadcastNotification", {
-      title: "Maintenance",
-      link: "/tasks",
-    });
-    call(AdminService, "DeleteTask", { id: taskId, reason: "contract test" });
-    call(AdminService, "ListAuditLog", { pageSize: 5 });
-    call(TasksService, "DeleteTask", {
-      id: (
-        call(TasksService, "CreateTask", { title: "tmp" }) as unknown as {
-          task?: { id: string };
-        }
-      ).task?.id,
-    });
+    // `call` throws when a response does not parse strictly as its message.
+    expect(() => {
+      call(AdminService, "GetOverview");
+      call(AdminService, "ListTasks", { ownerId, pageSize: 5 });
+      call(AdminService, "BroadcastNotification", {
+        title: "Maintenance",
+        link: "/tasks",
+      });
+      call(AdminService, "DeleteTask", { id: taskId, reason: "contract test" });
+      call(AdminService, "ListAuditLog", { pageSize: 5 });
+      call(TasksService, "DeleteTask", {
+        id: (
+          call(TasksService, "CreateTask", { title: "tmp" }) as unknown as {
+            task?: { id: string };
+          }
+        ).task?.id,
+      });
+    }).not.toThrow();
   });
 
   it("answers errors with real Connect codes", () => {
@@ -246,13 +252,16 @@ describe("mock API responses parse strictly as the declared messages", () => {
       ["aedst.tasks.v1.TasksService", "GetTask", { id: "missing" }],
       ["aedst.media.v1.MediaService", "CreateUpload", {}],
     ] as const) {
+      let thrown: unknown;
       try {
         mocks[service]?.[name]?.(input, req);
-        throw new Error("expected an RpcError");
       } catch (error) {
-        expect(error).toBeInstanceOf(RpcError);
-        expect(CONNECT_CODES.has((error as RpcError).code)).toBe(true);
+        thrown = error;
       }
+      expect(thrown).toBeInstanceOf(RpcError);
+      expect(thrown instanceof RpcError && CONNECT_CODES.has(thrown.code)).toBe(
+        true,
+      );
     }
   });
 

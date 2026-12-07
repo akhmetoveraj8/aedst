@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+
 import { JsonLd } from "@/app/config/json-ld";
 import { buildAlternates } from "@/app/config/seo";
 import {
@@ -39,6 +40,7 @@ export async function generateMetadata({
 
 export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const locale = requireLocale((await params).locale);
+  // oxlint-disable-next-line typescript/no-deprecated -- next-intl root-params migration is a separate change (docs/content/decisions/web.md)
   setRequestLocale(locale);
 
   const [tCommon, faqEntries] = await Promise.all([

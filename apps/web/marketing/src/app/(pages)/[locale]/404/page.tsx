@@ -1,5 +1,7 @@
 import { setRequestLocale } from "next-intl/server";
+
 import { requireLocale } from "@/shared/i18n/require-locale";
+
 import LocaleNotFound, { generateMetadata } from "../not-found";
 
 export { generateMetadata };
@@ -14,6 +16,7 @@ export { generateMetadata };
 export default async function NotFoundPage({
   params,
 }: PageProps<"/[locale]/404">) {
+  // oxlint-disable-next-line typescript/no-deprecated -- next-intl root-params migration is a separate change (docs/content/decisions/web.md)
   setRequestLocale(requireLocale((await params).locale));
   return <LocaleNotFound />;
 }

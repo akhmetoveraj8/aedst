@@ -4,6 +4,8 @@ import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "cn";
 import type * as React from "react";
+
+import { hasContent } from "@/shared/lib/utils/has-content";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -89,7 +91,9 @@ function AiModelSelectorGroup({
 }: AiModelSelectorGroupProps) {
   return (
     <DropdownMenuGroup {...props}>
-      {heading ? <DropdownMenuLabel>{heading}</DropdownMenuLabel> : null}
+      {hasContent(heading) ? (
+        <DropdownMenuLabel>{heading}</DropdownMenuLabel>
+      ) : null}
       {children}
     </DropdownMenuGroup>
   );
@@ -142,7 +146,7 @@ function AiModelSelectorLogoGroup({
     <span
       data-slot="ai-model-selector-logo-group"
       className={cn(
-        "flex shrink-0 items-center *:not-first:-ms-1 *:rounded-full *:bg-background *:ring-1 *:ring-background",
+        "flex shrink-0 items-center *:rounded-full *:bg-background *:ring-1 *:ring-background *:not-first:-ms-1",
         className,
       )}
       {...props}

@@ -1,7 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useCommandPalette } from "@/modules/search/lib/command-palette-store";
@@ -23,13 +23,14 @@ const CommandPaletteDialog = dynamic(
  * reference flag-gated feature.
  */
 export function CommandPalette() {
-  const enabled = useFeatureFlag("command-palette");
+  // Typed as the literal default (`true`); PostHog can turn it off at runtime.
+  const enabled: boolean = useFeatureFlag("command-palette");
   const { open, toggle } = useCommandPalette();
   const hasOpened = useHasOpened(open);
 
   useEffect(() => {
     if (!enabled) {
-      return;
+      return undefined;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       // An IME composition owns its key presses.
@@ -66,7 +67,7 @@ function useHasOpened(open: boolean): boolean {
 /** Header button that opens the palette, showing the shortcut. */
 export function CommandPaletteTrigger() {
   const t = useTranslations("search.palette");
-  const enabled = useFeatureFlag("command-palette");
+  const enabled: boolean = useFeatureFlag("command-palette");
   const setOpen = useCommandPalette((state) => state.setOpen);
   const apple = useIsApplePlatform();
   if (!enabled) {

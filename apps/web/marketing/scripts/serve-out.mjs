@@ -23,7 +23,7 @@ const { common, fallbackCsp, pages } = JSON.parse(
   readFileSync(join(root, "headers", "pages.json"), "utf8"),
 );
 
-const LOCALES = ["en", "ru", "tj", "uz", "ar"];
+const LOCALES = new Set(["en", "ru", "tj", "uz", "ar"]);
 // Accept-Language uses BCP 47 `tg` for Tajik; the URL locale is `tj`.
 const TAG_TO_LOCALE = { en: "en", ru: "ru", tg: "tj", uz: "uz", ar: "ar" };
 const TYPES = {
@@ -57,7 +57,7 @@ function send(res, status, headers, file) {
 
 function notFound(res, pathname) {
   const first = pathname.split("/")[1];
-  const locale = LOCALES.includes(first) ? first : "en";
+  const locale = LOCALES.has(first) ? first : "en";
   const page = pages[`/${locale}/404`];
   send(
     res,

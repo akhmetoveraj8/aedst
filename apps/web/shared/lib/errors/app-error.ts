@@ -82,7 +82,8 @@ function isUpgradeRequired(error: ConnectError) {
 }
 
 function isOffline() {
-  return typeof navigator !== "undefined" && navigator.onLine === false;
+  // oxlint-disable-next-line typescript/no-unnecessary-boolean-literal-compare -- the DOM type says boolean, but Node's navigator (server rendering) has no onLine: undefined must not count as offline
+  return navigator.onLine === false;
 }
 
 export function toAppError(error: unknown): AppError {

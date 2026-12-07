@@ -16,7 +16,9 @@ function treeItems(tree: HTMLElement): HTMLElement[] {
 /** The folder that owns the group `item` sits in (`aria-owns` link). */
 function parentItem(item: HTMLElement): HTMLElement | null {
   const group = item.closest<HTMLElement>('[role="group"]');
-  if (!group?.id) return null;
+  if (!group?.id) {
+    return null;
+  }
   const root = item.closest<HTMLElement>('[role="tree"]');
   return (
     Array.from(root?.querySelectorAll<HTMLElement>("[aria-owns]") ?? []).find(
@@ -34,7 +36,7 @@ function firstChildItem(item: HTMLElement): HTMLElement | null {
 
 /** Visible label of a treeitem (the row holds only its own name). */
 function itemLabel(item: HTMLElement): string {
-  return item.textContent?.trim().toLowerCase() ?? "";
+  return item.textContent.trim().toLowerCase();
 }
 
 /**
@@ -47,7 +49,8 @@ function findByPrefix(
   query: string,
 ): HTMLElement | undefined {
   const start = items.indexOf(from);
-  const cycling = query.length > 1 && [...query].every((c) => c === query[0]);
+  const cycling =
+    query.length > 1 && Array.from(query).every((c) => c === query[0]);
   const needle = cycling ? query[0] : query;
   for (let step = 1; step <= items.length; step += 1) {
     const candidate = items[(start + step) % items.length];
@@ -90,7 +93,7 @@ function annotateTreeItems(tree: HTMLElement): string | undefined {
   }
   return items.some((item) => item.tabIndex === 0)
     ? undefined
-    : items[0]?.dataset.path;
+    : items[0]?.dataset["path"];
 }
 
 interface TreeKeyHost {
@@ -110,43 +113,114 @@ function handleTreeKey(
   event: React.KeyboardEvent<HTMLElement>,
   host: TreeKeyHost,
 ): boolean {
-  const item = event.target as HTMLElement;
-  if (item.getAttribute("role") !== "treeitem") return false;
+  const item = event.target;
+  if (
+    !(item instanceof HTMLElement) ||
+    item.getAttribute("role") !== "treeitem"
+  ) {
+    return false;
+  }
   const tree = event.currentTarget;
   const items = treeItems(tree);
-  const index = items.indexOf(item);
-  const isFolder = item.hasAttribute("aria-expanded");
-  const isOpen = item.getAttribute("aria-expanded") === "true";
-  const rtl = getComputedStyle(tree).direction === "rtl";
-  const forward = rtl ? "ArrowLeft" : "ArrowRight";
-  const backward = rtl ? "ArrowRight" : "ArrowLeft";
-  const path = item.dataset.path ?? "";
-  const { key } = event;
-
-  if (key === "ArrowDown") host.focus(items[index + 1]);
-  else if (key === "ArrowUp") host.focus(items[index - 1]);
-  else if (key === "Home") host.focus(items[0]);
-  else if (key === "End") host.focus(items.at(-1));
-  else if (key === forward) {
-    if (isFolder && !isOpen) host.toggle(path, true);
-    else if (isFolder) host.focus(firstChildItem(item));
-  } else if (key === backward) {
-    if (isFolder && isOpen) host.toggle(path, false);
-    else host.focus(parentItem(item));
-  } else if (key === "Enter" || key === " ") {
-    if (isFolder) host.toggle(path, !isOpen);
-    else host.select(path);
-  } else if (isTypeaheadKey(event)) {
+  const target: KeyTarget = {
+    item,
+    items,
+    index: items.indexOf(item),
+    isFolder: item.hasAttribute("aria-expanded"),
+    isOpen: item.getAttribute("aria-expanded") === "true",
+    path: item.dataset["path"] ?? "",
+    rtl: getComputedStyle(tree).direction === "rtl",
+  };
+  if (handleMoveKey(event.key, target, host)) {
+    return true;
+  }
+  if (isTypeaheadKey(event)) {
     window.clearTimeout(host.typed.timer);
-    host.typed.text += key.toLowerCase();
+    host.typed.text += event.key.toLowerCase();
     host.typed.timer = window.setTimeout(() => {
       host.typed.text = "";
     }, 500);
     host.focus(findByPrefix(items, item, host.typed.text));
+    return true;
+  }
+  return false;
+}
+
+interface KeyTarget {
+  item: HTMLElement;
+  items: readonly HTMLElement[];
+  index: number;
+  isFolder: boolean;
+  isOpen: boolean;
+  path: string;
+  rtl: boolean;
+}
+
+/** Arrows, Home/End, Enter/Space. Returns `false` for any other key. */
+function handleMoveKey(
+  key: string,
+  target: KeyTarget,
+  host: TreeKeyHost,
+): boolean {
+  const { items, index } = target;
+  if (key === "ArrowDown") {
+    host.focus(items[index + 1]);
+  } else if (key === "ArrowUp") {
+    host.focus(items[index - 1]);
+  } else if (key === "Home") {
+    host.focus(items[0]);
+  } else if (key === "End") {
+    host.focus(items.at(-1));
+  } else if (key === "Enter" || key === " ") {
+    activate(target, host);
+  } else {
+    return handleFolderKey(key, target, host);
+  }
+  return true;
+}
+
+/** Forward/backward open, close or move between levels. */
+function handleFolderKey(
+  key: string,
+  {
+    item,
+    isFolder,
+    isOpen,
+    path,
+    rtl,
+  }: Pick<KeyTarget, "item" | "isFolder" | "isOpen" | "path" | "rtl">,
+  host: TreeKeyHost,
+): boolean {
+  const forward = rtl ? "ArrowLeft" : "ArrowRight";
+  const backward = rtl ? "ArrowRight" : "ArrowLeft";
+  if (key === forward) {
+    if (isFolder && isOpen) {
+      host.focus(firstChildItem(item));
+    } else if (isFolder) {
+      host.toggle(path, true);
+    }
+  } else if (key === backward) {
+    if (isFolder && isOpen) {
+      host.toggle(path, false);
+    } else {
+      host.focus(parentItem(item));
+    }
   } else {
     return false;
   }
   return true;
+}
+
+/** Enter/Space: a folder opens or closes, a file is selected. */
+function activate(
+  { isFolder, isOpen, path }: Pick<KeyTarget, "isFolder" | "isOpen" | "path">,
+  host: TreeKeyHost,
+): void {
+  if (isFolder) {
+    host.toggle(path, !isOpen);
+  } else {
+    host.select(path);
+  }
 }
 
 export { annotateTreeItems, handleTreeKey };

@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { useUploadQueue } from "@/modules/media/lib/upload-queue-store";
 import { Uploader } from "@/modules/media/uploader/uploader";
 import {
@@ -16,27 +17,24 @@ const MEDIA_ID = "00000000-0000-4000-8000-0000000000aa";
 const TASK_ID = "00000000-0000-4000-8000-0000000000bb";
 
 /** Minimal XMLHttpRequest stand-in: records the PUT and reports progress. */
-class FakeXhr {
-  static requests: {
+class FakeXhr extends EventTarget {
+  static requests: Array<{
     method: string;
     url: string;
     headers: Record<string, string>;
-  }[] = [];
+  }> = [];
   static status = 200;
   /** Status codes for successive sends; falls back to `status`. */
   static statuses: number[] = [];
   /** Never answer: for cancellation. */
   static hang = false;
-  upload: { onprogress?: (e: ProgressEvent) => void } = {};
+  upload = new EventTarget();
   status = 0;
-  onload?: () => void;
-  onerror?: () => void;
-  onabort?: () => void;
-  private request = {
-    method: "",
-    url: "",
-    headers: {} as Record<string, string>,
-  };
+  private request: {
+    method: string;
+    url: string;
+    headers: Record<string, string>;
+  } = { method: "", url: "", headers: {} };
   open(method: string, url: string) {
     this.request = { method, url, headers: {} };
   }
@@ -50,17 +48,19 @@ class FakeXhr {
     }
     const status = FakeXhr.statuses.shift() ?? FakeXhr.status;
     queueMicrotask(() => {
-      this.upload.onprogress?.({
-        lengthComputable: true,
-        loaded: 1,
-        total: 2,
-      } as ProgressEvent);
+      this.upload.dispatchEvent(
+        Object.assign(new Event("progress"), {
+          lengthComputable: true,
+          loaded: 1,
+          total: 2,
+        }),
+      );
       this.status = status;
-      this.onload?.();
+      this.dispatchEvent(new Event("load"));
     });
   }
   abort() {
-    this.onabort?.();
+    this.dispatchEvent(new Event("abort"));
   }
 }
 
@@ -79,7 +79,8 @@ afterEach(() => {
 
 describe("Uploader", () => {
   it("creates an upload, PUTs to the presigned URL, then completes it", async () => {
-    const created: { taskId: string; sha256: string; filename: string }[] = [];
+    const created: Array<{ taskId: string; sha256: string; filename: string }> =
+      [];
     let completed = "";
     backend.use(
       rpc(MediaService.method.createUpload, (input) => {

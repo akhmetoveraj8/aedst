@@ -22,8 +22,8 @@ describe("AuthGate", () => {
   it("passes the post-login destination to both links, encoded", () => {
     renderWithProviders(<AuthGate redirectTo="/tasks?status=done&q=a b" />);
 
-    const next = encodeURIComponent("/tasks?status=done&q=a b").replace(
-      /%20/g,
+    const next = encodeURIComponent("/tasks?status=done&q=a b").replaceAll(
+      "%20",
       "+",
     );
     expect(

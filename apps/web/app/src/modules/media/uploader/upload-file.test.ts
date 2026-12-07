@@ -10,16 +10,14 @@ type Outcome = "ok" | "server-error" | "network" | "hang";
 
 function stubXhr(outcome: Outcome, status = 200) {
   const instances: FakeXhr[] = [];
-  class FakeXhr {
-    upload: { onprogress?: (e: ProgressEvent) => void } = {};
+  class FakeXhr extends EventTarget {
+    upload = new EventTarget();
     status = 0;
-    onload?: () => void;
-    onerror?: () => void;
-    onabort?: () => void;
     headers: Record<string, string> = {};
     method = "";
     url = "";
     constructor() {
+      super();
       instances.push(this);
     }
     open(method: string, url: string) {
@@ -30,23 +28,27 @@ function stubXhr(outcome: Outcome, status = 200) {
       this.headers[name] = value;
     }
     send() {
-      if (outcome === "hang") return;
+      if (outcome === "hang") {
+        return;
+      }
       queueMicrotask(() => {
         if (outcome === "network") {
-          this.onerror?.();
+          this.dispatchEvent(new Event("error"));
           return;
         }
-        this.upload.onprogress?.({
-          lengthComputable: true,
-          loaded: 5,
-          total: 10,
-        } as ProgressEvent);
+        this.upload.dispatchEvent(
+          Object.assign(new Event("progress"), {
+            lengthComputable: true,
+            loaded: 5,
+            total: 10,
+          }),
+        );
         this.status = status;
-        this.onload?.();
+        this.dispatchEvent(new Event("load"));
       });
     }
     abort() {
-      this.onabort?.();
+      this.dispatchEvent(new Event("abort"));
     }
   }
   vi.stubGlobal("XMLHttpRequest", FakeXhr);

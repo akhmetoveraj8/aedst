@@ -131,7 +131,7 @@ export function createOutbox({
     },
     async list() {
       await ready;
-      return await store.list(owner);
+      return store.list(owner);
     },
     async remove(id) {
       await store.remove(id);

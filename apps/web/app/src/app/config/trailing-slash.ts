@@ -18,5 +18,10 @@ export function withoutTrailingSlash(pathname: string): string | null {
   if (exempt) {
     return null;
   }
-  return pathname.replace(/\/+$/, "") || null;
+  // A scan instead of /\/+$/: that regex is quadratic on long runs of "/".
+  let end = pathname.length;
+  while (end > 0 && pathname.at(end - 1) === "/") {
+    end -= 1;
+  }
+  return end === 0 ? null : pathname.slice(0, end);
 }

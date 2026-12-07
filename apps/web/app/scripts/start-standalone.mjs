@@ -10,9 +10,8 @@
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const root = dirname(import.meta.dirname);
 // The workspace lockfile sits in apps/web, so Next traces from there and the
 // project lands in a subfolder: .next/standalone/app/server.js.
 const standalone = join(root, ".next", "standalone", "app");

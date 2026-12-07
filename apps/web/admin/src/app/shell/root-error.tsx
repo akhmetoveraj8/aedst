@@ -1,5 +1,5 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 
 import {
   fallbackMessages,
@@ -14,11 +14,14 @@ import { reportError } from "@/shared/lib/errors/report-error";
  * uses the provider-free `fallbackMessages` and picks the locale itself.
  */
 export function RootError({ error }: ErrorComponentProps) {
-  const [locale] = useState(() =>
-    pickFallbackLocale({
-      pathname: window.location.pathname,
-      languages: navigator.languages,
-    }),
+  // Picked once on mount, like the rest of this provider-free screen.
+  const locale = useMemo(
+    () =>
+      pickFallbackLocale({
+        pathname: window.location.pathname,
+        languages: navigator.languages,
+      }),
+    [],
   );
   const messages = fallbackMessages[locale];
 
@@ -37,18 +40,18 @@ export function RootError({ error }: ErrorComponentProps) {
       className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center font-sans"
     >
       <title>{messages.errorTitle}</title>
-      <p className="font-medium text-muted-foreground text-sm">
+      <p className="text-sm font-medium text-muted-foreground">
         {messages.errorLabel}
       </p>
-      <h1 className="font-semibold text-2xl text-foreground">
+      <h1 className="text-2xl font-semibold text-foreground">
         {messages.errorTitle}
       </h1>
-      <p className="max-w-md text-muted-foreground text-sm">
+      <p className="max-w-md text-sm text-muted-foreground">
         {messages.errorDescription}
       </p>
       <a
         href="/"
-        className="font-medium text-foreground text-sm underline underline-offset-4"
+        className="text-sm font-medium text-foreground underline underline-offset-4"
       >
         {messages.goHome}
       </a>

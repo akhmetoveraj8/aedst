@@ -10,19 +10,18 @@
 //
 // Excludes generated code (`generated/`, `*_pb.ts`, `validate_pb`), the
 // design-token output (`tokens.css`), vendored/build output and coverage.
-// Biome's `style/noExcessiveLinesPerFile` (biome.json) enforces the same hard
-// limit in the editor; this script adds the warning tiers Biome cannot
+// Oxlint's `max-lines` (500, lint/oxlint/core-rules.ts) enforces the same hard
+// limit in the editor; this script adds the warning tiers Oxlint cannot
 // express (one threshold, one severity).
 //
 // Uses only node built-ins.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
 // AEDST_WEB_ROOT points the check at another project (admin, marketing run this script).
 const rootDir = process.env.AEDST_WEB_ROOT
   ? resolve(process.env.AEDST_WEB_ROOT)
-  : dirname(dirname(fileURLToPath(import.meta.url)));
+  : dirname(import.meta.dirname);
 
 const YELLOW_FROM = 301;
 const HIGH_FROM = 401;
@@ -57,7 +56,8 @@ const SKIPPED_DIRS = new Set([
 const SKIPPED_FILE = /(_pb\.ts|validate_pb\.ts|tokens\.css|\.d\.ts)$/;
 
 const useColor = process.stdout.isTTY || process.env.FORCE_COLOR;
-const paint = (code, text) => (useColor ? `\x1b[${code}m${text}\x1b[0m` : text);
+const paint = (code, text) =>
+  useColor ? `\u001B[${code}m${text}\u001B[0m` : text;
 const green = (t) => paint(32, t);
 const yellow = (t) => paint(33, t);
 const orange = (t) => paint("38;5;208", t);
@@ -103,13 +103,13 @@ const highFiles = files.filter(
 const redFiles = files.filter((f) => f.lines >= RED_FROM);
 const byLines = (a, b) => b.lines - a.lines;
 
-for (const f of yellowFiles.sort(byLines)) {
+for (const f of yellowFiles.toSorted(byLines)) {
   console.log(`${yellow("warn   ")} ${f.lines} lines  ${f.path}`);
 }
-for (const f of highFiles.sort(byLines)) {
+for (const f of highFiles.toSorted(byLines)) {
   console.log(`${orange("HIGH   ")} ${f.lines} lines  ${f.path}`);
 }
-for (const f of redFiles.sort(byLines)) {
+for (const f of redFiles.toSorted(byLines)) {
   console.log(`${red("ERROR  ")} ${f.lines} lines  ${f.path}`);
 }
 

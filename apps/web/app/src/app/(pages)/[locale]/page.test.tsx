@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { messages, renderWithProviders } from "@/test/render";
+
 import LocaleRootPage from "./page";
 
 // The auth public surface also exports the sign-out button, whose Server
@@ -78,6 +79,7 @@ describe("LocaleRootPage", () => {
   it("emits schema.org JSON-LD describing the app", async () => {
     const { container } = await renderLocaleRootPage();
 
+    // oxlint-disable-next-line testing-library/no-container -- a JSON-LD <script> has no role, label or text that a Testing Library query can reach
     const script = container.querySelector(
       'script[type="application/ld+json"]',
     );
@@ -110,16 +112,16 @@ describe("LocaleRootPage", () => {
     });
   });
 
-  it("escapes markup in JSON-LD so it cannot close its script tag", () => {
+  it("escapes markup in JSON-LD so it cannot close its script tag", async () => {
     // Guards the XSS vector directly through the component the page uses.
-    return import("@/app/config/json-ld").then(({ JsonLd }) => {
-      const { container } = render(
-        <JsonLd data={{ name: "</script><script>alert(1)</script>" }} />,
-      );
-      expect(container.innerHTML).not.toContain("</script><script>");
-      expect(container.querySelector("script")?.textContent).toContain(
-        "\\u003c/script>",
-      );
-    });
+    const { JsonLd } = await import("@/app/config/json-ld");
+    const { container } = render(
+      <JsonLd data={{ name: "</script><script>alert(1)</script>" }} />,
+    );
+    expect(container.innerHTML).not.toContain("</script><script>");
+    // oxlint-disable-next-line testing-library/no-container -- a JSON-LD <script> has no role, label or text that a Testing Library query can reach
+    expect(container.querySelector("script")?.textContent).toContain(
+      String.raw`\u003c/script>`,
+    );
   });
 });

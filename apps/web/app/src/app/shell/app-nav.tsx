@@ -2,6 +2,7 @@
 
 import { cn } from "cn";
 import { useTranslations } from "next-intl";
+
 import { navEntriesFor } from "@/app/config/modules/registry";
 import { Link, usePathname } from "@/shared/i18n/navigation";
 import { useAuth } from "@/shared/lib/auth/auth-provider";
@@ -31,7 +32,7 @@ export function AppNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-md px-3 py-1.5 font-medium text-sm transition-colors hover:bg-muted",
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors hover:bg-muted",
                   active ? "bg-muted text-foreground" : "text-muted-foreground",
                 )}
               >

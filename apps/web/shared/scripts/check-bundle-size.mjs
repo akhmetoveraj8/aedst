@@ -89,7 +89,7 @@ const kb = (bytes) => bytes / 1024;
 const sum = (items) => items.reduce((total, item) => total + item.gzipBytes, 0);
 const js = assets.filter((asset) => asset.type === "js");
 const css = assets.filter((asset) => asset.type === "css");
-const largest = [...js].sort((a, b) => b.gzipBytes - a.gzipBytes)[0];
+const largest = js.toSorted((a, b) => b.gzipBytes - a.gzipBytes)[0];
 
 const checks = [
   ["total client JS (gzip)", kb(sum(js)), "totalJsGzipKB"],
@@ -123,9 +123,8 @@ if (budget.entryHtml) {
   checks.push(["entry JS, first load (gzip)", kb(sum(entry)), "entryJsGzipKB"]);
 }
 
-console.log(
-  `Client bundle budget (${relative(process.cwd(), rootDir) || "."})`,
-);
+const shownRoot = relative(process.cwd(), rootDir);
+console.log(`Client bundle budget (${shownRoot === "" ? "." : shownRoot})`);
 for (const [label, actual, key] of checks) {
   const limit = budget[key];
   measured.set(key, actual);
@@ -152,47 +151,17 @@ function checkRoutes() {
     return gzipByPath.get(file);
   }
 
-  let routeStats = [];
-  try {
-    routeStats = JSON.parse(
-      readFileSync(
-        join(rootDir, ".next", "diagnostics", "route-bundle-stats.json"),
-        "utf8",
-      ),
-    );
-  } catch {
-    console.error(
-      "  FAIL no .next/diagnostics/route-bundle-stats.json (needs next build).",
-    );
-    failed = true;
-  }
-
+  const routeStats = readRouteStats();
   const scripts = (route) =>
     route.firstLoadChunkPaths.filter((chunk) => chunk.endsWith(".js"));
   const firstLoadKB = (route) =>
     kb(scripts(route).reduce((total, chunk) => total + chunkGzip(chunk), 0));
-  const underPrefix = (route, prefix) =>
-    route === prefix || route.startsWith(`${prefix}/`);
-  const owners = [
-    ...Object.entries(budget.modules ?? {}).map(([id, entry]) => ({
-      id,
-      prefix: entry.routePrefix,
-      limit: entry.firstLoadGzipKB,
-    })),
-    ...Object.entries(budget.shell ?? {}).map(([route, limit]) => ({
-      id: "shell",
-      prefix: route,
-      limit,
-      exact: true,
-    })),
-  ];
+  const owners = budgetOwners();
 
   console.log("Per-module first-load JS (heaviest route, gzip)");
   const worst = new Map();
   for (const route of routeStats) {
-    const owner = owners.find((o) =>
-      o.exact ? o.prefix === route.route : underPrefix(route.route, o.prefix),
-    );
+    const owner = owners.find((o) => ownsRoute(o, route.route));
     if (!owner) {
       console.log(
         `  FAIL ${route.route} has no module/shell budget in bundle-budget.json`,
@@ -200,16 +169,7 @@ function checkRoutes() {
       failed = true;
       continue;
     }
-    const size = firstLoadKB(route);
-    const key = owner.exact ? `shell ${owner.prefix}` : owner.id;
-    if (size > (worst.get(key)?.size ?? 0)) {
-      worst.set(key, {
-        size,
-        limit: owner.limit,
-        route: route.route,
-        limitKey: owner.exact ? `shell.${owner.prefix}` : `modules.${owner.id}`,
-      });
-    }
+    recordWorst(worst, owner, route.route, firstLoadKB(route));
     for (const chunk of scripts(route)) {
       if (containsReplayRecorder(readFileSync(chunkFile(chunk), "utf8"))) {
         console.log(
@@ -222,7 +182,7 @@ function checkRoutes() {
   // A budget line whose route no longer exists is dead weight that hides the
   // next route added under that prefix.
   for (const owner of owners) {
-    const key = owner.exact ? `shell ${owner.prefix}` : owner.id;
+    const key = ownerKey(owner);
     if (routeStats.length > 0 && !worst.has(key)) {
       console.log(
         `  FAIL budget "${key}" (${owner.prefix}) matches no built route: remove it`,
@@ -237,6 +197,65 @@ function checkRoutes() {
     console.log(
       `  ${STATUS_LABEL[status]} ${key.padEnd(28)} ${size.toFixed(1).padStart(7)} KB / ${limit} KB  (${route})`,
     );
+  }
+}
+
+/** Next's per-route first-load stats; empty (and the check failed) without a build. */
+function readRouteStats() {
+  try {
+    return JSON.parse(
+      readFileSync(
+        join(rootDir, ".next", "diagnostics", "route-bundle-stats.json"),
+        "utf8",
+      ),
+    );
+  } catch {
+    console.error(
+      "  FAIL no .next/diagnostics/route-bundle-stats.json (needs next build).",
+    );
+    failed = true;
+    return [];
+  }
+}
+
+/** Module budgets own a route prefix; shell budgets own one exact route. */
+function budgetOwners() {
+  return [
+    ...Object.entries(budget.modules ?? {}).map(([id, entry]) => ({
+      id,
+      prefix: entry.routePrefix,
+      limit: entry.firstLoadGzipKB,
+    })),
+    ...Object.entries(budget.shell ?? {}).map(([route, limit]) => ({
+      id: "shell",
+      prefix: route,
+      limit,
+      exact: true,
+    })),
+  ];
+}
+
+function ownsRoute(owner, route) {
+  if (owner.exact) {
+    return owner.prefix === route;
+  }
+  return route === owner.prefix || route.startsWith(`${owner.prefix}/`);
+}
+
+function ownerKey(owner) {
+  return owner.exact ? `shell ${owner.prefix}` : owner.id;
+}
+
+/** Keeps the heaviest route per budget line. */
+function recordWorst(worst, owner, route, size) {
+  const key = ownerKey(owner);
+  if (size > (worst.get(key)?.size ?? 0)) {
+    worst.set(key, {
+      size,
+      limit: owner.limit,
+      route,
+      limitKey: owner.exact ? `shell.${owner.prefix}` : `modules.${owner.id}`,
+    });
   }
 }
 

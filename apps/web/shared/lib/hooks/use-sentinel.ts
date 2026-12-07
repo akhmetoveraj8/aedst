@@ -23,7 +23,7 @@ export function useSentinel(
 
   useEffect(() => {
     if (!(enabled && node) || typeof IntersectionObserver === "undefined") {
-      return;
+      return undefined;
     }
     const observer = new IntersectionObserver(
       (entries) => {

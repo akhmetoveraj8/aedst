@@ -8,10 +8,11 @@ export function splitLocale(
   pathname: string,
 ): { locale: Locale; rest: string } | null {
   const match = LOCALE_PATH.exec(pathname);
-  if (!match) {
+  const locale = locales.find((candidate) => candidate === match?.[1]);
+  if (!match || locale === undefined) {
     return null;
   }
-  return { locale: match[1] as Locale, rest: match[2] ?? "" };
+  return { locale, rest: match[2] ?? "" };
 }
 
 /** The visitor's preferred supported locale (browser languages), else the default. */

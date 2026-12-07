@@ -12,6 +12,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "cn";
 import * as React from "react";
+
 import {
   type PromptMessage as AiPromptInputMessage,
   usePromptDraft,
@@ -74,7 +75,7 @@ function AiPromptInput({
         className={cn(
           // The base group dims when any child is disabled; here only a
           // disabled textarea dims it, not the idle send button.
-          "overflow-hidden has-disabled:bg-transparent has-disabled:opacity-100 dark:has-disabled:bg-input/30 has-[[data-slot=input-group-control]:disabled]:bg-input/50 has-[[data-slot=input-group-control]:disabled]:opacity-50",
+          "overflow-hidden has-disabled:bg-transparent has-disabled:opacity-100 has-[[data-slot=input-group-control]:disabled]:bg-input/50 has-[[data-slot=input-group-control]:disabled]:opacity-50 dark:has-disabled:bg-input/30",
           className,
         )}
         {...props}
@@ -108,7 +109,9 @@ function AiPromptInputHeader({
   ...props
 }: AiPromptInputHeaderProps) {
   const { files, removeFile } = useAiPromptInput();
-  if (files.length === 0) return null;
+  if (files.length === 0) {
+    return null;
+  }
   return (
     <InputGroupAddon
       align="block-start"
@@ -226,8 +229,22 @@ type AiPromptInputSubmitProps = AiPromptInputButtonProps & {
   /** Accessible name while streaming, when `onStop` is set. */
   stopLabel?: string;
   /** Stops the reply; makes the button a stop button while streaming. */
-  onStop?: () => void;
+  onStop?: (() => void) | undefined;
 };
+
+function submitIcon(
+  status: AiPromptInputStatus,
+  stoppable: boolean,
+  busy: boolean,
+) {
+  if (stoppable) {
+    return StopIcon;
+  }
+  if (busy) {
+    return Loading03Icon;
+  }
+  return status === "error" ? Alert02Icon : ArrowUp02Icon;
+}
 
 /** Round send button; its icon follows `status` (spinner, stop, error). */
 function AiPromptInputSubmit({
@@ -241,13 +258,7 @@ function AiPromptInputSubmit({
   const { status, canSubmit, submit } = useAiPromptInput();
   const stoppable = status === "streaming" && onStop !== undefined;
   const busy = status === "submitted" || status === "streaming";
-  const icon = stoppable
-    ? StopIcon
-    : busy
-      ? Loading03Icon
-      : status === "error"
-        ? Alert02Icon
-        : ArrowUp02Icon;
+  const icon = submitIcon(status, stoppable, busy);
   return (
     <InputGroupButton
       size="icon-sm"

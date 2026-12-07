@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+
 import { DashboardStatsFallback } from "@/modules/tasks/entries/dashboard-stats-fallback";
 import { DashboardStatsSection } from "@/modules/tasks/entries/dashboard-stats-section";
 import { loadTaskSearchParams } from "@/modules/tasks/entries/load-task-search-params";
@@ -37,7 +38,7 @@ export default async function TasksPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="font-semibold text-2xl">{t("title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("title")}</h1>
       {/* Independent boundaries: each section streams as soon as its own
           server prefetch resolves, without waiting for the other. */}
       <Suspense fallback={<DashboardStatsFallback />}>

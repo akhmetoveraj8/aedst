@@ -19,7 +19,7 @@ export function goToSignIn(returnTo: string): Promise<never> {
 /** A signed-in user without an operator role belongs on the forbidden page. */
 export function assertOperator(roles: readonly string[], locale: Locale): void {
   if (!isOperator(roles)) {
-    throw redirect({ href: `/${locale}/forbidden` });
+    redirect({ href: `/${locale}/forbidden`, throw: true });
   }
 }
 
@@ -30,6 +30,6 @@ export function assertPermission(
   permission: AdminPermission,
 ): void {
   if (!can(roles, permission)) {
-    throw redirect({ href: `/${locale}/forbidden` });
+    redirect({ href: `/${locale}/forbidden`, throw: true });
   }
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
+
 import { isSecureSite } from "@/shared/lib/auth/session-cookies";
 import {
   CONSENT_COOKIE,

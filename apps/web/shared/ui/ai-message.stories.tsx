@@ -78,7 +78,7 @@ export const MarkdownSlot: Story = {
             <p className="font-medium">{markdown.replaceAll("**", "")}</p>
           )}
         >
-          {"**Done.** The dialog opens from the gear button."}
+          **Done.** The dialog opens from the gear button.
         </AiMessageResponse>
       </AiMessageContent>
     </AiMessage>

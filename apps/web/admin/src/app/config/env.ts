@@ -1,5 +1,7 @@
 import * as z from "zod/mini";
 
+import { unsetIfEmpty } from "@/shared/env/unset-if-empty";
+
 // Admin-only public env, read by the browser bundle. Everything shared with the
 // other web projects (Sentry, site URL) stays in `@/shared/env/client`, which
 // vite.config.ts feeds from the matching `VITE_*` variables. `import.meta.env`
@@ -14,8 +16,8 @@ const adminEnvSchema = z.object({
 });
 
 export const adminEnv = adminEnvSchema.parse({
-  VITE_APP_URL: import.meta.env.VITE_APP_URL || undefined,
-  VITE_SENTRY_RELEASE: import.meta.env.VITE_SENTRY_RELEASE || undefined,
+  VITE_APP_URL: unsetIfEmpty(import.meta.env.VITE_APP_URL),
+  VITE_SENTRY_RELEASE: unsetIfEmpty(import.meta.env.VITE_SENTRY_RELEASE),
 });
 
 /**

@@ -4,6 +4,7 @@ import { cn } from "cn";
 import type * as React from "react";
 
 import { EXTERNAL_LINK_REL, safeHref } from "@/shared/lib/url/safe-href";
+import { hasContent } from "@/shared/lib/utils/has-content";
 import { Button } from "@/shared/ui/button";
 import {
   HoverCard,
@@ -55,8 +56,10 @@ function AiInlineCitationCard(props: React.ComponentProps<typeof HoverCard>) {
   return <HoverCard data-slot="ai-inline-citation-card" {...props} />;
 }
 
-interface AiInlineCitationCardTriggerProps
-  extends Omit<React.ComponentProps<typeof HoverCardTrigger>, "children"> {
+interface AiInlineCitationCardTriggerProps extends Omit<
+  React.ComponentProps<typeof HoverCardTrigger>,
+  "children"
+> {
   /** URLs of the cited sources; the first host name is the visible label. */
   sources: readonly string[];
   /** Hidden from sight, read after the label, e.g. "and 2 more sources". */
@@ -112,8 +115,10 @@ function AiInlineCitationCardBody({
   );
 }
 
-interface AiInlineCitationSourceProps
-  extends Omit<React.ComponentProps<"div">, "title"> {
+interface AiInlineCitationSourceProps extends Omit<
+  React.ComponentProps<"div">,
+  "title"
+> {
   url: string;
   /** Falls back to the host name. */
   title?: React.ReactNode;
@@ -143,12 +148,13 @@ function AiInlineCitationSource({
       {...props}
     >
       <div className="font-medium">{title ?? host}</div>
-      {description ? (
+      {hasContent(description) ? (
         <p className="text-muted-foreground">{description}</p>
       ) : null}
       {safe ? (
         <a
           href={safe}
+          // oxlint-disable-next-line react/jsx-no-target-blank -- rel is EXTERNAL_LINK_REL ("noopener noreferrer"); the rule does not resolve the constant
           target="_blank"
           rel={EXTERNAL_LINK_REL}
           dir="ltr"

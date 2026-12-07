@@ -9,6 +9,7 @@ import {
   TEST_CLIENT_ID,
   TEST_ISSUER,
 } from "@/test/mocks/oidc";
+
 import {
   begin,
   callback,
@@ -105,11 +106,10 @@ describe("completeLogin: ID token signature", () => {
     const begun = await begin(createFakeIdp());
     const idp = idpFor(begun);
     const base = idp.fetch;
-    const noJwks = (async (
-      input: string | URL | Request,
-      init?: RequestInit,
-    ) =>
-      String(input).endsWith("/oauth/v2/keys")
+    const noJwks = (async (input: string | URL | Request, init?: RequestInit) =>
+      (input instanceof Request ? input.url : String(input)).endsWith(
+        "/oauth/v2/keys",
+      )
         ? Promise.reject(new TypeError("fetch failed"))
         : base(input, init)) as typeof fetch;
 

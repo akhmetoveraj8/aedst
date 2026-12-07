@@ -1,5 +1,7 @@
 import * as z from "zod/mini";
 
+import { unsetIfEmpty } from "@/shared/env/unset-if-empty";
+
 // Env vars read by code that runs in `proxy.ts` and the session helpers it
 // imports. Deliberately NOT guarded with `server-only` and built on
 // `zod/mini` (not full `zod`): `shared/lib/auth/session-*.ts` is imported by
@@ -33,9 +35,9 @@ const edgeEnvSchema = z.object({
 });
 
 export const edgeEnv = edgeEnvSchema.parse({
-  API_BASE_URL: process.env.API_BASE_URL || undefined,
-  AUTH_COOKIE_NAME: process.env.AUTH_COOKIE_NAME || undefined,
-  AUTH_ROLES_CLAIM: process.env.AUTH_ROLES_CLAIM || undefined,
-  AUTH_ROLES_ORG: process.env.AUTH_ROLES_ORG || undefined,
-  MEDIA_ORIGINS: process.env.MEDIA_ORIGINS || undefined,
+  API_BASE_URL: unsetIfEmpty(process.env.API_BASE_URL),
+  AUTH_COOKIE_NAME: unsetIfEmpty(process.env.AUTH_COOKIE_NAME),
+  AUTH_ROLES_CLAIM: unsetIfEmpty(process.env.AUTH_ROLES_CLAIM),
+  AUTH_ROLES_ORG: unsetIfEmpty(process.env.AUTH_ROLES_ORG),
+  MEDIA_ORIGINS: unsetIfEmpty(process.env.MEDIA_ORIGINS),
 });

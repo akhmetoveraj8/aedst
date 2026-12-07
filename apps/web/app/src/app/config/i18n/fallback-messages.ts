@@ -1,3 +1,5 @@
+import { hasLocale } from "next-intl";
+
 import { defaultLocale, type Locale, locales } from "@/shared/i18n/locales";
 
 /**
@@ -60,7 +62,7 @@ export const fallbackMessages: Record<Locale, FallbackMessages> = {
 };
 
 function isLocale(value: string | undefined): value is Locale {
-  return locales.includes(value as Locale);
+  return hasLocale(locales, value);
 }
 
 /**

@@ -12,7 +12,7 @@ const bytes = (value: unknown) => JSON.stringify(value).length;
 describe("loadMessages", () => {
   it("loads every module catalog by default (server components)", async () => {
     const all = await loadMessages("en");
-    expect(Object.keys(all).sort()).toEqual([
+    expect(Object.keys(all).toSorted()).toEqual([
       "auth",
       "common",
       "media",
@@ -24,12 +24,13 @@ describe("loadMessages", () => {
 
   it("loads common plus only the requested namespaces", async () => {
     const subset = await loadMessages("en", ["tasks", "unknown"]);
-    expect(Object.keys(subset).sort()).toEqual(["common", "tasks"]);
+    expect(Object.keys(subset).toSorted()).toEqual(["common", "tasks"]);
     expect(Object.keys(await loadMessages("en", []))).toEqual(["common"]);
   });
 
-  it("keeps the HTML-bound subsets far smaller than the full catalog, in every locale", async () => {
-    for (const locale of locales) {
+  it.each(locales)(
+    "keeps the HTML-bound subsets far smaller than the full catalog (%s)",
+    async (locale) => {
       const full = bytes(await loadMessages(locale));
       // Sign-in page: common + the public-route module(s).
       const signIn = bytes(await loadMessages(locale, publicI18nNamespaces));
@@ -41,11 +42,12 @@ describe("loadMessages", () => {
           "media",
         ]),
       );
-      expect(signIn, locale).toBeLessThan(full * 0.5);
+      expect(signIn).toBeLessThan(full * 0.5);
       // With admin moved to its own project, the heaviest route can equal the whole catalog.
-      expect(tasksRoute, locale).toBeLessThanOrEqual(full);
-    }
-  }, 60_000);
+      expect(tasksRoute).toBeLessThanOrEqual(full);
+    },
+    60_000,
+  );
 });
 
 describe("route namespaces", () => {
@@ -53,7 +55,7 @@ describe("route namespaces", () => {
     expect(i18nNamespacesForRoutes(["/tasks"])).toEqual(["tasks"]);
     expect(i18nNamespacesForRoutes(["/tasks/123"])).toEqual(["tasks"]);
     expect(
-      i18nNamespacesForRoutes(["/search", "/notifications"]).sort(),
+      i18nNamespacesForRoutes(["/search", "/notifications"]).toSorted(),
     ).toEqual(["notifications", "search"]);
   });
 

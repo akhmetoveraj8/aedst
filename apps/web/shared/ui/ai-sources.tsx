@@ -4,6 +4,7 @@ import { ArrowUpRight01Icon, Globe02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { cn } from "cn";
 import type * as React from "react";
+
 import { EXTERNAL_LINK_REL, safeHref } from "@/shared/lib/url/safe-href";
 import {
   AiChainOfThought,
@@ -55,8 +56,10 @@ function AiSourcesContent({
   );
 }
 
-interface AiSourceProps
-  extends Omit<React.ComponentProps<"a">, "title" | "target" | "rel"> {
+interface AiSourceProps extends Omit<
+  React.ComponentProps<"a">,
+  "title" | "target" | "rel"
+> {
   href: string;
   /** Link text; falls back to the host name of `href`. */
   title?: React.ReactNode;
@@ -108,6 +111,7 @@ function AiSource({
       {safe ? (
         <a
           href={safe}
+          // oxlint-disable-next-line react/jsx-no-target-blank -- rel is EXTERNAL_LINK_REL ("noopener noreferrer"); the rule does not resolve the constant
           target="_blank"
           rel={EXTERNAL_LINK_REL}
           className={cn(

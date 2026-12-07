@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+
 import { clientEnv } from "@/env";
 import {
   defaultLocale,

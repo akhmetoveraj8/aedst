@@ -21,12 +21,11 @@ import { spawnSync } from "node:child_process";
 //      generated code imports for field-constraint descriptors. protoc-gen-es
 //      only emits code for files it's explicitly told to generate, so this
 //      dependency needs its own pass into the same output directory.
-import { readdirSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const rootDir = dirname(dirname(fileURLToPath(import.meta.url)));
+const rootDir = dirname(import.meta.dirname);
 const serverProtoDir = join(rootDir, "..", "..", "server", "api", "proto");
 const generatedDir = join(
   rootDir,
@@ -48,7 +47,10 @@ const env = {
 // still finds protoc-gen-es through PATH (binDir is prepended above).
 const require = createRequire(import.meta.url);
 const bufPackage = require.resolve("@bufbuild/buf/package.json");
-const bufBin = join(dirname(bufPackage), require(bufPackage).bin.buf);
+const bufBin = join(
+  dirname(bufPackage),
+  JSON.parse(readFileSync(bufPackage, "utf8")).bin.buf,
+);
 
 function buf(args) {
   const result = spawnSync(process.execPath, [bufBin, ...args], {
@@ -73,7 +75,7 @@ const rpcProtos = readdirSync(join(serverProtoDir, "aedst"), {
       .filter((file) => file.endsWith(".proto") && file !== "events.proto")
       .map((file) => join(versionDir, file));
   })
-  .sort();
+  .toSorted();
 
 buf([
   "generate",

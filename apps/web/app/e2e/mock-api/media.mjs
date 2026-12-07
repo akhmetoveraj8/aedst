@@ -4,6 +4,7 @@ import {
   invalid,
   MOCK_ORIGIN,
   nextId,
+  nonEmpty,
   notFound,
   paginate,
   RpcError,
@@ -11,9 +12,15 @@ import {
 } from "./core.mjs";
 
 function mediaKind(contentType) {
-  if (contentType.startsWith("image/")) return "MEDIA_KIND_IMAGE";
-  if (contentType.startsWith("video/")) return "MEDIA_KIND_VIDEO";
-  if (contentType.startsWith("audio/")) return "MEDIA_KIND_AUDIO";
+  if (contentType.startsWith("image/")) {
+    return "MEDIA_KIND_IMAGE";
+  }
+  if (contentType.startsWith("video/")) {
+    return "MEDIA_KIND_VIDEO";
+  }
+  if (contentType.startsWith("audio/")) {
+    return "MEDIA_KIND_AUDIO";
+  }
   return "MEDIA_KIND_DOCUMENT";
 }
 
@@ -44,14 +51,16 @@ function publicMedia(m) {
             height,
           }))
         : [],
-    taskId: m.taskId || undefined,
+    taskId: nonEmpty(m.taskId),
     createdAt: m.createdAt,
   };
 }
 
 function ownedMedia(user, id) {
   const media = state.media.get(id);
-  if (!media || media.ownerId !== user.id) throw notFound("media");
+  if (!media || media.ownerId !== user.id) {
+    throw notFound("media");
+  }
   return media;
 }
 
@@ -67,7 +76,9 @@ export const media = {
     if (size > MAX_UPLOAD_BYTES) {
       throw new RpcError(429, "resource_exhausted", "file too large");
     }
-    if (body.taskId) findTask(user, body.taskId);
+    if (body.taskId) {
+      findTask(user, body.taskId);
+    }
     const record = {
       id: nextId(),
       ownerId: user.id,
@@ -111,7 +122,7 @@ export const media = {
           (!body.taskId || m.taskId === body.taskId) &&
           (kinds.length === 0 || kinds.includes(m.kind)),
       )
-      .reverse();
+      .toReversed();
     const { page, nextPageToken } = paginate(rows, body);
     return { media: page.map(publicMedia), nextPageToken };
   },

@@ -10,11 +10,11 @@ import {
 function jwt(payload: object): string {
   const encode = (value: object) =>
     btoa(
-      String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))),
+      String.fromCodePoint(...new TextEncoder().encode(JSON.stringify(value))),
     )
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replaceAll("=", ""); // padding is only ever at the end
   return `${encode({ alg: "none" })}.${encode(payload)}.signature`;
 }
 
@@ -45,7 +45,7 @@ describe("decodeSessionClaims", () => {
   );
 
   it("returns null when the payload is JSON but not an object", () => {
-    expect(decodeSessionClaims(jwt(["x"] as unknown as object))).not.toBeNull();
+    expect(decodeSessionClaims(jwt(["x"]))).not.toBeNull();
     expect(decodeSessionClaims(`a.${btoa("null")}.c`)).toBeNull();
   });
 });

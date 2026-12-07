@@ -1,5 +1,7 @@
+import { hasLocale } from "next-intl";
+
 import { renderOfflinePage } from "@/app/config/pwa/offline-page";
-import { type Locale, locales } from "@/shared/i18n/locales";
+import { locales } from "@/shared/i18n/locales";
 
 /**
  * The service worker's navigation fallback (precached per locale): shown
@@ -22,10 +24,10 @@ export async function GET(
   { params }: RouteContext<"/offline/[locale]">,
 ) {
   const { locale } = await params;
-  if (!locales.includes(locale as Locale)) {
+  if (!hasLocale(locales, locale)) {
     return new Response("Not found", { status: 404 });
   }
-  return new Response(renderOfflinePage(locale as Locale), {
+  return new Response(renderOfflinePage(locale), {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "content-security-policy":

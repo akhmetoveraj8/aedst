@@ -84,7 +84,9 @@ export const control = {
   "/__test/expire-access"(body) {
     const user = state.users.get(body.email);
     for (const [token, userId] of state.accessTokens) {
-      if (userId === user?.id) state.accessTokens.delete(token);
+      if (userId === user?.id) {
+        state.accessTokens.delete(token);
+      }
     }
     return {};
   },
@@ -92,7 +94,9 @@ export const control = {
   // browser flow (used by the contract test).
   "/__test/token"(body) {
     const user = state.users.get(body.email);
-    if (!user) throw notFound("user");
+    if (!user) {
+      throw notFound("user");
+    }
     return { accessToken: issueTokens(user).access_token };
   },
   // Everything is revoked — simulates a session ended server-side.
@@ -100,7 +104,9 @@ export const control = {
     const user = state.users.get(body.email);
     for (const map of [state.accessTokens, state.refreshTokens]) {
       for (const [token, userId] of map) {
-        if (userId === user?.id) map.delete(token);
+        if (userId === user?.id) {
+          map.delete(token);
+        }
       }
     }
     return {};
@@ -110,7 +116,9 @@ export const control = {
 /** Presigned-URL stand-in: PUT stores the object, GET serves it. */
 export function storeObject(id, bytes) {
   const record = state.media.get(id);
-  if (!record) return false;
+  if (!record) {
+    return false;
+  }
   record.bytes = bytes;
   return true;
 }

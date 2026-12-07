@@ -1,4 +1,4 @@
-//// run: biome
-//// expect: noProcessEnv
+//// run: lint
+//// expect: no-process-env
 //// file: src/modules/tasks/lib/bad-env.ts
 export const apiBase = process.env.API_BASE_URL;

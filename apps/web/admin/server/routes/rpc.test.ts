@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CLIENT_HEADER } from "@/shared/api/connect/client-id";
+
 import {
   ACCESS_COOKIE,
   API,

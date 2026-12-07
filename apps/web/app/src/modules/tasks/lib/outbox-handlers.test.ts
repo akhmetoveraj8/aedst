@@ -5,6 +5,7 @@ import { createTaskOutboxHandlers } from "@/modules/tasks/lib/outbox-handlers";
 import { manifest } from "@/modules/tasks/manifest";
 import { TasksService } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import type { OutboxHandler } from "@/shared/lib/outbox/types";
+
 import contract from "../../../../../../../docs/contract/behavior/offline-outbox.json";
 
 function handlersFor(impl: {
@@ -50,9 +51,9 @@ const create = JSON.stringify({
 
 describe("tasks outbox handlers", () => {
   it("cover exactly the types the manifest declares and the contract knows", () => {
-    const types = [...handlersFor({}).keys()].sort();
-    expect(types).toEqual([...(manifest.outbox ?? [])].sort());
-    expect(types).toEqual([...contract.knownTypes].sort());
+    const types = [...handlersFor({}).keys()].toSorted();
+    expect(types).toEqual(manifest.outbox.toSorted());
+    expect(types).toEqual(contract.knownTypes.toSorted());
   });
 
   it("sends task.create with the item id as Idempotency-Key", async () => {

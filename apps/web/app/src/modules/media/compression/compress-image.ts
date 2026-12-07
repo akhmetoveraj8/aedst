@@ -61,19 +61,27 @@ export function fitWithin(
   };
 }
 
+const EXTENSION: Record<string, string> = {
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
 function renameForType(name: string, type: string): string {
-  const extension =
-    type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
+  const extension = EXTENSION[type] ?? "jpg";
   const base = name.replace(/\.[^.]+$/, "");
   return `${base || "image"}.${extension}`;
 }
 
+type EncodeTarget = {
+  width: number;
+  height: number;
+  type: string;
+  quality: number;
+};
+
 async function encode(
   bitmap: ImageBitmap,
-  width: number,
-  height: number,
-  type: string,
-  quality: number,
+  { width, height, type, quality }: EncodeTarget,
 ): Promise<Blob | null> {
   if (typeof OffscreenCanvas !== "undefined") {
     const canvas = new OffscreenCanvas(width, height);
@@ -82,7 +90,7 @@ async function encode(
       return null;
     }
     context.drawImage(bitmap, 0, 0, width, height);
-    return await canvas.convertToBlob({ type, quality });
+    return canvas.convertToBlob({ type, quality });
   }
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -92,7 +100,9 @@ async function encode(
     return null;
   }
   context.drawImage(bitmap, 0, 0, width, height);
-  return await new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+  return new Promise((resolve) => {
+    canvas.toBlob(resolve, type, quality);
+  });
 }
 
 /**
@@ -117,13 +127,12 @@ export async function compressImage(
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
     const target = fitWithin(bitmap.width, bitmap.height, maxDimension);
-    const blob = await encode(
-      bitmap,
-      target.width,
-      target.height,
-      outputType,
+    const blob = await encode(bitmap, {
+      width: target.width,
+      height: target.height,
+      type: outputType,
       quality,
-    );
+    });
     if (!blob || blob.size >= file.size) {
       return { file, compressed: false };
     }

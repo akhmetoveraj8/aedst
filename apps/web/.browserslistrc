@@ -1,0 +1,7 @@
+# One browser baseline for the web projects: Next.js (app, marketing) and eslint-plugin-compat read it.
+# Raising it is a decision: docs/content/decisions/web.md.
+chrome >= 111
+edge >= 111
+firefox >= 128
+safari >= 16.4
+ios_saf >= 16.4

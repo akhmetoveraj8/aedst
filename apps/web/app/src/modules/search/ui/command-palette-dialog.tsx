@@ -4,6 +4,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { skipToken } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+
 import { useCommandPalette } from "@/modules/search/lib/command-palette-store";
 import { normalizeQuery } from "@/modules/search/lib/search-params";
 import { HighlightedText } from "@/modules/search/ui/highlighted-text";

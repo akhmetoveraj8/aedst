@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSentinel } from "@/shared/lib/hooks/use-sentinel";
 
 type Callback = (
-  entries: Pick<IntersectionObserverEntry, "isIntersecting">[],
+  entries: Array<Pick<IntersectionObserverEntry, "isIntersecting">>,
 ) => void;
 
 function stubObserver() {
-  const instances: { callback: Callback; disconnect: () => void }[] = [];
+  const instances: Array<{ callback: Callback; disconnect: () => void }> = [];
   class FakeObserver {
     disconnect = vi.fn();
     observe = vi.fn();

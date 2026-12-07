@@ -1,5 +1,5 @@
-//// run: biome
-//// expect: noRestrictedElements
+//// run: lint
+//// expect: is not allowed here: Use <Button>
 //// file: src/modules/tasks/ui/bad-elements.tsx
 export function BadElements() {
   return (

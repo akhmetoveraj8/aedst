@@ -1,14 +1,14 @@
-import ar from "@i18n/common/ar.json";
-import en from "@i18n/common/en.json";
-import ru from "@i18n/common/ru.json";
-import tg from "@i18n/common/tg.json";
-import uz from "@i18n/common/uz.json";
 import { siteConfig } from "@/app/config/seo";
 import {
   getLocaleDirection,
   type Locale,
   toLanguageTag,
 } from "@/shared/i18n/locales";
+import ar from "@i18n/common/ar.json";
+import en from "@i18n/common/en.json";
+import ru from "@i18n/common/ru.json";
+import tg from "@i18n/common/tg.json";
+import uz from "@i18n/common/uz.json";
 
 /** Localized, script-free offline fallback document (see app/offline/[locale]/route.ts). */
 const COMMON: Record<Locale, typeof en> = { en, ru, tj: tg, uz, ar };

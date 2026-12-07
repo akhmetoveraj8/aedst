@@ -1,5 +1,5 @@
-//// run: biome
-//// expect: noImportCycles
+//// run: lint
+//// expect: no-cycle
 //// file: src/shared/lib/cycle-a.ts
 import { b } from "./cycle-b";
 

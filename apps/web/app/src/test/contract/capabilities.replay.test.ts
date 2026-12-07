@@ -13,6 +13,7 @@ import {
   isFeatureShown,
 } from "@/shared/lib/capabilities/evaluate";
 import { parseSnapshot, toSnapshot } from "@/shared/lib/capabilities/snapshot";
+
 import contract from "../../../../../../docs/contract/behavior/capabilities.json";
 
 /**
@@ -41,27 +42,22 @@ const asked = (expect_: object) => Object.keys(expect_);
 
 describe("capabilities contract (replay)", () => {
   it.each(contract.cases)("$id", ({ server, lastKnown, expect: expected }) => {
-    const fetched = server
-      ? snapshot(server.features as unknown as FixtureFeatures)
-      : null;
-    const known = lastKnown
-      ? snapshot(lastKnown.features as unknown as FixtureFeatures)
-      : null;
+    const fetched = server ? snapshot(server.features) : null;
+    const known = lastKnown ? snapshot(lastKnown.features) : null;
     const effective = chooseSnapshot(fetched, known);
 
-    for (const name of asked(expected)) {
-      const built = clientBuild.features.includes(name);
-      const shown =
-        built &&
-        isFeatureShown(
-          { name, flagged: clientBuild.flagged.includes(name) },
-          effective,
-          clientBuild.version,
-        );
-      expect(shown, name).toBe(
-        (expected as unknown as Record<string, boolean>)[name],
+    const isShown = (name: string) =>
+      clientBuild.features.includes(name) &&
+      isFeatureShown(
+        { name, flagged: clientBuild.flagged.includes(name) },
+        effective,
+        clientBuild.version,
       );
-    }
+    // One object per case, so a failure names every feature that differs.
+    const actual = Object.fromEntries(
+      asked(expected).map((name) => [name, isShown(name)]),
+    );
+    expect(actual).toEqual(expected);
   });
 });
 
@@ -83,9 +79,9 @@ describe("capabilities on web", () => {
       1,
     );
     expect(mapped.features["tasks"]?.requiredClientVersion).toBe("999.0.0");
-    expect(mapped.features["media.uploads"]?.requiredClientVersion).toBe(
-      undefined,
-    );
+    expect(
+      mapped.features["media.uploads"]?.requiredClientVersion,
+    ).toBeUndefined();
     const shown = (name: string) =>
       isFeatureShown({ name, flagged: false }, mapped, CLIENT_VERSION);
     expect(shown("tasks")).toBe(false);
@@ -138,6 +134,8 @@ describe("capabilities on web", () => {
       recommended: "1.1.0",
       fetchedAt: 5,
     });
+    // A JSON round trip on purpose: it is what the localStorage cache does (drops `undefined`), which structuredClone would not.
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- the test needs JSON semantics, not a deep clone
     expect(parseSnapshot(JSON.parse(JSON.stringify(mapped)))).toEqual(mapped);
     expect(
       isFeatureShown({ name: "tasks", flagged: false }, mapped, CLIENT_VERSION),

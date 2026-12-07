@@ -18,6 +18,16 @@ type UploadStatus =
   | "failed"
   | "cancelled";
 
+/** Keys under `media.uploader.errors`. */
+export type UploadErrorKey =
+  | "rejected"
+  | "tooLarge"
+  | "forbidden"
+  | "network"
+  | "storage"
+  | "server"
+  | "unknown";
+
 export type UploadItem = {
   id: string;
   file: File;
@@ -26,7 +36,7 @@ export type UploadItem = {
   /** 0..1 */
   progress: number;
   /** Translation key under `media.uploader.errors`; `undefined` clears it. */
-  errorKey?: string | undefined;
+  errorKey?: UploadErrorKey | undefined;
   mediaId?: string | undefined;
   compressed?: boolean | undefined;
 };

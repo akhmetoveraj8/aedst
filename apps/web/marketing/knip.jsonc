@@ -6,14 +6,14 @@
   // detected by knip's Next/Vitest plugins.
   "entry": [
     // A module's full public surface; pages import the single-export entries/ files.
-    "src/modules/*/public.ts"
+    "src/modules/*/public.ts",
   ],
   "project": ["src/**/*.{ts,tsx}"],
   // ../shared is a source-only kit consumed through the `@/shared/*` alias:
   // knip of the app project owns its dead-code analysis.
   "ignoreIssues": {
     // JSON-LD builders kept for pages that are one entry away (docs/content/web/seo-geo.md).
-    "src/app/config/structured-data.ts": ["exports"]
+    "src/app/config/structured-data.ts": ["exports"],
   },
   "ignoreDependencies": [
     // Referenced only from CSS (@import / @source), which knip does not follow.
@@ -29,10 +29,9 @@
     "@testing-library/dom",
     "@testing-library/user-event",
     "@vitejs/plugin-react",
-    "babel-plugin-react-compiler",
     "@sentry/nextjs",
     "cn",
     "@hugeicons/react",
-    "@hugeicons/core-free-icons"
-  ]
+    "@hugeicons/core-free-icons",
+  ],
 }

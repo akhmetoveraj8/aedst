@@ -27,12 +27,9 @@
 // Uses only node built-ins.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
 // AEDST_WEB_ROOT points the check at another tree (`pnpm check:selftest`).
-const rootDir =
-  process.env.AEDST_WEB_ROOT ??
-  dirname(dirname(fileURLToPath(import.meta.url)));
+const rootDir = process.env.AEDST_WEB_ROOT ?? dirname(import.meta.dirname);
 const srcDir = join(rootDir, "src");
 
 /**

@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: useFeatureFlag from src/shared/lib/analytics
 //// file: src/modules/tasks/ui/bad-analytics.tsx
 import posthog from "posthog-js";

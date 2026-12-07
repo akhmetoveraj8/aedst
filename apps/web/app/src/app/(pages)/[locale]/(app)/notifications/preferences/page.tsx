@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+
 import { NotificationPreferences } from "@/modules/notifications/entries/notification-preferences";
 import { requireLocale } from "@/shared/i18n/require-locale";
 

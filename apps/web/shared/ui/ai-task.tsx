@@ -30,11 +30,10 @@ function AiTask({
   );
 }
 
-interface AiTaskTriggerProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtHeader>,
-    "children"
-  > {
+interface AiTaskTriggerProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "children"
+> {
   /** Present tense while running ("Searching..."), past tense when done ("Found..."). */
   title: string;
   icon?: IconSvgElement;

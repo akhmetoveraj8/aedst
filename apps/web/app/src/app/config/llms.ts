@@ -1,4 +1,5 @@
 import { buildLlmsTxt as buildLlmsTxtFor } from "@/shared/lib/seo/llms-txt";
+
 import { publicRoutes } from "./public-routes";
 import { siteConfig } from "./seo";
 

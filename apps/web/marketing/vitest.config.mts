@@ -1,8 +1,8 @@
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "vitest/config";
 
-const root = path.dirname(fileURLToPath(import.meta.url));
+const root = import.meta.dirname;
 
 // Marketing is static and has no client state worth a browser project: every
 // test is a pure Node unit test (SEO builders, route tables, i18n parity).

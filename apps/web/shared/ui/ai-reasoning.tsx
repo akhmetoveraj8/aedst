@@ -28,8 +28,10 @@ function useAiReasoning(): AiReasoningContextValue {
   return context;
 }
 
-interface AiReasoningProps
-  extends Omit<React.ComponentProps<"div">, "onChange"> {
+interface AiReasoningProps extends Omit<
+  React.ComponentProps<"div">,
+  "onChange"
+> {
   /** The model is still thinking: the panel opens and the line shows a spinner. */
   isStreaming?: boolean;
   /** Controlled open state; wins over the streaming behaviour. */
@@ -79,11 +81,10 @@ function AiReasoning({
   );
 }
 
-interface AiReasoningTriggerProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtHeader>,
-    "children" | "status"
-  > {
+interface AiReasoningTriggerProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "children" | "status"
+> {
   /** Title while streaming, e.g. "Thinking". */
   thinkingLabel: string;
   /** Title once finished, e.g. "Thought for 5 s" (the caller formats the duration). */

@@ -3,6 +3,8 @@
 import { cn } from "cn";
 import { useTranslations } from "use-intl";
 
+import { hasContent } from "@/shared/lib/utils/has-content";
+
 /**
  * A busy region of skeleton placeholders with an accessible name: a
  * `role="status"` container announces "Loading" to screen readers, which a
@@ -21,7 +23,7 @@ function LoadingSkeleton({
       role="status"
       aria-busy="true"
       className={cn(
-        !children &&
+        !hasContent(children) &&
           "animate-pulse rounded-md bg-muted motion-reduce:animate-none",
         className,
       )}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import { GET } from "@/app/llms.txt/route";
+
 import { buildLlmsTxt } from "./llms";
 
 describe("llms.txt", () => {

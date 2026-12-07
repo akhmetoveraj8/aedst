@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+
 import type { Locale } from "@/shared/i18n/locales";
 
 export async function SiteFooter({ locale }: { locale: Locale }) {

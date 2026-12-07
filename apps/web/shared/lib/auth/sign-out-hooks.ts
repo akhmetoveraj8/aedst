@@ -22,6 +22,8 @@ export async function runBeforeSignOut(timeoutMs = 1_500): Promise<void> {
   const all = Promise.allSettled([...hooks].map(async (hook) => hook()));
   await Promise.race([
     all,
-    new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+    new Promise((resolve) => {
+      setTimeout(resolve, timeoutMs);
+    }),
   ]);
 }

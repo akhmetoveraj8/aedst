@@ -14,11 +14,8 @@
 // (`pnpm check:selftest`).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const rootDir =
-  process.env.AEDST_WEB_ROOT ??
-  dirname(dirname(fileURLToPath(import.meta.url)));
+const rootDir = process.env.AEDST_WEB_ROOT ?? dirname(import.meta.dirname);
 const srcDir = join(rootDir, "src");
 
 const FORM_ELEMENT = /<(?:form|Form)[\s>/]/;

@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
+
 import type { Locale } from "@/shared/i18n/locales";
 import { buttonVariants } from "@/shared/ui/button";
+
 import { registerUrl } from "../lib/app-links";
 
 export async function Hero({ locale }: { locale: Locale }) {
@@ -16,11 +18,11 @@ export async function Hero({ locale }: { locale: Locale }) {
       </p>
       <h1
         id="hero-title"
-        className="text-balance font-semibold text-4xl tracking-tight sm:text-6xl"
+        className="text-4xl font-semibold tracking-tight text-balance sm:text-6xl"
       >
         {t("title")}
       </h1>
-      <p className="max-w-2xl text-balance text-lg text-muted-foreground">
+      <p className="max-w-2xl text-lg text-balance text-muted-foreground">
         {t("subtitle")}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-3">

@@ -6,6 +6,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { cn } from "cn";
 import type * as React from "react";
 import { useTranslations } from "use-intl";
+
 import { Button } from "@/shared/ui/button";
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -63,8 +64,8 @@ function SheetContent({
             // Logical sides: `start` is the left edge in LTR and the right edge
             // in RTL; the border faces the content and the panel slides in
             // from its own edge in both directions.
-            "data-[side=start]:inset-y-0 data-[side=start]:start-0 data-[side=start]:h-full data-[side=start]:w-3/4 data-[side=start]:border-e data-[side=start]:sm:max-w-sm data-[side=start]:data-ending-style:translate-x-[-2.5rem] data-[side=start]:data-starting-style:translate-x-[-2.5rem] rtl:data-[side=start]:data-ending-style:translate-x-[2.5rem] rtl:data-[side=start]:data-starting-style:translate-x-[2.5rem]",
-            "data-[side=end]:inset-y-0 data-[side=end]:end-0 data-[side=end]:h-full data-[side=end]:w-3/4 data-[side=end]:border-s data-[side=end]:sm:max-w-sm data-[side=end]:data-ending-style:translate-x-[2.5rem] data-[side=end]:data-starting-style:translate-x-[2.5rem] rtl:data-[side=end]:data-ending-style:translate-x-[-2.5rem] rtl:data-[side=end]:data-starting-style:translate-x-[-2.5rem]",
+            "data-[side=start]:inset-y-0 data-[side=start]:start-0 data-[side=start]:h-full data-[side=start]:w-3/4 data-[side=start]:border-e data-[side=start]:data-ending-style:translate-x-[-2.5rem] data-[side=start]:data-starting-style:translate-x-[-2.5rem] data-[side=start]:sm:max-w-sm rtl:data-[side=start]:data-ending-style:translate-x-[2.5rem] rtl:data-[side=start]:data-starting-style:translate-x-[2.5rem]",
+            "data-[side=end]:inset-y-0 data-[side=end]:end-0 data-[side=end]:h-full data-[side=end]:w-3/4 data-[side=end]:border-s data-[side=end]:data-ending-style:translate-x-[2.5rem] data-[side=end]:data-starting-style:translate-x-[2.5rem] data-[side=end]:sm:max-w-sm rtl:data-[side=end]:data-ending-style:translate-x-[-2.5rem] rtl:data-[side=end]:data-starting-style:translate-x-[-2.5rem]",
           ],
           className,
         )}
@@ -77,7 +78,7 @@ function SheetContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-3 end-3"
+                className="absolute inset-e-3 top-3"
                 size="icon-sm"
               />
             }

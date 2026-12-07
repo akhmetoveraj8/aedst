@@ -3,10 +3,11 @@
 import type { Transport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
 import { QueryClientProvider } from "@tanstack/react-query";
-import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+
 import { transport as browserTransport } from "@/shared/api/connect/client";
 import { isDevelopment } from "@/shared/env/client";
 import { useRouter } from "@/shared/i18n/navigation";
@@ -75,6 +76,7 @@ export function QueryProvider({
     }
   }, [isAuthenticated]);
 
+  // oxlint-disable-next-line react/refs -- the callbacks read the ref when a query fails, never during render
   const [queryClient] = useState(() =>
     makeQueryClient({
       onUnauthenticated: () => handlers.current.onUnauthenticated(),

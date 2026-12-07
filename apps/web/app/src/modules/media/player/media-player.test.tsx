@@ -59,7 +59,7 @@ describe("MediaPlayer", () => {
   });
 
   it("renders a video with controls, metadata preload and the stored poster", () => {
-    const { container } = renderWithProviders(
+    renderWithProviders(
       <MediaPlayer
         media={media({
           kind: MediaKind.VIDEO,
@@ -72,26 +72,27 @@ describe("MediaPlayer", () => {
       />,
     );
 
-    const video = container.querySelector("video");
-    expect(video).not.toBeNull();
+    const video = screen.getByLabelText("clip.mp4");
+    expect(video.tagName).toBe("VIDEO");
     expect(video).toHaveAttribute("controls");
     expect(video).toHaveAttribute("preload", "metadata");
     expect(video).toHaveAttribute("poster", "https://s3/poster.jpg");
     expect(video).toHaveAccessibleName("clip.mp4");
-    expect(container.querySelector("source")).toHaveAttribute(
+    expect(video.querySelector("source")).toHaveAttribute(
       "src",
       "https://s3/original",
     );
   });
 
   it("renders audio with native controls and a name", () => {
-    const { container } = renderWithProviders(
+    renderWithProviders(
       <MediaPlayer
         media={media({ kind: MediaKind.AUDIO, filename: "voice.ogg" })}
       />,
     );
 
-    const audio = container.querySelector("audio");
+    const audio = screen.getByLabelText("voice.ogg");
+    expect(audio.tagName).toBe("AUDIO");
     expect(audio).toHaveAttribute("controls");
     expect(audio).toHaveAttribute("src", "https://s3/original");
     expect(audio).toHaveAccessibleName("voice.ogg");

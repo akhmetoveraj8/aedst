@@ -26,7 +26,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {
+export const Default = {
   render: (args) => (
     <Carousel {...args}>
       <CarouselContent>
@@ -42,7 +42,7 @@ export const Default: Story = {
       <CarouselNext />
     </Carousel>
   ),
-};
+} satisfies Story;
 
 export const Vertical: Story = {
   args: { orientation: "vertical" },
@@ -102,7 +102,7 @@ export const RightToLeftKeyboard: Story = {
     await waitFor(() => {
       const a = viewport?.getBoundingClientRect();
       const b = second.getBoundingClientRect();
-      expect(Math.abs((a?.right ?? 0) - b.right)).toBeLessThan(2);
+      return expect(Math.abs((a?.right ?? 0) - b.right)).toBeLessThan(2);
     });
   },
 };

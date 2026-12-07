@@ -41,7 +41,7 @@ export function DashboardStats() {
       {stats.map((stat) => (
         <Card key={stat.key}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-muted-foreground text-sm font-normal">
+            <CardTitle className="text-sm font-normal text-muted-foreground">
               {t(stat.key)}
             </CardTitle>
           </CardHeader>

@@ -13,7 +13,6 @@ export function ThemeScript() {
     <script
       // biome-ignore lint/security/noDangerouslySetInnerHtml: a constant string, no user input
       dangerouslySetInnerHTML={{
-        // biome-ignore lint/style/useNamingConvention: key mandated by React
         __html: THEME_SCRIPT,
       }}
     />

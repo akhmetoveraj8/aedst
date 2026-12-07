@@ -5,7 +5,7 @@ import type * as React from "react";
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: a primitive; the caller associates it through htmlFor or by nesting the control
+    // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- a primitive; the caller associates it through htmlFor or by nesting the control
     <label
       data-slot="label"
       className={cn(

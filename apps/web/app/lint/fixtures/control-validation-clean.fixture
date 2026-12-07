@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: pass
 //// file: src/modules/tasks/ui/ok-register.tsx
 import { useForm } from "react-hook-form";
@@ -16,4 +16,4 @@ import { createValidator } from "@bufbuild/protovalidate";
 import { toNestErrors } from "@hookform/resolvers";
 
 export const validator = createValidator();
-export const nest = toNestErrors;
+export const nest: typeof toNestErrors = (...args) => toNestErrors(...args);

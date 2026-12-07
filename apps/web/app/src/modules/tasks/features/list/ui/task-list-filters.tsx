@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+
 import { SORT_OPTIONS } from "@/modules/tasks/features/list/lib/list-tasks-input";
 import {
   PRIORITY_FILTERS,
@@ -87,8 +88,9 @@ export function TaskListFilters({
         ]}
         value={status}
         onValueChange={(value) => {
-          if (STATUS_FILTERS.includes(value as StatusFilter)) {
-            onStatusChange(value as StatusFilter);
+          const filter = STATUS_FILTERS.find((f) => f === value);
+          if (filter !== undefined) {
+            onStatusChange(filter);
           }
         }}
       >
@@ -115,8 +117,9 @@ export function TaskListFilters({
         ]}
         value={priority}
         onValueChange={(value) => {
-          if (PRIORITY_FILTERS.includes(value as PriorityFilter)) {
-            onPriorityChange(value as PriorityFilter);
+          const filter = PRIORITY_FILTERS.find((f) => f === value);
+          if (filter !== undefined) {
+            onPriorityChange(filter);
           }
         }}
       >

@@ -3,7 +3,13 @@
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 
 import { CapabilitiesService } from "@/shared/api/connect/generated/aedst/capabilities/v1/capabilities_pb";
 import {
@@ -11,12 +17,18 @@ import {
   chooseSnapshot,
 } from "@/shared/lib/capabilities/evaluate";
 import {
-  readLastKnown,
+  parseLastKnown,
+  readLastKnownRaw,
   writeLastKnown,
 } from "@/shared/lib/capabilities/last-known";
 import { toSnapshot } from "@/shared/lib/capabilities/snapshot";
 
 const STALE_MS = 5 * 60_000;
+
+/** Nothing to subscribe to: storage is read once per render, changed only by this provider. */
+const subscribeToNothing = () => () => {};
+/** The server and the hydration render know nothing; the browser reads storage after. */
+const serverLastKnown = () => null;
 
 /** `null` = nothing negotiated: built-in features on, flagged ones off. */
 const CapabilitiesContext = createContext<CapabilitySnapshot | null>(null);
@@ -39,8 +51,13 @@ export function CapabilitiesProvider({
     () => createClient(CapabilitiesService, transport),
     [transport],
   );
-  const [stored, setStored] = useState<CapabilitySnapshot | null>(null);
-  useEffect(() => setStored(readLastKnown()), []);
+  // A string snapshot (stable between reads) keeps useSyncExternalStore from looping.
+  const storedRaw = useSyncExternalStore(
+    subscribeToNothing,
+    readLastKnownRaw,
+    serverLastKnown,
+  );
+  const stored = useMemo(() => parseLastKnown(storedRaw), [storedRaw]);
 
   const { data } = useQuery({
     queryKey: ["capabilities"],
@@ -58,11 +75,9 @@ export function CapabilitiesProvider({
     }
   }, [data]);
 
-  return (
-    <CapabilitiesContext value={chooseSnapshot(data, stored)}>
-      {children}
-    </CapabilitiesContext>
-  );
+  const snapshot = useMemo(() => chooseSnapshot(data, stored), [data, stored]);
+
+  return <CapabilitiesContext value={snapshot}>{children}</CapabilitiesContext>;
 }
 
 export function useCapabilities(): CapabilitySnapshot | null {

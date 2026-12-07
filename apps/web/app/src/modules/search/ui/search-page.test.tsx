@@ -19,7 +19,7 @@ describe("SearchPage", () => {
   });
 
   it("searches the URL query, highlights matches and keys kinds to the filter", async () => {
-    const requests: { query: string; kinds: DocumentKind[] }[] = [];
+    const requests: Array<{ query: string; kinds: DocumentKind[] }> = [];
     backend.use(
       rpc(SearchService.method.search, (input) => {
         requests.push({ query: input.query, kinds: input.kinds });

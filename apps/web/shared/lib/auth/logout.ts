@@ -1,3 +1,5 @@
+import { isRecord } from "@/shared/lib/utils/is-record";
+
 /**
  * Browser side of admin sign-out: `POST /api/auth/logout` on the BFF, which
  * clears the httpOnly session cookies, revokes the refresh token at the IdP and
@@ -19,6 +21,9 @@ export async function requestLogout(): Promise<LogoutResult> {
   if (!response.ok) {
     throw new Error(`Logout failed with HTTP ${response.status}`);
   }
-  const body = (await response.json()) as Partial<LogoutResult>;
-  return { endSessionUrl: body.endSessionUrl ?? null };
+  const body: unknown = await response.json();
+  const endSessionUrl = isRecord(body) ? body["endSessionUrl"] : undefined;
+  return {
+    endSessionUrl: typeof endSessionUrl === "string" ? endSessionUrl : null,
+  };
 }

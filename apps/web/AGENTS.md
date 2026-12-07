@@ -20,7 +20,7 @@ Decision rule, in this order:
    a product screen, a module, a route or a one-project helper stays in its project, even if you expect to reuse it later.
 3. Unsure between two projects: stop and ask the owner. Do not duplicate code across projects to avoid the question.
 
-## Dependency direction (enforced by `task check:boundaries` and Biome)
+## Dependency direction (enforced by `task check:boundaries` and Oxlint)
 
 - `app`, `admin`, `marketing` -> `shared` only, via the alias `@/shared/*` (maps to `apps/web/shared/*`, a sibling of each `src/`).
 - Auth: `app` and `admin` are SEPARATE OIDC clients (`aedst-web`, `aedst-admin`) with their own `__Host-` cookies and `AUTH_COOKIE_NAME`; never share a session or cookie ([projects.md](../../docs/content/web/projects.md)).
@@ -28,12 +28,12 @@ Decision rule, in this order:
 - `shared` NEVER imports a project (`@/app/*`, `@/modules/*`); in tests only `@/test/*` of the host project `app`.
 - Inside a project: `app -> modules -> shared`; modules never import each other. Code outside a module imports only its `public.ts`, `manifest.ts` or `entries/*`.
 - Inside a module ([modules-and-features](../../docs/content/architecture/modules-and-features.md)): `features/<feature>/{ui,lib}` holds one capability; a feature never imports another feature; code two features share lives in the module's own `lib/` or `ui/`, which import no feature. A module with one capability stays flat (`ui/`, `lib/`).
-- Gate for all of the above in all three projects: `bash apps/web/app/scripts/check-feature-boundaries.sh <project-dir>` (`pnpm check:feature-boundaries` in each project, `task check:boundaries` for all). Import cycles: Biome `noImportCycles`; unused (orphan) files: knip. dependency-cruiser was removed on 2026-11-25 ([decisions/web](../../docs/content/decisions/web.md)).
+- Gate for all of the above in all three projects: `bash apps/web/app/scripts/check-feature-boundaries.sh <project-dir>` (`pnpm check:feature-boundaries` in each project, `task check:boundaries` for all). Import cycles: Oxlint `import/no-cycle`; unused (orphan) files: knip. dependency-cruiser was removed on 2026-11-25 ([decisions/web](../../docs/content/decisions/web.md)).
 - Storybook of `shared/ui` and the vitest of `shared/**` tests are hosted by `app`; a `shared/` change must pass all three projects.
 
 ## Validation boundary (mandatory, machine-enforced)
 
-API-message forms: Protovalidate through `protovalidateResolver`, rules only in the `.proto`. Zod: env, storage, non-proto input, never in `ui/**`. React Hook Form: state only (no `register` rules, no `rules=`, `useForm` always has a `resolver`). Full table: [validation](../../docs/content/web/validation.md). Gates: Biome plugins + `pnpm check:validation` (in `pnpm check:selftest`).
+API-message forms: Protovalidate through `protovalidateResolver`, rules only in the `.proto`. Zod: env, storage, non-proto input, never in `ui/**`. React Hook Form: state only (no `register` rules, no `rules=`, `useForm` always has a `resolver`). Full table: [validation](../../docs/content/web/validation.md). Gates: `aedst` Oxlint plugin rules (`lint/plugin/aedst-plugin.ts`) + `pnpm check:validation` (in `pnpm check:selftest`).
 
 ## Starting a task
 
@@ -47,7 +47,7 @@ API-message forms: Protovalidate through `protovalidateResolver`, rules only in 
 
 Every web dependency version lives ONCE in the `catalog:` of [pnpm-workspace.yaml](pnpm-workspace.yaml). A `package.json` says `"catalog:"`, never a literal version.
 Bump = edit the catalog only. ONE install for everything: `pnpm --dir apps/web install --frozen-lockfile` (or `task setup`). A new dependency also needs the
-project's knip allowlist and [library-first/web.md](../../docs/content/library-first/web.md) in the same change. One Biome config: `biome.json` here.
+project's knip allowlist and [library-first/web.md](../../docs/content/library-first/web.md) in the same change. One lint and format config for all four directories, here: `oxlint.config.ts` + `lint/oxlint/*.ts` (Oxlint) and `.oxfmtrc.json` (Oxfmt); see [linting](../../docs/content/web/linting.md).
 
 ## Commands (from the repo root; `web:*` runs all three projects)
 

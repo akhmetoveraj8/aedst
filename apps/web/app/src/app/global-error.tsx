@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 // The root layout (which normally imports the stylesheet) is what failed, so
 // the fallback loads it itself or renders unstyled.
@@ -13,6 +13,15 @@ import {
 import { defaultLocale, getLocaleDirection } from "@/shared/i18n/locales";
 import { reportError } from "@/shared/lib/errors/report-error";
 
+// The visitor's locale never changes while this page is shown: nothing to subscribe to.
+const subscribeNever = () => () => undefined;
+const browserLocale = () =>
+  pickFallbackLocale({
+    pathname: window.location.pathname,
+    languages: navigator.languages,
+  });
+const serverLocale = () => defaultLocale;
+
 // The final fallback — catches errors the root layout itself throws, which
 // `(pages)/[locale]/error.tsx` can't (a segment's error boundary never
 // covers its own parent layout). Next.js requires this file to render its
@@ -24,7 +33,13 @@ export default function GlobalError({
 }: {
   error: Error & { digest?: string };
 }) {
-  const [locale, setLocale] = useState(defaultLocale);
+  // Server render and hydration use the default; the browser's locale
+  // follows right after hydration (what the former mount effect did).
+  const locale = useSyncExternalStore(
+    subscribeNever,
+    browserLocale,
+    serverLocale,
+  );
 
   useEffect(() => {
     reportError(error, {
@@ -32,15 +47,6 @@ export default function GlobalError({
       extra: error.digest ? { digest: error.digest } : undefined,
     });
   }, [error]);
-
-  useEffect(() => {
-    setLocale(
-      pickFallbackLocale({
-        pathname: window.location.pathname,
-        languages: navigator.languages,
-      }),
-    );
-  }, []);
 
   const messages = fallbackMessages[locale];
 

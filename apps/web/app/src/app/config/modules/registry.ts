@@ -71,7 +71,7 @@ export function navEntriesFor(
     .filter((module) => isModuleShown(module, snapshot))
     .flatMap((module) => module.nav)
     .filter((entry) => !entry.requiredRole || hasRole(entry.requiredRole))
-    .sort((a, b) => a.order - b.order);
+    .toSorted((a, b) => a.order - b.order);
 }
 
 /**
@@ -82,18 +82,18 @@ export function navEntriesFor(
 export function i18nNamespacesForRoutes(paths: readonly string[]): string[] {
   const namespaces = new Set<string>();
   for (const path of paths) {
-    let best: { module: ModuleManifest; length: number } | null = null;
-    for (const module of manifests) {
-      for (const route of module.routes) {
+    let best: { manifest: ModuleManifest; length: number } | null = null;
+    for (const manifest of manifests) {
+      for (const route of manifest.routes) {
         const matches =
           path === route.path ||
           (route.path !== "/" && path.startsWith(`${route.path}/`));
         if (matches && (!best || route.path.length > best.length)) {
-          best = { module, length: route.path.length };
+          best = { manifest, length: route.path.length };
         }
       }
     }
-    for (const namespace of best?.module.i18nNamespaces ?? []) {
+    for (const namespace of best?.manifest.i18nNamespaces ?? []) {
       namespaces.add(namespace);
     }
   }

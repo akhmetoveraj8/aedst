@@ -173,7 +173,7 @@ test.describe("session storage", () => {
 
     const cookies = await context.cookies();
     const session = cookies.filter((c) => c.name.startsWith("aedst_session"));
-    expect(session.map((c) => c.name).sort()).toEqual([
+    expect(session.map((c) => c.name).toSorted()).toEqual([
       "aedst_session",
       "aedst_session_id",
       "aedst_session_refresh",
@@ -184,15 +184,17 @@ test.describe("session storage", () => {
       expect(cookie.httpOnly).toBe(true);
       // WebKit's automation API reports Lax cookies as "None"; the header
       // itself is asserted by the unit tests.
-      if (browserName !== "webkit") {
-        expect(cookie.sameSite).toBe("Lax");
-      }
+      expect(browserName === "webkit" ? ["Lax", "None"] : ["Lax"]).toContain(
+        cookie.sameSite,
+      );
     }
 
     const visibleToScripts = await page.evaluate(() => ({
       cookie: document.cookie,
-      local: JSON.stringify({ ...localStorage }),
-      session: JSON.stringify({ ...sessionStorage }),
+      local: JSON.stringify(Object.fromEntries(Object.entries(localStorage))),
+      session: JSON.stringify(
+        Object.fromEntries(Object.entries(sessionStorage)),
+      ),
     }));
     expect(visibleToScripts.cookie).not.toContain("aedst_session");
     expect(visibleToScripts.local).not.toMatch(/token|access|refresh/i);

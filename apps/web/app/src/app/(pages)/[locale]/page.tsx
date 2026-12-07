@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+
 import { JsonLd } from "@/app/config/json-ld";
 import { buildAlternates } from "@/app/config/seo";
 import { graph, webApplication } from "@/app/config/structured-data";
@@ -39,6 +40,7 @@ export default async function LocaleRootPage({
   searchParams,
 }: PageProps<"/[locale]">) {
   const locale = requireLocale((await params).locale);
+  // oxlint-disable-next-line typescript/no-deprecated -- next-intl root-params migration is a separate change (docs/content/decisions/web.md)
   setRequestLocale(locale);
 
   const [tCommon, query] = await Promise.all([
@@ -70,7 +72,7 @@ export default async function LocaleRootPage({
           <LocaleSwitcherLazy />
         </div>
         <header className="flex flex-col gap-2">
-          <h1 className="font-semibold text-3xl tracking-tight">
+          <h1 className="text-3xl font-semibold tracking-tight">
             {tCommon("appName")}
           </h1>
           <p className="text-muted-foreground">{tCommon("appDescription")}</p>

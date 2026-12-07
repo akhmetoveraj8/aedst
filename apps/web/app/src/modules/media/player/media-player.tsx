@@ -25,7 +25,7 @@ export function MediaPlayer({ media }: { media: Media }) {
 
   if (media.status !== MediaStatus.READY) {
     return (
-      <p className="text-muted-foreground text-sm" role="status">
+      <p className="text-sm text-muted-foreground" role="status">
         {media.status === MediaStatus.FAILED ? t("failed") : t("processing")}
       </p>
     );
@@ -38,7 +38,7 @@ export function MediaPlayer({ media }: { media: Media }) {
       return <VideoPlayer media={media} label={media.filename} />;
     case MediaKind.AUDIO:
       return (
-        // biome-ignore lint/a11y/useMediaCaption: user uploads have no caption track
+        // oxlint-disable-next-line jsx-a11y/media-has-caption -- user uploads have no caption track
         <audio
           controls
           preload="metadata"

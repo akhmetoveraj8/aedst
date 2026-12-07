@@ -13,7 +13,6 @@
 // in the English catalogue still contains template copy.
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 // Template copy of the app ("...task manager built on the AEDST stack") and
 // of the marketing ("AEDST helps teams plan...").
@@ -82,6 +81,6 @@ function main() {
   return problems.length > 0 ? 1 : 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (process.argv[1] && import.meta.filename === process.argv[1]) {
   process.exit(main());
 }

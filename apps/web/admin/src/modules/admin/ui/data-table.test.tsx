@@ -9,7 +9,7 @@ type Row = { id: string; name: string; count: number };
 
 // Module scope, as the component's contract demands: a new array per render
 // would rebuild the row model.
-const columns: AdminColumn<Row>[] = [
+const columns: Array<AdminColumn<Row>> = [
   { accessorKey: "name", header: "Name" },
   { id: "count", header: "Count", cell: ({ row }) => `${row.original.count}x` },
 ];

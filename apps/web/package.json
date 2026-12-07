@@ -3,19 +3,45 @@
   "version": "1.0.0",
   "private": true,
   "description": "Workspace root for the web projects: shared (source-only kit), app, admin, marketing.",
+  "type": "module",
   "scripts": {
-    "lint": "biome check --error-on-warnings",
-    "lint:fix": "biome check --write",
-    "format": "biome format --write",
-    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "oxfmt --check . && oxlint --type-aware --deny-warnings .",
+    "lint:fix": "oxfmt . && oxlint --type-aware --fix .",
+    "format": "oxfmt",
+    "typecheck": "tsc --noEmit && pnpm -r --parallel typecheck",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
     "dev:app": "pnpm --filter @aedst/web-app dev",
     "dev:admin": "pnpm --filter @aedst/web-admin dev",
-    "dev:marketing": "pnpm --filter @aedst/web-marketing dev"
+    "dev:marketing": "pnpm --filter @aedst/web-marketing dev",
+    "check:react": "pnpm -r --no-bail run check:react",
+    "lighthouse:site": "unlighthouse-ci"
   },
   "devDependencies": {
-    "@biomejs/biome": "catalog:"
+    "@oxlint/plugins": "catalog:",
+    "@tanstack/eslint-plugin-query": "catalog:",
+    "@tanstack/eslint-plugin-router": "catalog:",
+    "@types/node": "catalog:",
+    "eslint-plugin-better-tailwindcss": "catalog:",
+    "eslint-plugin-compat": "catalog:",
+    "eslint-plugin-depend": "catalog:",
+    "eslint-plugin-jest-dom": "catalog:",
+    "eslint-plugin-no-secrets": "catalog:",
+    "eslint-plugin-no-unsanitized": "catalog:",
+    "eslint-plugin-playwright": "catalog:",
+    "eslint-plugin-react-you-might-not-need-an-effect": "catalog:",
+    "eslint-plugin-regexp": "catalog:",
+    "eslint-plugin-security": "catalog:",
+    "eslint-plugin-sonarjs": "catalog:",
+    "eslint-plugin-storybook": "catalog:",
+    "eslint-plugin-testing-library": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "react-doctor": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "unlighthouse": "catalog:"
   },
-  "packageManager": "pnpm@12.23.0"
+  "packageManager": "pnpm@12.26.0"
 }

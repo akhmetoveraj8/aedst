@@ -33,16 +33,18 @@ const ROW =
   "group/ai-item flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 pointer-coarse:min-h-11 hover:bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring";
 const GROUP = "flex flex-col ms-4 border-s ps-1";
 
-interface AiFileTreeProps
-  extends Omit<React.ComponentProps<"div">, "onSelect"> {
+interface AiFileTreeProps extends Omit<
+  React.ComponentProps<"div">,
+  "onSelect"
+> {
   /** Open folders (controlled), by path. */
-  expanded?: ReadonlySet<string>;
+  expanded?: ReadonlySet<string> | undefined;
   /** Open folders on first render (uncontrolled). */
-  defaultExpanded?: ReadonlySet<string>;
-  onExpandedChange?: (expanded: ReadonlySet<string>) => void;
+  defaultExpanded?: ReadonlySet<string> | undefined;
+  onExpandedChange?: ((expanded: ReadonlySet<string>) => void) | undefined;
   /** Path of the selected file (`aria-selected`). */
-  selectedPath?: string;
-  onSelect?: (path: string) => void;
+  selectedPath?: string | undefined;
+  onSelect?: ((path: string) => void) | undefined;
 }
 
 export {

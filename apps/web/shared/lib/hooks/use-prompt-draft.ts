@@ -32,7 +32,9 @@ export function usePromptDraft({
   const addFiles = useCallback(
     (incoming: Iterable<File>) => {
       const list = [...incoming];
-      if (list.length === 0) return;
+      if (list.length === 0) {
+        return;
+      }
       setFiles((current) =>
         multiple ? [...current, ...list] : list.slice(0, 1),
       );
@@ -45,14 +47,16 @@ export function usePromptDraft({
   }, []);
 
   const submit = useCallback(() => {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      return;
+    }
     const clear = () => {
       setText("");
       setFiles([]);
     };
     const result = onSubmit({ text: text.trim(), files });
     if (result instanceof Promise) {
-      result.then(clear, () => undefined);
+      result.then(clear).catch(() => undefined);
     } else {
       clear();
     }
@@ -63,7 +67,9 @@ export function usePromptDraft({
 
   const onFilesPicked = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
-      if (event.currentTarget.files) addFiles(event.currentTarget.files);
+      if (event.currentTarget.files) {
+        addFiles(event.currentTarget.files);
+      }
       // Reset so picking the same file again fires `change`.
       event.currentTarget.value = "";
     },
@@ -73,7 +79,9 @@ export function usePromptDraft({
   /** Enter sends, Shift+Enter adds a line; skipped while an IME composes. */
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented) {
+        return;
+      }
       const { key, shiftKey, nativeEvent } = event;
       if (key === "Enter" && !shiftKey && !nativeEvent.isComposing) {
         event.preventDefault();

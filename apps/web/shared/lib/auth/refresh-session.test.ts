@@ -129,9 +129,9 @@ describe("refreshSession", () => {
   });
 
   describe("ID token on refresh", () => {
-    const withIdToken = (idToken?: string) =>
+    const withIdToken = (token?: string) =>
       createFakeIdp({
-        onToken: () => ({ body: { ...tokenBody, id_token: idToken } }),
+        onToken: () => ({ body: { ...tokenBody, id_token: token } }),
       });
 
     it("keeps a correctly signed ID token", async () => {

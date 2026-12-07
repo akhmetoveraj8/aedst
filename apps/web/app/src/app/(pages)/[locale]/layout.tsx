@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { cookies, headers } from "next/headers";
-import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ThemeProvider } from "next-themes";
+import { cookies, headers } from "next/headers";
+import { notFound } from "next/navigation";
 import { Toaster } from "sonner";
-import { requireLocale } from "@/shared/i18n/require-locale";
 
 import "@app/styles/globals.css";
-import { ThemeProvider } from "next-themes";
 import { fontArabic, fontMono, fontSans } from "@/app/config/fonts";
 import { loadMessages } from "@/app/config/i18n/messages";
 import { JsonLd } from "@/app/config/json-ld";
@@ -19,6 +18,7 @@ import { PwaProvider } from "@/app/providers/pwa-provider";
 import { WebVitals } from "@/app/providers/web-vitals";
 import { OfflineBanner } from "@/app/shell/offline-banner";
 import { getLocaleDirection, toLanguageTag } from "@/shared/i18n/locales";
+import { requireLocale } from "@/shared/i18n/require-locale";
 import { routing } from "@/shared/i18n/routing";
 import { AuthProvider } from "@/shared/lib/auth/auth-provider";
 import { getSessionRoles, getSessionUserId } from "@/shared/lib/auth/session";
@@ -82,6 +82,7 @@ export default async function RootLayout({
     notFound();
   }
 
+  // oxlint-disable-next-line typescript/no-deprecated -- next-intl root-params migration is a separate change (docs/content/decisions/web.md)
   setRequestLocale(locale);
 
   const direction = getLocaleDirection(locale);
@@ -112,7 +113,7 @@ export default async function RootLayout({
         />
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring"
+          className="sr-only focus:not-sr-only focus:fixed focus:inset-s-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring"
         >
           {t("a11y.skipToContent")}
         </a>

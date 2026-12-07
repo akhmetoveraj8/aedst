@@ -9,19 +9,26 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useTheme } from "next-themes";
-import type * as React from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
+
+import { cssVariables } from "@/shared/lib/utils/css-variables";
 
 /**
  * shadcn/ui `sonner` (base-nova): the Sonner toaster themed with the kit's
  * tokens and icon set. Raise toasts with `toast` from the `sonner` package.
  */
+/** next-themes' theme name as Sonner's: anything but light or dark follows the system. */
+function toasterTheme(theme: string): NonNullable<ToasterProps["theme"]> {
+  return theme === "light" || theme === "dark" ? theme : "system";
+}
+
 function Toaster({ ...props }: ToasterProps) {
   const { theme = "system" } = useTheme();
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={toasterTheme(theme)}
+      // oxlint-disable-next-line better-tailwindcss/no-unknown-classes -- `toaster` is shadcn's marker class, not a utility
       className="toaster group"
       icons={{
         success: (
@@ -60,14 +67,12 @@ function Toaster({ ...props }: ToasterProps) {
           />
         ),
       }}
-      style={
-        {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        } as React.CSSProperties
-      }
+      style={cssVariables({
+        "--normal-bg": "var(--popover)",
+        "--normal-text": "var(--popover-foreground)",
+        "--normal-border": "var(--border)",
+        "--border-radius": "var(--radius)",
+      })}
       {...props}
     />
   );

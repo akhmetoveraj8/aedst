@@ -1,5 +1,7 @@
 import { cn } from "cn";
 
+import { cssVariables } from "@/shared/lib/utils/css-variables";
+
 function AspectRatio({
   ratio,
   className,
@@ -8,11 +10,9 @@ function AspectRatio({
   return (
     <div
       data-slot="aspect-ratio"
-      style={
-        {
-          "--ratio": ratio,
-        } as React.CSSProperties
-      }
+      style={cssVariables({
+        "--ratio": ratio,
+      })}
       className={cn("relative aspect-(--ratio)", className)}
       {...props}
     />

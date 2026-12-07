@@ -53,10 +53,10 @@ function stubPushApis(permission: NotificationPermission = "granted") {
     }),
   };
   const registration = { pushManager };
-  vi.stubGlobal("PushManager", class {});
+  vi.stubGlobal("PushManager", vi.fn());
   vi.stubGlobal(
     "Notification",
-    Object.assign(class {}, {
+    Object.assign(vi.fn(), {
       permission,
       requestPermission: vi.fn().mockResolvedValue(permission),
     }),
@@ -122,10 +122,10 @@ describe("NotificationPreferences", () => {
   it("subscribes with the server's VAPID key and registers a WEB_PUSH device; turns it off again", async () => {
     servePreferences();
     const { pushManager, unsubscribe } = stubPushApis();
-    const registered: {
+    const registered: Array<{
       platform: PushPlatform;
       endpoint?: string | undefined;
-    }[] = [];
+    }> = [];
     const unregistered: string[] = [];
     backend.use(
       rpc(NotificationsService.method.getWebPushConfig, () => ({

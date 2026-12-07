@@ -29,11 +29,16 @@ describe("withIdleTimeout", () => {
     const controller = new AbortController();
     const wrapped = withIdleTimeout(responseOf(silent), controller, 50);
 
-    const read = wrapped.body?.getReader().read();
-    const settled = expect(read).rejects.toThrow(/idle/);
+    // Caught now so the rejection is handled before the timers fire it.
+    const failure = wrapped.body
+      ?.getReader()
+      .read()
+      .catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(60);
 
-    await settled;
+    expect(await failure).toMatchObject({
+      message: expect.stringMatching(/idle/),
+    });
     expect(controller.signal.aborted).toBe(true);
   });
 

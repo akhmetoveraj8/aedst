@@ -36,7 +36,7 @@ export function createTaskOutboxHandlers(
       async deliver({ idempotencyKey, payload }) {
         const parsed = parseCreatePayload(payload);
         return parsed
-          ? await attempt(() => sendTaskCreate(client, idempotencyKey, parsed))
+          ? attempt(() => sendTaskCreate(client, idempotencyKey, parsed))
           : "permanent";
       },
     },
@@ -45,7 +45,7 @@ export function createTaskOutboxHandlers(
       async deliver({ idempotencyKey, payload }) {
         const parsed = parseUpdatePayload(payload);
         return parsed
-          ? await attempt(() => sendTaskUpdate(client, idempotencyKey, parsed))
+          ? attempt(() => sendTaskUpdate(client, idempotencyKey, parsed))
           : "permanent";
       },
     },

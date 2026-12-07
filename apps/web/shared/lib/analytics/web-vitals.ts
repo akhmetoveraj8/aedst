@@ -1,6 +1,12 @@
 import { track } from "@/shared/lib/analytics/analytics";
 
-const REPORTED = new Set(["CLS", "FCP", "INP", "LCP", "TTFB"]);
+const REPORTED = ["CLS", "FCP", "INP", "LCP", "TTFB"] as const;
+
+type ReportedName = (typeof REPORTED)[number];
+
+function isReported(name: string): name is ReportedName {
+  return REPORTED.some((reported) => reported === name);
+}
 
 type Metric = {
   name: string;
@@ -16,7 +22,8 @@ type Metric = {
  * so it keeps three decimals; the others are whole milliseconds.
  */
 export function reportWebVital(metric: Metric) {
-  if (!REPORTED.has(metric.name)) {
+  const { name } = metric;
+  if (!isReported(name)) {
     return;
   }
   const rating =
@@ -24,9 +31,9 @@ export function reportWebVital(metric: Metric) {
       ? metric.rating
       : "needs-improvement";
   track("web_vital", {
-    name: metric.name as "CLS" | "FCP" | "INP" | "LCP" | "TTFB",
+    name,
     value:
-      metric.name === "CLS"
+      name === "CLS"
         ? Math.round(metric.value * 1000) / 1000
         : Math.round(metric.value),
     rating,

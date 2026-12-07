@@ -14,6 +14,8 @@ type RouteMessagesProps = {
   children: ReactNode;
 };
 
+const NONE: readonly string[] = [];
+
 /**
  * Sends the client components below only the catalogs of the modules they
  * belong to, on top of the `common` (+ public-route) set the locale layout
@@ -21,8 +23,8 @@ type RouteMessagesProps = {
  */
 export async function RouteMessages({
   locale,
-  routes = [],
-  namespaces = [],
+  routes = NONE,
+  namespaces = NONE,
   children,
 }: RouteMessagesProps) {
   const wanted = [...i18nNamespacesForRoutes(routes), ...namespaces];

@@ -1,0 +1,45 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "jsxSingleQuote": false,
+  "quoteProps": "as-needed",
+  "trailingComma": "all",
+  "bracketSpacing": true,
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "insertFinalNewline": true,
+  "proseWrap": "preserve",
+  "sortImports": {
+    "internalPattern": ["@/", "@app/", "@i18n/"],
+    "newlinesBetween": true,
+    "ignoreCase": true
+  },
+  "sortTailwindcss": {
+    "stylesheet": "./app/src/app/styles/globals.css",
+    "functions": ["cn", "cva"]
+  },
+  "sortPackageJson": { "sortScripts": false },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/.next/**",
+    "**/dist/**",
+    "**/dist-server/**",
+    "**/out/**",
+    "**/coverage/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
+    "**/.lighthouseci*/**",
+    "**/.unlighthouse/**",
+    "**/deployments/**",
+    "**/routeTree.gen.ts",
+    "**/next-env.d.ts",
+    "pnpm-lock.yaml",
+    "marketing/headers/**",
+    "app/lint/fixtures/**",
+    "shared/api/connect/generated/**"
+  ]
+}

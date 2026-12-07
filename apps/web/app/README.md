@@ -21,7 +21,7 @@ token and refreshes it transparently.
   [`src/instrumentation.ts`](src/instrumentation.ts) /
   [`src/instrumentation-client.ts`](src/instrumentation-client.ts) and every
   route segment's `error.tsx` + the root `global-error.tsx`
-- **Biome** for linting and formatting
+- **Oxlint** + **Oxfmt** for linting and formatting (config in `apps/web`, see [linting](../../../docs/content/web/linting.md))
 - **oauth4webapi** for the OpenID Connect sign-in (Authorization Code + PKCE as a backend-for-frontend; ZITADEL by default). See [Sign-in](#sign-in-oidc)
 - **Vitest** 5 with two projects: `unit` (Node) and `browser` (Vitest Browser Mode in real Chromium; Testing Library + the in-memory Connect `createRouterTransport`). No MSW or jsdom. Coverage thresholds are enforced
 - **Playwright** (Chromium, Firefox, WebKit, Pixel 7, iPhone 14) + axe for end-to-end, accessibility and responsive tests, against an in-memory mock of the API
@@ -150,10 +150,11 @@ Chrome/Edge ≥ 111, Firefox ≥ 128, Safari/iOS ≥ 16.4 (`browserslist` in
 ### Lint / format / typecheck
 
 ```bash
-pnpm lint             # biome check
-pnpm lint:fix         # biome check --write
-pnpm format           # biome format --write
+pnpm lint             # oxfmt --check . && oxlint --type-aware --deny-warnings .
+pnpm lint:fix         # oxfmt . && oxlint --type-aware --fix .
+pnpm format           # oxfmt .
 pnpm typecheck        # tsc --noEmit
+pnpm check:react      # React Doctor, offline
 ```
 
 Both run automatically as a Lefthook pre-commit hook, scoped to only fire

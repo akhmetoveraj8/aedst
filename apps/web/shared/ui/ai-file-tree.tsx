@@ -10,6 +10,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { cn } from "cn";
 import * as React from "react";
 
+import { hasContent } from "@/shared/lib/utils/has-content";
 import { withSlot } from "@/shared/lib/utils/with-slot";
 import {
   type AiFileTreeProps,
@@ -68,11 +69,16 @@ function AiFileTree({
   // setsize and posinset need to know the siblings, which only the DOM has
   // once the children are rendered; `level` comes from context (SSR-safe).
   // Also guarantees exactly one tab stop, even if the active item vanished.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs after every render on purpose (the DOM is the input); it sets state only while no item is tabbable, so it settles after one pass
   React.useLayoutEffect(() => {
     const tree = treeRef.current;
-    if (!tree) return;
+    if (!tree) {
+      return;
+    }
     const firstPath = annotateTreeItems(tree);
-    if (firstPath !== undefined) setActivePath(firstPath);
+    if (firstPath !== undefined) {
+      setActivePath(firstPath);
+    }
   });
 
   React.useEffect(() => {
@@ -81,21 +87,29 @@ function AiFileTree({
   }, []);
 
   const focus = (item: HTMLElement | null | undefined) => {
-    if (!item) return;
-    if (item.dataset.path !== undefined) setActivePath(item.dataset.path);
+    if (!item) {
+      return;
+    }
+    if (item.dataset["path"] !== undefined) {
+      setActivePath(item.dataset["path"]);
+    }
     item.focus();
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     onKeyDown?.(event);
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented) {
+      return;
+    }
     const handled = handleTreeKey(event, {
       focus,
       toggle,
       select: (path) => onSelect?.(path),
       typed: typed.current,
     });
-    if (handled) event.preventDefault();
+    if (handled) {
+      event.preventDefault();
+    }
   };
 
   const state = React.useMemo<FileTreeState>(
@@ -112,6 +126,7 @@ function AiFileTree({
 
   return (
     <FileTreeContext value={state}>
+      {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus -- roving tabindex (APG tree pattern): focus lives on the treeitems, never on the tree container */}
       <div
         ref={treeRef}
         role="tree"
@@ -124,8 +139,10 @@ function AiFileTree({
   );
 }
 
-interface AiFileTreeFolderProps
-  extends Omit<React.ComponentProps<"div">, "children"> {
+interface AiFileTreeFolderProps extends Omit<
+  React.ComponentProps<"div">,
+  "children"
+> {
   path: string;
   name: string;
   children?: React.ReactNode;
@@ -152,7 +169,7 @@ function AiFileTreeFolder({
       className={cn("flex flex-col", className)}
       {...props}
     >
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the tree (onKeyDown) */}
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard handled by the tree (onKeyDown) */}
       <div
         role="treeitem"
         data-slot="ai-file-tree-row"
@@ -190,8 +207,10 @@ function AiFileTreeFolder({
   );
 }
 
-interface AiFileTreeFileProps
-  extends Omit<React.ComponentProps<"div">, "children"> {
+interface AiFileTreeFileProps extends Omit<
+  React.ComponentProps<"div">,
+  "children"
+> {
   path: string;
   name: string;
   icon?: IconSvgElement;
@@ -220,7 +239,7 @@ function AiFileTreeFile({
       className={cn("flex items-center gap-1", className)}
       {...props}
     >
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled by the tree (onKeyDown) */}
+      {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard handled by the tree (onKeyDown) */}
       <div
         role="treeitem"
         data-slot="ai-file-tree-row"
@@ -243,13 +262,17 @@ function AiFileTreeFile({
         <AiFileTreeIcon icon={icon} />
         <AiFileTreeName>{name}</AiFileTreeName>
       </div>
-      {actions ? <AiFileTreeActions>{actions}</AiFileTreeActions> : null}
+      {hasContent(actions) ? (
+        <AiFileTreeActions>{actions}</AiFileTreeActions>
+      ) : null}
     </div>
   );
 }
 
-interface AiFileTreeIconProps
-  extends Omit<React.ComponentProps<typeof HugeiconsIcon>, "icon"> {
+interface AiFileTreeIconProps extends Omit<
+  React.ComponentProps<typeof HugeiconsIcon>,
+  "icon"
+> {
   icon: IconSvgElement;
 }
 

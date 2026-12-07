@@ -23,8 +23,7 @@ const adminTableFeatures = tableFeatures({});
 
 export type AdminColumn<TData extends RowData> = ColumnDef<
   typeof adminTableFeatures,
-  TData,
-  unknown
+  TData
 >;
 
 const EMPTY: never[] = [];
@@ -47,7 +46,7 @@ export function DataTable<TData extends RowData>({
   onNext,
 }: {
   label: string;
-  columns: AdminColumn<TData>[];
+  columns: Array<AdminColumn<TData>>;
   data: TData[] | undefined;
   isLoading: boolean;
   emptyText: string;
@@ -69,7 +68,7 @@ export function DataTable<TData extends RowData>({
       {/* Scrollable region: focusable so keyboard users can scroll it. */}
       <section
         aria-label={label}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard reachable
         tabIndex={0}
         className="overflow-x-auto rounded-md border focus-visible:ring-2 focus-visible:ring-ring"
       >

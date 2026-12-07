@@ -1,5 +1,4 @@
 import "server-only";
-
 import type {
   DescMessage,
   DescMethodUnary,
@@ -28,17 +27,17 @@ export function createRpcPrefetcher() {
 
   return {
     /**
-     * A failed prefetch is deliberately swallowed (`prefetchQuery` never
-     * throws): it is simply absent from the dehydrated state, and the client
+     * A failed prefetch is deliberately swallowed (`query()` rejects and the
+     * rejection is caught here): it is simply absent from the dehydrated state, and the client
      * refetches and renders its own error/unauthenticated handling.
      */
     async prefetch<I extends DescMessage, O extends DescMessage>(
       schema: DescMethodUnary<I, O>,
       input: MessageInitShape<I>,
     ): Promise<void> {
-      await queryClient.prefetchQuery(
-        createQueryOptions(schema, input, { transport }),
-      );
+      await queryClient
+        .query(createQueryOptions(schema, input, { transport }))
+        .catch(() => undefined);
     },
     dehydrate: () => dehydrate(queryClient),
   };

@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 
 import { PRIORITY_KEYS } from "@/modules/tasks/lib/labels";
 import { useQueuedTasks } from "@/modules/tasks/lib/use-task-writes";
-import type { TaskPriority } from "@/shared/api/connect/generated/aedst/tasks/v1/tasks_pb";
 import { useOutbox } from "@/shared/lib/outbox/outbox-provider";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
@@ -29,12 +28,12 @@ export function PendingTasks() {
       aria-labelledby="pending-tasks-title"
       className="flex flex-col gap-2"
     >
-      <h2 id="pending-tasks-title" className="font-medium text-sm">
+      <h2 id="pending-tasks-title" className="text-sm font-medium">
         {t("queuedTitle")}
       </h2>
       <ul className="flex flex-col gap-2">
         {creates.map(({ id, status, payload }) => {
-          const priorityKey = PRIORITY_KEYS[payload.priority as TaskPriority];
+          const priorityKey = PRIORITY_KEYS[payload.priority];
           return (
             <li
               key={id}
@@ -42,7 +41,7 @@ export function PendingTasks() {
             >
               <div className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{payload.title}</span>
-                <span className="text-muted-foreground text-xs">
+                <span className="text-xs text-muted-foreground">
                   {priorityKey ? tPriority(priorityKey) : ""}
                   {status === "pending" ? ` · ${t("queuedHint")}` : ""}
                 </span>

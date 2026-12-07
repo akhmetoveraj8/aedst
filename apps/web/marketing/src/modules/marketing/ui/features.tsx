@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
+
 import type { Locale } from "@/shared/i18n/locales";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
+
 import { featureKeys } from "../lib/content-keys";
 
 export async function Features({ locale }: { locale: Locale }) {
@@ -15,7 +17,7 @@ export async function Features({ locale }: { locale: Locale }) {
       <div className="mx-auto mb-10 max-w-2xl text-center">
         <h2
           id="features-title"
-          className="font-semibold text-3xl tracking-tight"
+          className="text-3xl font-semibold tracking-tight"
         >
           {t("title")}
         </h2>

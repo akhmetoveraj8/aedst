@@ -62,7 +62,7 @@ describe("AuditLog", () => {
 
 describe("BroadcastForm", () => {
   it("validates like the proto, then sends to everyone", async () => {
-    const sent: { userId: string; title: string; link: string }[] = [];
+    const sent: Array<{ userId: string; title: string; link: string }> = [];
     backend.use(
       rpc(AdminService.method.broadcastNotification, (input) => {
         sent.push({

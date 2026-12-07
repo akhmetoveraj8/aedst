@@ -5,6 +5,7 @@ import {
   REFRESH_COOKIE,
 } from "@/shared/lib/auth/session-cookies";
 import { applySessionCookieAction, proxyRpc } from "@/shared/lib/bff/rpc-proxy";
+
 import { errorFields } from "../logger";
 import { cookieJar, readCookie, requestCookies } from "../session";
 import type { AppBindings, AppDeps } from "../types";
@@ -52,10 +53,8 @@ export function rpcRoutes({ env, auth, logger, fetch: doFetch }: AppDeps) {
       },
     );
     applySessionCookieAction(cookieJar(c), cookies, requestCookies(c));
-    return c.newResponse(response.body, {
-      status: response.status as 200,
-      headers: response.headers,
-    });
+    // The upstream Response is the init: Hono copies its status and headers.
+    return c.newResponse(response.body, response);
   });
 
   return app;

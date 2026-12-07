@@ -1,4 +1,4 @@
-//// run: biome
+//// run: lint
 //// expect: pass
 //// file: src/modules/tasks/lib/local-schema.ts
 import * as z from "zod/mini";

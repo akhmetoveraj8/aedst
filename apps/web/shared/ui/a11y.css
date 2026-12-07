@@ -21,17 +21,11 @@
   *,
   ::before,
   ::after {
-    /* biome-ignore lint/complexity/noImportantStyles: must beat every component utility */
     animation-duration: 0.01ms !important;
-    /* biome-ignore lint/complexity/noImportantStyles: must beat every component utility */
     animation-delay: 0s !important;
-    /* biome-ignore lint/complexity/noImportantStyles: must beat every component utility */
     animation-iteration-count: 1 !important;
-    /* biome-ignore lint/complexity/noImportantStyles: must beat every component utility */
     transition-duration: 0.01ms !important;
-    /* biome-ignore lint/complexity/noImportantStyles: must beat every component utility */
     transition-delay: 0s !important;
-    /* biome-ignore lint/complexity/noImportantStyles: must beat every component utility */
     scroll-behavior: auto !important;
   }
 }

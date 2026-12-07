@@ -35,20 +35,21 @@ const pending = new Map<Locale, Promise<void>>();
  * component suspended on it must not retry forever.
  */
 export function loadDateLocale(locale: Locale): Promise<void> {
-  if (loaded.has(locale)) {
+  if (locale === "en" || loaded.has(locale)) {
     return Promise.resolve();
   }
   let promise = pending.get(locale);
   if (!promise) {
-    promise = LOADERS[locale as Exclude<Locale, "en">]()
-      .catch(() => enUS)
-      .then((data) => {
-        loaded.set(locale, data);
-        pending.delete(locale);
-      });
+    promise = fetchDateLocale(locale);
     pending.set(locale, promise);
   }
   return promise;
+}
+
+async function fetchDateLocale(locale: Exclude<Locale, "en">): Promise<void> {
+  const data = await LOADERS[locale]().catch(() => enUS);
+  loaded.set(locale, data);
+  pending.delete(locale);
 }
 
 /**

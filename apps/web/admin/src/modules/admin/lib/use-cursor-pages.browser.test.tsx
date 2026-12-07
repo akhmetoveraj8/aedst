@@ -1,17 +1,16 @@
 import { act, renderHook } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import { createElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { useCursorPages } from "@/modules/admin/lib/use-cursor-pages";
 
 function wrapperFor(searchParams = "") {
-  return ({ children }: { children: ReactNode }) =>
-    createElement(NuqsTestingAdapter, {
-      hasMemory: true,
-      searchParams,
-      children,
-    });
+  return ({ children }: { children: ReactNode }) => (
+    <NuqsTestingAdapter hasMemory searchParams={searchParams}>
+      {children}
+    </NuqsTestingAdapter>
+  );
 }
 
 describe("useCursorPages", () => {

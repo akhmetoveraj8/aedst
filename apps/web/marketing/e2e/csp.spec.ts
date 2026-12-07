@@ -29,10 +29,10 @@ for (const locale of LOCALES) {
       const context = await browser.newContext({ colorScheme: "dark" });
       const page = await context.newPage();
       await page.addInitScript(() => {
-        // biome-ignore lint/suspicious/noExplicitAny: a test probe on window
+        // oxlint-disable-next-line typescript/no-explicit-any -- a test probe on window
         (window as any).__cspViolations = [];
         document.addEventListener("securitypolicyviolation", (event) => {
-          // biome-ignore lint/suspicious/noExplicitAny: a test probe on window
+          // oxlint-disable-next-line typescript/no-explicit-any -- a test probe on window
           (window as any).__cspViolations.push(
             `${event.violatedDirective} ${event.blockedURI}`,
           );
@@ -59,13 +59,13 @@ for (const locale of LOCALES) {
       expect(csp).toContain("object-src 'none'");
       expect(csp).toContain("frame-ancestors 'none'");
 
-      await page.waitForLoadState("networkidle");
+      await page.waitForLoadState("load");
       // The inline theme script sets this before first paint, in dark mode.
       await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 
       expect(
         await page.evaluate(
-          // biome-ignore lint/suspicious/noExplicitAny: a test probe on window
+          // oxlint-disable-next-line typescript/no-explicit-any -- a test probe on window
           () => (window as any).__cspViolations as string[],
         ),
       ).toEqual([]);

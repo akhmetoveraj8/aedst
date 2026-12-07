@@ -1,8 +1,8 @@
 import "server-only";
-
 import type { Interceptor } from "@connectrpc/connect";
 import { addStaticKeyToTransport } from "@connectrpc/connect-query";
 import { createConnectTransport } from "@connectrpc/connect-web";
+
 import { TRANSPORT_STATIC_KEY } from "@/shared/api/connect/transport-key";
 import { serverEnv } from "@/shared/env/server";
 import { getAccessToken } from "@/shared/lib/auth/session";
@@ -22,7 +22,7 @@ const bearerFromSession: Interceptor = (next) => async (req) => {
   if (token) {
     req.header.set("Authorization", `Bearer ${token}`);
   }
-  return await next(req);
+  return next(req);
 };
 
 /**

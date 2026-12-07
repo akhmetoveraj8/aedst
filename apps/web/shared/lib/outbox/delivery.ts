@@ -57,6 +57,7 @@ export function startDelivery(
       timer = undefined;
     }
     const result = await outbox.run().catch(() => "retry" as const);
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- `stopped` is set by stop() from another task while run() is awaited; the narrowing from the check above does not survive the await
     if (stopped) {
       return;
     }

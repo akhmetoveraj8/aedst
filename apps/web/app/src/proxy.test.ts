@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { refreshSession } from "@/shared/lib/auth/refresh-session";
 import { getServerCapabilities } from "@/shared/lib/capabilities/server";
 import { fakeJwt } from "@/test/jwt";
+
 import proxy from "./proxy";
 
 // The refresh grant itself is covered by refresh-session.test.ts; here only
@@ -176,7 +177,7 @@ describe("proxy: session refresh", () => {
     );
 
     expect(response.headers.get("location")).toBeNull();
-    expect(sessionCookies(response).length).toBe(2);
+    expect(sessionCookies(response)).toHaveLength(2);
   });
 
   it("ends the session when the refresh token is rejected", async () => {
@@ -189,7 +190,7 @@ describe("proxy: session refresh", () => {
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toContain("/en?next=");
     const cleared = sessionCookies(response);
-    expect(cleared.length).toBe(3);
+    expect(cleared).toHaveLength(3);
     for (const cookie of cleared) {
       expect(cookie).toMatch(/Max-Age=0/i);
     }

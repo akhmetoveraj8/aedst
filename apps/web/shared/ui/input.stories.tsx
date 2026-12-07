@@ -107,7 +107,9 @@ export const TouchMinHeightRule: Story = {
         }
       }
     };
-    for (const sheet of Array.from(document.styleSheets)) walk(sheet.cssRules);
+    for (const sheet of Array.from(document.styleSheets)) {
+      walk(sheet.cssRules);
+    }
     await expect(found).toHaveLength(1);
     await expect(found[0]).toContain("11");
   },

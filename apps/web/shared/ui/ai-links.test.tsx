@@ -34,7 +34,7 @@ describe("links built from props", () => {
         </AiSourcesContent>
       </AiSources>,
     );
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("Evil")).toBeInTheDocument();
   });
 
@@ -42,9 +42,9 @@ describe("links built from props", () => {
     const { rerender } = render(
       <AiInlineCitationSource url={HOSTILE} title="Evil" />,
     );
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
     rerender(<AiInlineCitationSource url="data:text/html,x" title="Evil" />);
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
     rerender(<AiInlineCitationSource url="https://example.com" title="Ok" />);
     expect(screen.getByRole("link")).toHaveAttribute(
       "rel",
@@ -65,6 +65,6 @@ describe("links built from props", () => {
         copiedLabel="copied"
       />,
     );
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });

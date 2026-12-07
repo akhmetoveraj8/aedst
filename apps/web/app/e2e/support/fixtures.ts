@@ -89,7 +89,7 @@ export const test = base.extend<Fixtures>({
     }
     await use(context);
   },
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright fixtures require destructuring
+  // oxlint-disable-next-line eslint/no-empty-pattern -- Playwright fixtures require destructuring
   user: async ({}, use, testInfo) => {
     counter += 1;
     const email = `e2e-${testInfo.workerIndex}-${counter}-${Date.now()}@example.com`;

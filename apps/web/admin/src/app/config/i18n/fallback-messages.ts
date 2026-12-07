@@ -60,7 +60,7 @@ export const fallbackMessages: Record<Locale, FallbackMessages> = {
 };
 
 function isLocale(value: string | undefined): value is Locale {
-  return locales.includes(value as Locale);
+  return locales.some((locale) => locale === value);
 }
 
 /**

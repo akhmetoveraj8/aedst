@@ -21,7 +21,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  render: (args) => {
+  render: function Render(args) {
     const [value, setValue] = useState(args.value);
     return <LocaleSelect {...args} value={value} onValueChange={setValue} />;
   },

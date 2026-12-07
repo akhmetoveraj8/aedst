@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { describe, expect, it } from "vitest";
+
 import { ExtendMessages } from "@/app/providers/extend-messages";
 
 function Probe() {

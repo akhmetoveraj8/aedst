@@ -14,7 +14,7 @@ import { protovalidateResolver } from "./protovalidate-resolver";
 type TaskValues = {
   title: string;
   description: string;
-  priority: number;
+  priority: TaskPriority;
   dueDate: string;
 };
 
@@ -66,7 +66,8 @@ describe("protovalidateResolver", () => {
       options,
     );
     const undefinedValue = await resolveTask(
-      { ...validTask, priority: 99 },
+      // oxlint-disable-next-line typescript/no-unsafe-enum-assignment -- deliberately outside the enum: proto3 enums are open and the rule must reject it
+      { ...validTask, priority: 99 as TaskPriority },
       undefined,
       options,
     );
@@ -116,7 +117,6 @@ describe("protovalidateResolver omit", () => {
       toMessage: (values) => ({ reason: values.reason }),
       omit: ["id"],
     });
-    const options = { fields: {}, shouldUseNativeValidation: false };
 
     const ok = await resolve({ reason: "because" }, undefined, options);
     expect(ok.errors).toEqual({});

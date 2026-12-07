@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach, expect, vi } from "vitest";
+import { afterEach, vi } from "vitest";
+
 import { routerMock } from "./src/test/mocks/navigation";
 import { backend } from "./src/test/mocks/transport";
 
@@ -13,7 +14,7 @@ configure({ asyncUtilTimeout: 3_000 });
 
 // The navigation seam needs a mounted TanStack router; swap it for a spy-able stub.
 vi.mock("@/shared/i18n/navigation", async () => {
-  return await import("./src/test/mocks/navigation");
+  return import("./src/test/mocks/navigation");
 });
 
 afterEach(() => {
@@ -27,5 +28,9 @@ afterEach(() => {
   // that a test failure instead of a silent error state in the component.
   const unhandled = [...backend.unhandled];
   backend.reset();
-  expect(unhandled, "RPCs called without a declared mock").toEqual([]);
+  if (unhandled.length > 0) {
+    throw new Error(
+      `RPCs called without a declared mock: ${unhandled.join(", ")}`,
+    );
+  }
 });

@@ -130,19 +130,19 @@ describe("NotificationsInbox", () => {
       renderWithProviders(<NotificationsInbox />);
 
       const first = await screen.findByRole("button", {
-        name: /Notification 1(?![0-9])/,
+        name: /Notification 1(?!\d)/,
       });
       first.focus();
       await userEvent.keyboard("{ArrowDown}");
       await waitFor(() =>
         expect(
-          screen.getByRole("button", { name: /Notification 2(?![0-9])/ }),
+          screen.getByRole("button", { name: /Notification 2(?!\d)/ }),
         ).toHaveFocus(),
       );
       await userEvent.keyboard("{End}");
       await waitFor(() =>
         expect(
-          screen.getByRole("button", { name: /Notification 50(?![0-9])/ }),
+          screen.getByRole("button", { name: /Notification 50(?!\d)/ }),
         ).toHaveFocus(),
       );
     });

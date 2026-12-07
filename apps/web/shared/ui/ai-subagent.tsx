@@ -19,11 +19,10 @@ function AiSubagent(props: React.ComponentProps<typeof AiChainOfThought>) {
   return <AiChainOfThought data-slot="ai-subagent" {...props} />;
 }
 
-interface AiSubagentTriggerProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtHeader>,
-    "children"
-  > {
+interface AiSubagentTriggerProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtHeader>,
+  "children"
+> {
   /** "Running the research agent" while it works, "Ran the research agent" when done. */
   title: string;
   icon?: IconSvgElement;

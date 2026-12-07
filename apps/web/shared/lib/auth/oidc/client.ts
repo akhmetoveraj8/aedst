@@ -1,8 +1,8 @@
 import "server-only";
-
 import * as oauth from "oauth4webapi";
 
 import type { OidcConfig } from "@/shared/lib/auth/oidc/config";
+import { isRecord } from "@/shared/lib/utils/is-record";
 
 /** Injection point for tests; production uses the global `fetch`. */
 export type OidcDeps = { fetch?: typeof fetch };
@@ -35,6 +35,7 @@ export function httpOptions(config: OidcConfig, deps: OidcDeps = {}) {
   const customFetch = deps.fetch;
   return {
     signal: () => AbortSignal.timeout(HTTP_TIMEOUT_MS),
+    // oxlint-disable-next-line typescript/no-deprecated -- the deprecation only flags it as dev-only; config.allowInsecureHttp is true only for a loopback issuer (oidc/config.ts), never a remote one
     [oauth.allowInsecureRequests]: config.allowInsecureHttp,
     ...(customFetch
       ? {
@@ -94,7 +95,7 @@ function idTokenAlgorithm(idToken: string): string | undefined {
     const header: unknown = JSON.parse(
       Buffer.from(idToken.split(".")[0] ?? "", "base64url").toString(),
     );
-    const alg = (header as { alg?: unknown } | null)?.alg;
+    const alg = isRecord(header) ? header["alg"] : undefined;
     return typeof alg === "string" ? alg : undefined;
   } catch {
     return undefined;
@@ -115,8 +116,8 @@ export async function clientForIdToken(
   const client = oidcClient(config);
   let idToken: unknown;
   try {
-    idToken = ((await response.clone().json()) as { id_token?: unknown })
-      ?.id_token;
+    const body: unknown = await response.clone().json();
+    idToken = isRecord(body) ? body["id_token"] : undefined;
   } catch {
     return client; // the library reports a malformed body itself
   }
@@ -144,11 +145,14 @@ export async function clientForIdToken(
  */
 export async function verifyIdTokenSignature(
   config: OidcConfig,
-  server: oauth.AuthorizationServer,
-  response: Response,
-  tokens: Pick<oauth.TokenEndpointResponse, "id_token">,
+  exchange: {
+    server: oauth.AuthorizationServer;
+    response: Response;
+    tokens: Pick<oauth.TokenEndpointResponse, "id_token">;
+  },
   deps?: OidcDeps,
 ): Promise<void> {
+  const { server, response, tokens } = exchange;
   if (!tokens.id_token) {
     return;
   }

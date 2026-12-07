@@ -1,4 +1,1 @@
-export {
-  FaqSection,
-  getFaqEntries,
-} from "@/modules/marketing/ui/faq-section";
+export { FaqSection, getFaqEntries } from "@/modules/marketing/ui/faq-section";

@@ -8,6 +8,24 @@ function thumbLabel(label: string | undefined, index: number, count: number) {
   return `${label} ${index + 1}`;
 }
 
+/** One thumb per value: the controlled value, else the default, else a range. */
+function thumbValues(
+  value: SliderPrimitive.Root.Props["value"],
+  defaultValue: SliderPrimitive.Root.Props["defaultValue"],
+  range: readonly number[],
+): readonly number[] {
+  if (isNumberList(value)) {
+    return value;
+  }
+  return isNumberList(defaultValue) ? defaultValue : range;
+}
+
+function isNumberList(value: unknown): value is readonly number[] {
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === "number")
+  );
+}
+
 function Slider({
   className,
   defaultValue,
@@ -17,11 +35,7 @@ function Slider({
   "aria-label": ariaLabel,
   ...props
 }: SliderPrimitive.Root.Props) {
-  const _values = Array.isArray(value)
-    ? value
-    : Array.isArray(defaultValue)
-      ? defaultValue
-      : [min, max];
+  const _values = thumbValues(value, defaultValue, [min, max]);
 
   return (
     <SliderPrimitive.Root
@@ -49,7 +63,7 @@ function Slider({
             data-slot="slider-thumb"
             key={index}
             getAriaLabel={() => thumbLabel(ariaLabel, index, _values.length)}
-            className="touch-target relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring transition-[color,box-shadow] motion-reduce:transition-none select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
+            className="touch-target relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
           />
         ))}
       </SliderPrimitive.Control>

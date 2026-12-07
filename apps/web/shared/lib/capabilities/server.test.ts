@@ -43,7 +43,7 @@ describe("getServerCapabilities", () => {
       getServerCapabilities(t0),
       getServerCapabilities(t0),
     ]);
-    expect(a?.features.search?.enabled).toBe(false);
+    expect(a?.features["search"]?.enabled).toBe(false);
     expect(b).toBe(a);
     await getServerCapabilities(Date.now());
     expect(calls).toBe(1);
@@ -55,7 +55,7 @@ describe("getServerCapabilities", () => {
     vi.setSystemTime(Date.now() + CAPABILITIES_TTL_MS + 1);
     failing = true;
     const stale = await getServerCapabilities(Date.now());
-    expect(stale?.features.search?.enabled).toBe(false);
+    expect(stale?.features["search"]?.enabled).toBe(false);
     expect(calls).toBe(2);
     await getServerCapabilities(Date.now() + FAILURE_BACKOFF_MS / 2);
     expect(calls).toBe(2);

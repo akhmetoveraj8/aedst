@@ -24,6 +24,11 @@ export const PRIORITY_KEYS: Record<
   [TaskPriority.URGENT]: "urgent",
 };
 
+/** A priority this client knows (a queued payload is untrusted JSON). */
+export function isTaskPriority(value: unknown): value is TaskPriority {
+  return typeof value === "number" && Object.hasOwn(PRIORITY_KEYS, value);
+}
+
 export const ALL_STATUSES = [
   TaskStatus.TODO,
   TaskStatus.IN_PROGRESS,

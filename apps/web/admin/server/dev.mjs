@@ -4,7 +4,9 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+
 import { context } from "esbuild";
+import viteManifest from "vite/package.json" with { type: "json" };
 
 import { bundleOptions } from "./bundle-options.mjs";
 
@@ -26,8 +28,10 @@ if (withVite) {
   // Run Vite's own JS entry with this Node binary: no shell and no
   // platform-specific .cmd shim, so it behaves the same on Windows and Unix.
   const require = createRequire(import.meta.url);
-  const vitePackage = require.resolve("vite/package.json");
-  const viteBin = join(dirname(vitePackage), require(vitePackage).bin.vite);
+  const viteBin = join(
+    dirname(require.resolve("vite/package.json")),
+    viteManifest.bin.vite,
+  );
   children.push(spawn(process.execPath, [viteBin], { stdio: "inherit" }));
 }
 

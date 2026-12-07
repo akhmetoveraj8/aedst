@@ -22,11 +22,8 @@
 // AEDST_WEB_ROOT points it at another tree (`pnpm check:selftest`).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const rootDir =
-  process.env.AEDST_WEB_ROOT ??
-  dirname(dirname(fileURLToPath(import.meta.url)));
+const rootDir = process.env.AEDST_WEB_ROOT ?? dirname(import.meta.dirname);
 const webDir = join(rootDir, "..");
 
 /** `file` is relative to apps/web; `rule` is 1, 2 or 3 (see above). */
@@ -47,7 +44,7 @@ const OWNERS = [
 const ZOD_IMPORT = /from\s+["']zod(?:\/[\w-]+)?["']/;
 const PV_RESOLVER = /\bprotovalidateResolver\b/;
 const SCHEMA_RESOLVER = /\bstandardSchemaResolver\b/;
-const USE_FORM = /\buseForm\s*(?:<[^>(]*>)?\s*\(/g;
+const USE_FORM = /\buseForm\s*(?:(?:<[^>(]*>)\s*)?\(/g;
 const HELPER =
   /\b(?:function\s+|const\s+|let\s+)(validate[A-Z]\w*|isValid[A-Z]\w*|isEmail\w*|isPhone\w*|isUrl\w*|is[A-Z]\w*Valid)\b|\b(?:const|let)\s+([A-Z][A-Z0-9_]*(?:REGEX|PATTERN|_RE))\b/;
 
@@ -79,6 +76,16 @@ function callArguments(text, open) {
     }
   }
   return text.slice(open);
+}
+
+// How many useForm() calls in `text` pass no resolver.
+function countUseFormsWithoutResolver(text) {
+  return [...text.matchAll(USE_FORM)].filter(
+    (match) =>
+      !/\bresolver\s*[:,}]/.test(
+        callArguments(text, match.index + match[0].length - 1),
+      ),
+  ).length;
 }
 
 const allowed = (file, rule) =>
@@ -124,15 +131,18 @@ for (const root of roots) {
       );
     }
 
-    if (file !== "shared/ui/form.tsx" && !owner) {
-      for (const match of text.matchAll(USE_FORM)) {
-        const args = callArguments(text, match.index + match[0].length - 1);
-        if (!/\bresolver\s*[:,}]/.test(args) && !allowed(file, 2)) {
-          offenders.push(
+    const missingResolver =
+      file === "shared/ui/form.tsx" || owner
+        ? 0
+        : countUseFormsWithoutResolver(text);
+    if (missingResolver > 0 && !allowed(file, 2)) {
+      offenders.push(
+        ...Array.from(
+          { length: missingResolver },
+          () =>
             `${file}: useForm() without resolver (rule 2: pass protovalidateResolver; React Hook Form holds state, not rules)`,
-          );
-        }
-      }
+        ),
+      );
     }
 
     if (!owner) {

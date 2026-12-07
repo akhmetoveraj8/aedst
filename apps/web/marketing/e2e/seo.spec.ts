@@ -70,7 +70,11 @@ for (const locale of LOCALES) {
           new URL(pagePath("en", pathname), canonicalUrl.origin).toString(),
         ],
       ];
-      expect(alternates.toSorted()).toEqual(expected.toSorted());
+      const byHreflang = (a: string[], b: string[]) =>
+        String(a[0]).localeCompare(String(b[0]));
+      expect(alternates.toSorted(byHreflang)).toEqual(
+        expected.toSorted(byHreflang),
+      );
 
       // og:url is the canonical of THIS page, not of the locale root.
       await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(

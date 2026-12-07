@@ -47,16 +47,16 @@ export function putToStorage({
     for (const [name, value] of Object.entries(headers)) {
       xhr.setRequestHeader(name, value);
     }
-    xhr.upload.onprogress = (event) => {
+    xhr.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable && event.total > 0) {
         onProgress?.(event.loaded / event.total);
       }
-    };
+    });
     const onAbort = () => xhr.abort();
     signal?.addEventListener("abort", onAbort, { once: true });
     const cleanup = () => signal?.removeEventListener("abort", onAbort);
 
-    xhr.onload = () => {
+    xhr.addEventListener("load", () => {
       cleanup();
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress?.(1);
@@ -72,15 +72,15 @@ export function putToStorage({
           retryable,
         ),
       );
-    };
-    xhr.onerror = () => {
+    });
+    xhr.addEventListener("error", () => {
       cleanup();
       reject(new UploadError("network error during upload", 0, true));
-    };
-    xhr.onabort = () => {
+    });
+    xhr.addEventListener("abort", () => {
       cleanup();
       reject(new DOMException("upload cancelled", "AbortError"));
-    };
+    });
     xhr.send(body);
   });
 }

@@ -1,5 +1,7 @@
 import { getTranslations } from "next-intl/server";
+
 import type { Locale } from "@/shared/i18n/locales";
+
 import { faqKeys } from "../lib/content-keys";
 import { FaqAccordion } from "./faq-accordion";
 
@@ -27,7 +29,7 @@ export async function FaqSection({ locale }: { locale: Locale }) {
     >
       <h2
         id="faq-title"
-        className="mb-8 text-center font-semibold text-3xl tracking-tight"
+        className="mb-8 text-center text-3xl font-semibold tracking-tight"
       >
         {t("title")}
       </h2>

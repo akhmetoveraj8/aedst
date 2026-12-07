@@ -23,7 +23,7 @@ export function TaskListRow({ task }: { task: Task }) {
         <div className="flex min-w-0 flex-col gap-1">
           <span className="truncate font-medium">{task.title}</span>
           {task.dueDate && (
-            <span className="text-muted-foreground text-xs">
+            <span className="text-xs text-muted-foreground">
               {t("due", {
                 date: formatDate(timestampDate(task.dueDate), locale),
               })}

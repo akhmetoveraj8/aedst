@@ -10,8 +10,7 @@ export function JsonLd({ data }: { data: Record<string, unknown> }) {
       type="application/ld+json"
       // biome-ignore lint/security/noDangerouslySetInnerHtml: serialized JSON with `<` escaped
       dangerouslySetInnerHTML={{
-        // biome-ignore lint/style/useNamingConvention: key mandated by React
-        __html: JSON.stringify(data).replace(/</g, "\\u003c"),
+        __html: JSON.stringify(data).replaceAll("<", "\\u003c"),
       }}
     />
   );

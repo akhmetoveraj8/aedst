@@ -45,12 +45,12 @@ function LineTokens({
 interface CodeBlockProps extends Omit<React.ComponentProps<"div">, "children"> {
   code: string;
   /** Shown in the header, always left-to-right. */
-  filename?: string;
+  filename?: string | undefined;
   /**
    * Language label for the header (also passed as `data-language`). A known
    * name or alias ("TypeScript", "ts", "bash") also selects the grammar.
    */
-  language?: string;
+  language?: string | undefined;
   /** Turns the built-in highlighting off (the code stays plain text). */
   disableHighlight?: boolean;
   showLineNumbers?: boolean;
@@ -58,11 +58,11 @@ interface CodeBlockProps extends Omit<React.ComponentProps<"div">, "children"> {
   highlightLines?: readonly number[];
   defaultWrap?: boolean;
   /** Accessible name of the wrap toggle; the toggle is hidden without it. */
-  wrapLabel?: string;
+  wrapLabel?: string | undefined;
   /** Accessible name of the copy button; the button is hidden without it. */
-  copyLabel?: string;
+  copyLabel?: string | undefined;
   /** Announced once the code is on the clipboard. */
-  copiedLabel?: string;
+  copiedLabel?: string | undefined;
   /** The clipboard write was refused (permissions, insecure context). */
   onCopyError?: (error: unknown) => void;
   /**
@@ -107,7 +107,7 @@ function CodeBlock({
 
   React.useEffect(() => {
     if (!copied) {
-      return;
+      return undefined;
     }
     const timer = setTimeout(() => setCopied(false), COPIED_RESET_MS);
     return () => clearTimeout(timer);
@@ -131,7 +131,9 @@ function CodeBlock({
       tokens: tokensForLine(highlighted, index, text),
     }));
   const emphasized = new Set(highlightLines);
-  const hasHeader = Boolean(filename || language || wrapLabel || copyLabel);
+  const hasHeader = [filename, language, wrapLabel, copyLabel].some(
+    (part) => part !== undefined && part !== "",
+  );
 
   return (
     <div
@@ -188,7 +190,7 @@ function CodeBlock({
       ) : null}
       <pre
         dir="ltr"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region must be keyboard reachable
         tabIndex={0}
         data-wrap={wrap}
         className="overflow-x-auto py-3 font-mono text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset data-[wrap=true]:wrap-anywhere data-[wrap=true]:whitespace-pre-wrap"

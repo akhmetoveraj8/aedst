@@ -1,5 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  disableAnalytics,
+  enableAnalytics,
+  identifyUser,
+  isTrackingBlockedByBrowser,
+  readFeatureFlag,
+  resetAnalyticsForTests,
+  sanitizeEvent,
+  toPostHogUiHost,
+  track,
+} from "@/shared/lib/analytics/analytics";
+
 const posthog = vi.hoisted(() => ({
   init: vi.fn(),
   onFeatureFlags: vi.fn(),
@@ -17,18 +29,6 @@ const env = vi.hoisted(() => ({
   NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com",
 }));
 vi.mock("@/shared/env/client", () => ({ clientEnv: env }));
-
-import {
-  disableAnalytics,
-  enableAnalytics,
-  identifyUser,
-  isTrackingBlockedByBrowser,
-  readFeatureFlag,
-  resetAnalyticsForTests,
-  sanitizeEvent,
-  toPostHogUiHost,
-  track,
-} from "@/shared/lib/analytics/analytics";
 
 beforeEach(() => {
   resetAnalyticsForTests();
@@ -53,7 +53,7 @@ describe("analytics gates", () => {
   });
 
   it("respects Do Not Track and Global Privacy Control", async () => {
-    vi.stubGlobal("navigator", { ...navigator, globalPrivacyControl: true });
+    vi.stubGlobal("navigator", { globalPrivacyControl: true });
     expect(isTrackingBlockedByBrowser()).toBe(true);
     expect(await enableAnalytics()).toBeNull();
     expect(posthog.init).not.toHaveBeenCalled();

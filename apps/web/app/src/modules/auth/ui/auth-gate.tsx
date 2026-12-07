@@ -34,11 +34,11 @@ export function AuthGate({
 
   return (
     <section className="flex w-full max-w-sm flex-col gap-3">
-      <h2 className="font-medium text-lg">{t("title")}</h2>
-      <p className="text-muted-foreground text-sm">{t("description")}</p>
+      <h2 className="text-lg font-medium">{t("title")}</h2>
+      <p className="text-sm text-muted-foreground">{t("description")}</p>
 
       {error && (
-        <p role="alert" className="text-destructive text-sm">
+        <p role="alert" className="text-sm text-destructive">
           {t(`errors.${error}`)}
         </p>
       )}
@@ -48,7 +48,7 @@ export function AuthGate({
         {t("submit")}
       </a>
 
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-muted-foreground">
         {t("switchPrompt")}{" "}
         <a
           href={loginHref(redirectTo, true)}

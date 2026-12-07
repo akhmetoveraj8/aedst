@@ -17,10 +17,7 @@ export {
   tierKeys,
 } from "@/modules/marketing/lib/content-keys";
 export { CtaSection } from "@/modules/marketing/ui/cta-section";
-export {
-  FaqSection,
-  getFaqEntries,
-} from "@/modules/marketing/ui/faq-section";
+export { FaqSection, getFaqEntries } from "@/modules/marketing/ui/faq-section";
 export { Features } from "@/modules/marketing/ui/features";
 export { Hero } from "@/modules/marketing/ui/hero";
 export { HowItWorks } from "@/modules/marketing/ui/how-it-works";

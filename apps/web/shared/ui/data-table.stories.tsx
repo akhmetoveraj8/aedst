@@ -15,7 +15,7 @@ const payments: Payment[] = [
   { id: "p3", email: "monserrat@example.com", status: "Paid", amount: 837 },
 ];
 
-const columns: DataTableColumn<Payment>[] = [
+const columns: Array<DataTableColumn<Payment>> = [
   { accessorKey: "email", header: "Email" },
   { accessorKey: "status", header: "Status", enableSorting: false },
   { accessorKey: "amount", header: "Amount" },

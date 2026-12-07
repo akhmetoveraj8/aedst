@@ -136,8 +136,10 @@ function AiTerminalActions({
   );
 }
 
-interface AiTerminalClearButtonProps
-  extends Omit<React.ComponentProps<typeof Button>, "children" | "onClick"> {
+interface AiTerminalClearButtonProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  "children" | "onClick"
+> {
   /** Accessible name, e.g. "Clear output". */
   label: string;
 }
@@ -166,11 +168,10 @@ function AiTerminalClearButton({
   );
 }
 
-interface AiTerminalContentProps
-  extends Omit<
-    React.ComponentProps<typeof AiChainOfThoughtContent>,
-    "children"
-  > {
+interface AiTerminalContentProps extends Omit<
+  React.ComponentProps<typeof AiChainOfThoughtContent>,
+  "children"
+> {
   /** Accessible name of the copy button; hidden without it. */
   copyLabel?: string;
   copiedLabel?: string;

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+
 import { fontSans } from "@/app/config/fonts";
 import { ThemeScript } from "@/app/providers/theme-script";
 import { defaultLocale, toLanguageTag } from "@/shared/i18n/locales";

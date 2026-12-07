@@ -14,7 +14,8 @@ import { locales } from "@/shared/i18n/locales";
 // One revision per build (the route is static, so this is evaluated at
 // build time): precached offline pages are refreshed on every deploy.
 const revision =
-  serverEnv.GITHUB_SHA || serverEnv.VERCEL_GIT_COMMIT_SHA || String(Date.now());
+  // serverEnv already maps "" to undefined, so `??` falls through exactly like `||` did.
+  serverEnv.GITHUB_SHA ?? serverEnv.VERCEL_GIT_COMMIT_SHA ?? String(Date.now());
 
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
   createSerwistRoute({

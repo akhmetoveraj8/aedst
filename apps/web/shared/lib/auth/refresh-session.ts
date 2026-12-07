@@ -1,5 +1,4 @@
 import "server-only";
-
 import * as oauth from "oauth4webapi";
 
 import {
@@ -48,6 +47,13 @@ const REUSE_WINDOW_MS = 10_000;
 const RACE_WINDOW_MS = 15_000;
 const MAX_TRACKED_REJECTIONS = 1_000;
 const cache = new Map<string, Promise<RefreshResult>>();
+/** How long a settled result stays shared: only successes and races are worth reusing. */
+const CACHE_TTL_MS: Record<RefreshResult["status"], number> = {
+  ok: REUSE_WINDOW_MS,
+  stale: RACE_WINDOW_MS,
+  rejected: 0,
+  unavailable: 0,
+};
 /** Refresh token -> when the IdP first refused it (this process only). */
 const firstRefused = new Map<string, number>();
 
@@ -62,15 +68,12 @@ export function refreshSession(
 
   const attempt = performRefresh(refreshToken, deps);
   cache.set(refreshToken, attempt);
-  void attempt.then((result) => {
-    const ttl =
-      result.status === "ok"
-        ? REUSE_WINDOW_MS
-        : result.status === "stale"
-          ? RACE_WINDOW_MS
-          : 0;
-    setTimeout(() => cache.delete(refreshToken), ttl).unref?.();
-  });
+  void attempt.then((result) =>
+    setTimeout(
+      () => cache.delete(refreshToken),
+      CACHE_TTL_MS[result.status],
+    ).unref(),
+  );
   return attempt;
 }
 
@@ -126,7 +129,11 @@ async function performRefresh(
     // it is verified like the one from the login. A forged one ends the
     // session (the IdP has already rotated the refresh token anyway).
     try {
-      await verifyIdTokenSignature(config, server, response, result, deps);
+      await verifyIdTokenSignature(
+        config,
+        { server, response, tokens: result },
+        deps,
+      );
     } catch (error) {
       if (error instanceof oauth.OperationProcessingError) {
         return { status: "rejected" };
