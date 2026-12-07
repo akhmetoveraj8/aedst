@@ -8,7 +8,7 @@ Approved crates: [library-first/gateway](../../docs/content/library-first/gatewa
 [ADR-0025](../server/docs/adr/0025-rust-admission-criteria.md).
 
 Verification status (2026-11-28): compiled, `clippy -D warnings` clean, `cargo test`, `cargo fmt --check` and `cargo deny check`
-pass on Windows with Rust 1.99.1 (`--ignore-rust-version`; the pinned 1.100.0 was not installed). The live Go to Rust test
+pass on Windows with Rust 1.99.1 (`--ignore-rust-version`; the pinned 1.100.1 was not installed). The live Go to Rust test
 `TestGatewayDeliversAForwardedEvent` passes; the River path (needs Postgres), Linux and `gateway-ci` on GitHub have NOT run.
 Say exactly that, no more. Conventions: [conventions/gateway](../../docs/agent/conventions/gateway.md).
 

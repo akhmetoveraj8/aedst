@@ -32,6 +32,11 @@ mod ui_tests;
     missing_docs,
     clippy::all,
     clippy::pedantic,
+    clippy::nursery,
+    clippy::restriction,
+    missing_debug_implementations,
+    unreachable_pub,
+    unused_qualifications,
     clippy::unwrap_used,
     clippy::expect_used
 )]

@@ -1,0 +1,31 @@
+# Pinned cargo tools for apps/desktop (docs/content/desktop/quality-tooling.md). `mise install` run from
+# this directory installs them with the `cargo:` backend (needs the Rust toolchain from rust-toolchain.toml,
+# which rustup reads; mise does not pin Rust). The repo-root mise.toml does not list them, so contributors
+# without Rust are not forced to build them. CI keeps its own pins (desktop-ci.yml CARGO_DENY_VERSION):
+# keep both equal.
+# Every version below: max_stable_version on crates.io, verified 2026-12-07. NEVER INSTALLED from this
+# file (no cargo on the authoring machine): UNVERIFIED that every tool builds on the pinned toolchain.
+# Commands live in apps/desktop/Taskfile.yml (task desktop:<name> from the repo root).
+
+[tools]
+# Gates (task desktop:check)
+"cargo:cargo-deny" = "0.22.3"
+"cargo:cargo-audit" = "0.23.0"
+"cargo:cargo-machete" = "0.10.1"
+"cargo:cargo-nextest" = "0.9.152"
+# Reports (manual or nightly)
+"cargo:cargo-llvm-cov" = "0.9.4"
+"cargo:cargo-vet" = "0.10.3"
+"cargo:cargo-semver-checks" = "0.52.0"
+"cargo:cargo-mutants" = "27.1.0"
+"cargo:cargo-bloat" = "0.12.1"
+"cargo:cargo-llvm-lines" = "0.4.48"
+"cargo:cargo-geiger" = "0.14.0"
+"cargo:flamegraph" = "0.6.15"
+"cargo:samply" = "0.13.1"
+# Nightly toolchain only (run with `cargo +nightly`): installed here, used by the nightly tasks.
+"cargo:cargo-udeps" = "0.1.61"
+"cargo:cargo-fuzz" = "0.13.2"
+# Slint tooling: same version as `slint` in Cargo.toml (bump together, slint-rules.md).
+"cargo:slint-lsp" = "1.19.1"
+"cargo:slint-viewer" = "1.19.1"
