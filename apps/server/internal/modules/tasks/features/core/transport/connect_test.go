@@ -61,6 +61,7 @@ func TestUpdateTask_MaskSelectsWhatIsApplied(t *testing.T) {
 			name: "no mask applies the whole form",
 			req:  &tasksv1.UpdateTaskRequest{Id: taskID.String(), Title: "T", Description: "D", Priority: tasksv1.TaskPriority_TASK_PRIORITY_HIGH, DueDate: due},
 			check: func(t *testing.T, p api.Patch) {
+				t.Helper()
 				if p.Title == nil || *p.Title != "T" || p.Description == nil || p.Priority == nil || *p.Priority != api.PriorityHigh || !p.SetDueDate || p.DueDate == nil {
 					t.Errorf("patch = %+v, want every field set", p)
 				}
@@ -70,6 +71,7 @@ func TestUpdateTask_MaskSelectsWhatIsApplied(t *testing.T) {
 			name: "mask limits the change to due_date and lets it be cleared",
 			req:  &tasksv1.UpdateTaskRequest{Id: taskID.String(), UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"due_date"}}},
 			check: func(t *testing.T, p api.Patch) {
+				t.Helper()
 				if p.Title != nil || p.Description != nil || p.Priority != nil || !p.SetDueDate || p.DueDate != nil {
 					t.Errorf("patch = %+v, want only a cleared due date", p)
 				}

@@ -153,7 +153,7 @@ func (d *Dispatcher) Enabled() []Platform {
 func NewHTTPClient(timeout time.Duration, provider string) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ForceAttemptHTTP2 = true
-	var rt http.RoundTripper = otelhttp.NewTransport(transport)
+	rt := otelhttp.NewTransport(transport)
 	rt = resilience.WrapRoundTripper(rt, resilience.Config{
 		BreakerName:  "push-" + provider,
 		Timeout:      timeout,

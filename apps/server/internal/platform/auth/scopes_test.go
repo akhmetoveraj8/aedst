@@ -13,7 +13,7 @@ import (
 // Scopes come from the verified token only: "scope" (RFC 9068, space-delimited)
 // and "scp" (Okta, Entra: array or string), merged, sorted and de-duplicated.
 func TestOIDCVerifier_ScopeClaimShapes(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 
 	tests := []struct {

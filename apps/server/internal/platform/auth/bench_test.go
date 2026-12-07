@@ -8,7 +8,7 @@ import (
 // BenchmarkVerifyAccessToken is the per-request cost of authentication (JWS
 // signature, header gate, claims); also a PGO profile source (scripts/pgo.sh).
 func BenchmarkVerifyAccessToken(b *testing.B) {
-	idp := newFakeIdP(b)
+	idp := newFakeIDP(b)
 	v := newVerifier(b, idp)
 	raw := idp.token(b, nil)
 	ctx := context.Background()

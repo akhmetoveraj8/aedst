@@ -432,7 +432,7 @@ flagd:
   enabled: false
   image:
     repository: ghcr.io/open-feature/flagd
-    tag: v0.19.0 # verified on ghcr.io 2026-11-18
+    tag: v0.19.0 # verified on ghcr.io 2026-12-07
     pullPolicy: IfNotPresent
   replicaCount: 1
   flags: {}
@@ -452,7 +452,7 @@ imgproxy:
   enabled: false
   image:
     repository: darthsim/imgproxy
-    tag: v4.0.24 # verified on Docker Hub 2026-11-21; pin a digest in prod
+    tag: v4.0.26 # verified on Docker Hub 2026-12-07; pin a digest in prod
     pullPolicy: IfNotPresent
   replicaCount: 2
   # Public (CDN) origin clients fetch; becomes AEDST_IMGPROXY_URL.

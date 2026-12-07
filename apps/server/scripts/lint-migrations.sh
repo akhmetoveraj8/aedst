@@ -12,7 +12,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-SQUAWK_VERSION="${SQUAWK_VERSION:-2.73.0}"
+SQUAWK_VERSION="${SQUAWK_VERSION:-2.74.0}"
 MODULES="${MODULES:-platform auth tasks notifications search media admin integrity appattest webhooks}"
 
 if command -v squawk >/dev/null 2>&1; then
@@ -20,7 +20,7 @@ if command -v squawk >/dev/null 2>&1; then
 elif command -v npx >/dev/null 2>&1; then
   run_squawk() { npx --yes "squawk-cli@${SQUAWK_VERSION}" "$@"; }
 elif command -v docker >/dev/null 2>&1; then
-  run_squawk() { docker run --rm -v "$PWD:/work:ro" -w /work "ghcr.io/sbdchd/squawk:v${SQUAWK_VERSION}" "$@"; }
+  run_squawk() { docker run --rm -v "$PWD:/work:ro" -w /work "ghcr.io/sbdchd/squawk:${SQUAWK_VERSION}" "$@"; }
 else
   echo "lint-migrations: need squawk, npx or docker on PATH" >&2
   exit 127

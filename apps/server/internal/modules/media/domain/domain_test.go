@@ -112,7 +112,7 @@ func TestNewUpload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid upload: %v", err)
 	}
-	if m.Kind != domain.KindImage || m.Status != domain.StatusPendingUpload || m.Filename != "cat.PNG" || m.SHA256 != strings.ToLower(good) {
+	if m.Kind != domain.KindImage || m.Status != domain.StatusPendingUpload || m.Filename != "cat.PNG" || m.SHA256 != strings.ToLower(good) { //nolint:gocritic // equalFold: the stored hash must be lower-cased, EqualFold would accept upper case
 		t.Errorf("unexpected record: %+v", m)
 	}
 	if want := domain.ObjectKey(owner, id, "original"); m.ObjectKey != want || strings.Contains(m.ObjectKey, "cat") {

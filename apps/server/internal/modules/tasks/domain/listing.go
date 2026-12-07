@@ -32,7 +32,7 @@ type ListParams struct {
 
 // SortToken names the ordering of a request. It is embedded in cursors so a
 // token cannot be replayed against a different ordering.
-func (p ListParams) SortToken() string { return p.SortBy + ":" + p.SortDirection }
+func (p *ListParams) SortToken() string { return p.SortBy + ":" + p.SortDirection }
 
 // Normalize applies the defaults for unset fields and rejects values the
 // repository cannot honour (an unknown sort field or direction, an undefined

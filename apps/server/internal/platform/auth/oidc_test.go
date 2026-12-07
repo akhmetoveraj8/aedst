@@ -26,7 +26,7 @@ import (
 
 const testAudience = "aedst-api"
 
-type fakeIdP struct {
+type fakeIDP struct {
 	server  *httptest.Server
 	signer  jwk.Key
 	mu      sync.Mutex
@@ -34,7 +34,7 @@ type fakeIdP struct {
 	fetches int
 }
 
-func (i *fakeIdP) jwksFetches() int {
+func (i *fakeIDP) jwksFetches() int {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	return i.fetches
@@ -42,7 +42,7 @@ func (i *fakeIdP) jwksFetches() int {
 
 // rotate replaces the provider's signing key with a new one under kid and
 // publishes only the new public key.
-func (i *fakeIdP) rotate(t testing.TB, kid string) {
+func (i *fakeIDP) rotate(t testing.TB, kid string) {
 	t.Helper()
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -65,7 +65,7 @@ func (i *fakeIdP) rotate(t testing.TB, kid string) {
 	i.mu.Unlock()
 }
 
-func newFakeIdP(t testing.TB) *fakeIdP {
+func newFakeIDP(t testing.TB) *fakeIDP {
 	t.Helper()
 
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -85,7 +85,7 @@ func newFakeIdP(t testing.TB) *fakeIdP {
 	set := jwk.NewSet()
 	_ = set.AddKey(pub)
 
-	idp := &fakeIdP{signer: signer, set: set}
+	idp := &fakeIDP{signer: signer, set: set}
 	mux := http.NewServeMux()
 	idp.server = httptest.NewServer(mux)
 	t.Cleanup(idp.server.Close)
@@ -103,13 +103,13 @@ func newFakeIdP(t testing.TB) *fakeIdP {
 	return idp
 }
 
-func (i *fakeIdP) token(t testing.TB, mutate func(*jwt.Builder)) string {
+func (i *fakeIDP) token(t testing.TB, mutate func(*jwt.Builder)) string {
 	t.Helper()
 	return i.tokenTyped(t, "at+jwt", mutate)
 }
 
 // tokenTyped signs a token with the given JOSE typ header ("" = none).
-func (i *fakeIdP) tokenTyped(t testing.TB, typ string, mutate func(*jwt.Builder)) string {
+func (i *fakeIDP) tokenTyped(t testing.TB, typ string, mutate func(*jwt.Builder)) string {
 	t.Helper()
 	now := time.Now()
 	b := jwt.NewBuilder().
@@ -156,7 +156,7 @@ func (i *fakeIdP) tokenTyped(t testing.TB, typ string, mutate func(*jwt.Builder)
 	return string(signed)
 }
 
-func newVerifier(t testing.TB, idp *fakeIdP) *auth.OIDCVerifier {
+func newVerifier(t testing.TB, idp *fakeIDP) *auth.OIDCVerifier {
 	t.Helper()
 	v, err := auth.NewOIDCVerifier(auth.OIDCConfig{
 		Issuer:     idp.server.URL,
@@ -172,7 +172,7 @@ func newVerifier(t testing.TB, idp *fakeIdP) *auth.OIDCVerifier {
 }
 
 func TestOIDCVerifier_AcceptsValidToken(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 
 	claims, err := v.VerifyAccessToken(context.Background(), idp.token(t, nil))
@@ -192,7 +192,7 @@ func TestOIDCVerifier_AcceptsValidToken(t *testing.T) {
 }
 
 func TestOIDCVerifier_RejectsWrongAudienceIssuerAndExpiry(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 
 	cases := map[string]func(*jwt.Builder){
@@ -208,7 +208,7 @@ func TestOIDCVerifier_RejectsWrongAudienceIssuerAndExpiry(t *testing.T) {
 }
 
 func TestOIDCVerifier_RejectsDisallowedAlgorithm(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 
 	// An HS256 token "signed" with a public-key-shaped secret is the classic
@@ -228,7 +228,7 @@ func TestOIDCVerifier_RejectsDisallowedAlgorithm(t *testing.T) {
 }
 
 func TestOIDCVerifier_UnreachableProviderFailsClosed(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	token := idp.token(t, nil)
 	v := newVerifier(t, idp)
 	idp.server.Close()
@@ -239,7 +239,7 @@ func TestOIDCVerifier_UnreachableProviderFailsClosed(t *testing.T) {
 }
 
 func TestOIDCVerifier_RejectsUnknownIssuer(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 	if _, err := v.VerifyAccessToken(context.Background(), idp.token(t, nil)); err != nil {
 		t.Errorf("oidc token rejected: %v", err)
@@ -261,7 +261,7 @@ func TestIDsFromExternal_UUIDSubjectPassesThroughOthersAreStable(t *testing.T) {
 }
 
 func TestOIDCVerifier_RolesClaimShapes(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 
 	tests := []struct {
 		name      string
@@ -308,7 +308,7 @@ func TestOIDCVerifier_RolesClaimShapes(t *testing.T) {
 }
 
 func TestOIDCVerifier_RolesOrgFilter(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	const claim = "urn:zitadel:iam:org:project:roles"
 	zitadelRoles := func(b *jwt.Builder) {
 		b.Claim(claim, map[string]any{
@@ -355,7 +355,7 @@ func TestOIDCVerifier_RolesOrgFilter(t *testing.T) {
 }
 
 func TestOIDCVerifier_OpaqueTokenGivesActionableError(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	oidc := newVerifier(t, idp)
 	// An opaque access token (what an IdP issues when the app is not set to JWT).
 	const opaque = "Kj3nFZ0xq9aVbYtL2hQeW8uRmP4sDcGoXiN7vAzTyBwE1lHk"
@@ -372,7 +372,7 @@ func TestOIDCVerifier_OpaqueTokenGivesActionableError(t *testing.T) {
 // id (and the client id) in aud, roles as an object keyed by role name with the
 // granting organisations below each role.
 func TestOIDCVerifier_ZitadelShapedToken(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	const projectID = "312345678901234567"
 	const rolesClaim = "urn:zitadel:iam:org:project:roles"
 	v, err := auth.NewOIDCVerifier(auth.OIDCConfig{

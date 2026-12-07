@@ -42,6 +42,15 @@ type Config struct {
 	Clock sharedtime.Clock
 }
 
+// Worker runs mediajobs.ProcessArgs on the "media" queue.
+type Worker struct {
+	river.WorkerDefaults[mediajobs.ProcessArgs]
+	store   Store
+	objects storage.ObjectStorage
+	cfg     Config
+	logger  *slog.Logger
+}
+
 func (w *Worker) now() time.Time {
 	if w.cfg.Clock != nil {
 		return w.cfg.Clock.Now()
@@ -54,15 +63,6 @@ func (w *Worker) images() ImageProcessor {
 		return w.cfg.Images
 	}
 	return NewImageProcessor()
-}
-
-// Worker runs mediajobs.ProcessArgs on the "media" queue.
-type Worker struct {
-	river.WorkerDefaults[mediajobs.ProcessArgs]
-	store   Store
-	objects storage.ObjectStorage
-	cfg     Config
-	logger  *slog.Logger
 }
 
 func NewWorker(store Store, objects storage.ObjectStorage, cfg Config, logger *slog.Logger) *Worker {

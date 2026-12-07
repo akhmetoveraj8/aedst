@@ -36,7 +36,7 @@ func (r *adminRepo) AdminStats(context.Context) (domain.AdminStats, error) {
 }
 
 func (r *adminRepo) CountByOwners(context.Context, []ids.ID) (map[ids.ID]int64, error) {
-	return nil, nil
+	return map[ids.ID]int64{}, nil
 }
 
 func TestAdminService_OperatorDeleteNeedsAKey(t *testing.T) {

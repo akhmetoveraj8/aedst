@@ -199,7 +199,7 @@ type TasksConfig struct {
 	DueSoonLeadMinutes int `env:"AEDST_TASKS_DUE_SOON_LEAD_MINUTES" envDefault:"60"`
 }
 
-func (c Config) validateFeatures(bad func(string, ...any)) {
+func (c Config) validateFeatures(bad func(string, ...any)) { //nolint:gocognit // a flat list of independent env-var rules, as in Validate
 	s := c.Server
 	if s.ReadHeaderTimeoutSeconds < 0 || s.ReadTimeoutSeconds < 0 || s.WriteTimeoutSeconds < 0 || s.IdleTimeoutSeconds < 0 || s.MaxHeaderBytes < 0 || s.HSTSMaxAgeSeconds < 0 {
 		bad("AEDST_HTTP_* timeouts/limits and AEDST_HSTS_MAX_AGE_SECONDS must not be negative")
@@ -254,25 +254,7 @@ func (c Config) validateFeatures(bad func(string, ...any)) {
 	if c.Push.APNsEnabled() && c.Push.APNsTeamID == "" {
 		bad("AEDST_PUSH_APNS_TEAM_ID is required with AEDST_PUSH_APNS_KEY_ID")
 	}
-	if im := c.Imgproxy; im.Enabled {
-		if c.Storage.Bucket == "" {
-			bad("AEDST_IMGPROXY_ENABLED requires AEDST_STORAGE_BUCKET")
-		}
-		if u, err := url.Parse(im.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			bad("AEDST_IMGPROXY_URL must be an absolute http(s) URL")
-		} else if c.Env.IsDeployed() && u.Scheme != "https" {
-			bad("AEDST_IMGPROXY_URL must use https in %s", c.Env)
-		}
-		if _, err := hex.DecodeString(im.Key); err != nil || im.Key == "" {
-			bad("AEDST_IMGPROXY_KEY must be non-empty hex")
-		}
-		if _, err := hex.DecodeString(im.Salt); err != nil || im.Salt == "" {
-			bad("AEDST_IMGPROXY_SALT must be non-empty hex")
-		}
-		if im.URLTTLSeconds < 0 {
-			bad("AEDST_IMGPROXY_URL_TTL_SECONDS must not be negative")
-		}
-	}
+	c.validateImgproxy(bad)
 	m := c.Media
 	if m.MaxImageBytes < 0 || m.MaxVideoBytes < 0 || m.MaxAudioBytes < 0 || m.MaxDocumentBytes < 0 || m.MaxImagePixels < 0 || m.ProcessTimeoutSeconds < 0 || m.PendingUploadTTLHours < 0 {
 		bad("AEDST_MEDIA_* limits must not be negative")
@@ -298,5 +280,29 @@ func (c Config) validateFeatures(bad func(string, ...any)) {
 	}
 	if c.Retention.AuditDays < 0 {
 		bad("AEDST_RETENTION_AUDIT_DAYS must not be negative")
+	}
+}
+
+func (c Config) validateImgproxy(bad func(string, ...any)) {
+	im := c.Imgproxy
+	if !im.Enabled {
+		return
+	}
+	if c.Storage.Bucket == "" {
+		bad("AEDST_IMGPROXY_ENABLED requires AEDST_STORAGE_BUCKET")
+	}
+	if u, err := url.Parse(im.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		bad("AEDST_IMGPROXY_URL must be an absolute http(s) URL")
+	} else if c.Env.IsDeployed() && u.Scheme != "https" {
+		bad("AEDST_IMGPROXY_URL must use https in %s", c.Env)
+	}
+	if _, err := hex.DecodeString(im.Key); err != nil || im.Key == "" {
+		bad("AEDST_IMGPROXY_KEY must be non-empty hex")
+	}
+	if _, err := hex.DecodeString(im.Salt); err != nil || im.Salt == "" {
+		bad("AEDST_IMGPROXY_SALT must be non-empty hex")
+	}
+	if im.URLTTLSeconds < 0 {
+		bad("AEDST_IMGPROXY_URL_TTL_SECONDS must not be negative")
 	}
 }

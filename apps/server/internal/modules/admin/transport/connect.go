@@ -132,7 +132,7 @@ func actorOf(ctx context.Context) (api.Actor, error) {
 
 func optionalID(raw string) (*ids.ID, error) {
 	if raw == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // an empty id means "no filter": a nil pointer is the absent value
 	}
 	id, err := ids.Parse(raw)
 	if err != nil {

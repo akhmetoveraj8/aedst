@@ -183,13 +183,13 @@ func TestEveryModuleHasAPIAndMigrations(t *testing.T) {
 			continue
 		}
 		name := entry.Name()
-		if info, err := os.Stat(filepath.Join("../internal/modules", name, "api")); err != nil || !info.IsDir() {
+		if info, err := os.Stat(filepath.Join("..", "internal", "modules", name, "api")); err != nil || !info.IsDir() {
 			t.Errorf("module %q has no api/ package", name)
 		}
 		if statelessModules[name] {
 			continue
 		}
-		if info, err := os.Stat(filepath.Join("../migrations", name)); err != nil || !info.IsDir() {
+		if info, err := os.Stat(filepath.Join("..", "migrations", name)); err != nil || !info.IsDir() {
 			t.Errorf("module %q has no migrations/%s directory", name, name)
 		}
 	}

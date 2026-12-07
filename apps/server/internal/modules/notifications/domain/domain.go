@@ -206,10 +206,10 @@ func (p DevicePolicy) NewDevice(userID ids.ID, platform Platform, token, endpoin
 	return d, nil
 }
 
-func truncate(s string, max int) string {
-	if utf8.RuneCountInString(s) <= max {
+func truncate(s string, limit int) string {
+	if utf8.RuneCountInString(s) <= limit {
 		return s
 	}
 	r := []rune(s)
-	return string(r[:max-1]) + "…"
+	return string(r[:limit-1]) + "…"
 }

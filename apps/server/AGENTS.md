@@ -33,8 +33,8 @@ just fill the template by hand. A one-line bug fix doesn't need one.
   on platform, never the reverse.
 - `transport` imports only its own `api/` (plus `platform` and `shared`), never `application` or `domain`; `api/` re-exports the vocabulary transport needs. `cmd/**` imports a module only through `internal/modules/<name>/module`. Only `admin` calls another module's `*Tx` api method.
 - Every library/boundary rule is a gate with a negative self-test; the table is in `docs/content/library-first/server.md` ("Enforcement"). Time comes from `sharedtime.Clock`, SQL only from sqlc (no string literals in `Exec`/`Query`), new direct dependencies go in `architecturetest/approved_modules.txt` together with the Library-First page.
-- Banned dependencies (enforced by `architecturetest` and depguard): Kafka, RabbitMQ or any
-  other broker, NATS outside `internal/platform/natsbridge` (ADR-0021), RedSync/Redlock or any distributed lock in DragonflyDB, competing
+- Banned dependencies (enforced by `architecturetest` and depguard): Kafka clients, RabbitMQ or any
+  other broker (Redpanda is Deferred in `docs/content/decisions/server.md`; the ban stays until its trigger holds and the owner adopts it), NATS outside `internal/platform/natsbridge` (ADR-0021), RedSync/Redlock or any distributed lock in DragonflyDB, competing
   JWT libraries, ORMs. Only `internal/platform/cache` imports the go-redis RESP client (DragonflyDB has no native Go client), only `internal/platform/search` the Meilisearch client and only `internal/platform/flags` OpenFeature/flagd.
 
 ## When a change touches state and another system cares

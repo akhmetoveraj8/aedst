@@ -39,7 +39,7 @@ func TestArgs_DedupesRunningJobsButNotCompletedOnes(t *testing.T) {
 			t.Fatal("completed jobs must not block the next interval's run")
 		}
 	}
-	if retention.Args.Kind(retention.Args{}) == "" {
+	if (retention.Args{}).Kind() == "" {
 		t.Fatal("job kind must be set")
 	}
 }

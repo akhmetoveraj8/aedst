@@ -145,7 +145,7 @@ CREATE POLICY inv_tenant ON b.inv
 	if got := rlsViolations("b.inv", bad); len(got) != 2 {
 		t.Fatalf("want FORCE and POLICY missing, got %v", got)
 	}
-	if m := createTable.FindStringSubmatch(good); m == nil || m[1] != "b.inv" || !tenantCol.MatchString(m[2]) {
+	if m := createTable.FindStringSubmatch(good); len(m) < 3 || m[1] != "b.inv" || !tenantCol.MatchString(m[2]) {
 		t.Fatalf("createTable did not find the tenant table: %v", m)
 	}
 }

@@ -96,7 +96,7 @@ func TestFanOut_OneDeliveryAndOneJobPerSubscribedEndpoint(t *testing.T) {
 	if !store.insertedAt.Equal(now) {
 		t.Errorf("deliveries were stamped %v, want the clock's %v", store.insertedAt, now)
 	}
-	var endpoints []string
+	endpoints := make([]string, 0, len(jobs.args))
 	for _, args := range jobs.args {
 		endpoints = append(endpoints, args.EndpointID)
 		if args.EventID != e.ID.String() || args.EventType != e.Type || string(args.Payload) != string(e.Payload) {

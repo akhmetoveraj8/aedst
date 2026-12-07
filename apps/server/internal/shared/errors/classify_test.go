@@ -12,16 +12,16 @@ import (
 	sharederrors "github.com/aedst/server/internal/shared/errors"
 )
 
-type sqlStateErr string
+type sqlStateError string
 
-func (e sqlStateErr) Error() string    { return "pg error " + string(e) }
-func (e sqlStateErr) SQLState() string { return string(e) }
+func (e sqlStateError) Error() string    { return "pg error " + string(e) }
+func (e sqlStateError) SQLState() string { return string(e) }
 
-type timeoutNetErr struct{}
+type timeoutNetError struct{}
 
-func (timeoutNetErr) Error() string   { return "i/o timeout" }
-func (timeoutNetErr) Timeout() bool   { return true }
-func (timeoutNetErr) Temporary() bool { return true }
+func (timeoutNetError) Error() string   { return "i/o timeout" }
+func (timeoutNetError) Timeout() bool   { return true }
+func (timeoutNetError) Temporary() bool { return true }
 
 func TestWrapClassifiesInfrastructureFailures(t *testing.T) {
 	tests := []struct {
@@ -30,15 +30,15 @@ func TestWrapClassifiesInfrastructureFailures(t *testing.T) {
 		want sharederrors.Kind
 	}{
 		{"deadline", fmt.Errorf("query: %w", context.DeadlineExceeded), sharederrors.KindTimeout},
-		{"net timeout", &net.OpError{Op: "read", Err: timeoutNetErr{}}, sharederrors.KindTimeout},
+		{"net timeout", &net.OpError{Op: "read", Err: timeoutNetError{}}, sharederrors.KindTimeout},
 		{"connection refused", &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}, sharederrors.KindUnavailable},
 		{"reset", fmt.Errorf("put: %w", syscall.ECONNRESET), sharederrors.KindUnavailable},
 		{"unexpected EOF", fmt.Errorf("get: %w", io.ErrUnexpectedEOF), sharederrors.KindUnavailable},
-		{"statement timeout", sqlStateErr("57014"), sharederrors.KindTimeout},
-		{"connection exception", sqlStateErr("08006"), sharederrors.KindUnavailable},
-		{"too many connections", sqlStateErr("53300"), sharederrors.KindUnavailable},
-		{"cannot connect now", sqlStateErr("57P03"), sharederrors.KindUnavailable},
-		{"constraint violation is a bug here", sqlStateErr("23505"), sharederrors.KindUnknown},
+		{"statement timeout", sqlStateError("57014"), sharederrors.KindTimeout},
+		{"connection exception", sqlStateError("08006"), sharederrors.KindUnavailable},
+		{"too many connections", sqlStateError("53300"), sharederrors.KindUnavailable},
+		{"cannot connect now", sqlStateError("57P03"), sharederrors.KindUnavailable},
+		{"constraint violation is a bug here", sqlStateError("23505"), sharederrors.KindUnknown},
 		{"plain", errors.New("boom"), sharederrors.KindUnknown},
 	}
 	for _, tt := range tests {

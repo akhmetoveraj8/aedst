@@ -10,7 +10,7 @@ import (
 )
 
 func TestOIDCVerifier_TokenTypeHeader(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 	ctx := context.Background()
 
@@ -27,7 +27,7 @@ func TestOIDCVerifier_TokenTypeHeader(t *testing.T) {
 }
 
 func TestOIDCVerifier_TokenTypesAreConfigurable(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v, err := auth.NewOIDCVerifier(auth.OIDCConfig{
 		Issuer: idp.server.URL, Audience: testAudience, Algorithms: []string{"ES256"}, RolesClaim: "roles",
 		TokenTypes: []string{"at+jwt"},
@@ -48,7 +48,7 @@ func TestOIDCVerifier_TokenTypesAreConfigurable(t *testing.T) {
 // audience (ZITADEL adds it on request) and a plain "JWT" typ, is not an access
 // token and must be refused (RFC 9068 §4).
 func TestOIDCVerifier_RejectsIDTokensWithTheProjectAudience(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 	cases := map[string]func(*jwt.Builder){
 		"nonce":            func(b *jwt.Builder) { b.Claim("nonce", "abc") },
@@ -72,7 +72,7 @@ func TestOIDCVerifier_RejectsIDTokensWithTheProjectAudience(t *testing.T) {
 // triggers one forced JWKS refresh and then verifies; a second unknown kid inside the
 // rate-limit window does not trigger another fetch.
 func TestOIDCVerifier_KeyRotation(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 	ctx := context.Background()
 	if _, err := v.VerifyAccessToken(ctx, idp.token(t, nil)); err != nil {
@@ -99,7 +99,7 @@ func TestOIDCVerifier_KeyRotation(t *testing.T) {
 }
 
 func TestOIDCVerifier_KnownKeyBadSignatureDoesNotRefetch(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	v := newVerifier(t, idp)
 	ctx := context.Background()
 	if _, err := v.VerifyAccessToken(ctx, idp.token(t, nil)); err != nil {

@@ -357,7 +357,7 @@ func Load() (Config, error) {
 
 // Validate checks cross-field and environment-specific invariants, returning
 // every problem at once.
-func (c Config) Validate() error {
+func (c Config) Validate() error { //nolint:gocognit // a flat list of independent env-var rules; each branch reports and continues, splitting only scatters the contract
 	var errs []error
 	bad := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 

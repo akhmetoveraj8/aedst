@@ -33,8 +33,132 @@ linters:
     - modernize
     - perfsprint
     - usestdlibvars
+    # --- Senior pass (docs/content/server/quality-tooling.md). Each linter is here
+    # because it catches a real bug class or a measurable cost with little noise.
+    # Not enabled on purpose: copyloopvar and intrange (modernize's forvar and
+    # rangeint already report the same), testifylint (testify is not a direct
+    # dependency), dupl (flags parallel sqlc adapters and table tests, mostly noise),
+    # gochecknoglobals/varnamelen/exhaustruct/wsl/lll (style churn, no bug class),
+    # canonicalheader (it only inspects Header.Get/Set/Add/Del, which canonicalize
+    # anyway, and its initialism table contradicts net/textproto: it asks for
+    # "X-Request-ID", which Go stores as "X-Request-Id"), embeddedstructfieldcheck
+    # (a blank line after an embedded field is layout, not a bug class).
+    # Correctness
+    - rowserrcheck # pgx/sql Rows.Err() unchecked: a broken stream reads as a short result
+    - nilnil # `return nil, nil` hides "not found"; use a sentinel or a typed error
+    - durationcheck # time.Duration * time.Duration is almost always a unit bug
+    - makezero # append to a slice made with a non-zero length leaves zero values in front
+    - errchkjson # json.Marshal of a type that cannot fail/that will fail (chan, func)
+    - musttag # a struct passed to json/yaml/xml Marshal must carry field tags (wire contract)
+    - asasalint # []any passed as a single `any` to a variadic ...any (slog/fmt bugs)
+    - reassign # package variables of other packages (io.EOF, http.DefaultClient) are never reassigned
+    - recvcheck # one type mixes value and pointer receivers: copies of a mutex or a stale state
+    - containedctx # a context.Context stored in a struct outlives its request
+    - fatcontext # context re-wrapped in a loop grows a linked list per iteration
+    - gocheckcompilerdirectives # a mistyped //go: directive is silently ignored by the compiler
+    - protogetter # proto getters are nil-safe; direct field reads on a nil message panic
+    - exptostd # golang.org/x/exp functions that the standard library now provides
+    - errname # ErrX sentinels and XError types: the vocabulary errors.Is/As readers expect
+    - wastedassign # a value assigned and overwritten before it is read (often a lost error)
+    - unparam # a parameter or result that is always the same value: dead API surface
+    # Security
+    - bidichk # Trojan Source: bidirectional Unicode control characters in source
+    - asciicheck # non-ASCII identifiers (homoglyph attacks)
+    # Performance
+    - prealloc # a slice appended in a loop of known length is allocated once
+    - mirror # bytes/string conversion round-trips that the mirror API avoids
+    - unconvert # conversions to the same type (noise that can hide a real conversion)
+    # Tests
+    - thelper # helpers call t.Helper() first, so failures point at the caller
+    - tparallel # t.Parallel() in subtests without the parent (or the reverse) runs serially
+    # Readability with a measurable threshold
+    - gocognit # cognitive complexity: functions humans cannot review in one pass
+    - nestif # deeply nested if chains (the usual shape of a missed early return)
+    - nakedret # naked returns in long functions hide what is returned
+    - predeclared # a variable named len/new/error/any shadows the builtin
+    - dupword # "the the" in comments and strings
+    - iface # identical interfaces in the same package (accidental duplication)
 
   settings:
+    govet:
+      # Every analyzer of the pinned toolchain, minus two that are reports, not gates:
+      # fieldalignment proposes reordering struct fields to save padding; the win is
+      # real only on structs held in large slices or caches, and it reorders fields
+      # into an unreadable order everywhere else, so it runs as `task fieldalignment`
+      # (report) instead. shadow flags every `err :=` in an inner scope, which is
+      # idiomatic Go; its rare real bug is covered by ineffassign/wastedassign/staticcheck.
+      enable-all: true
+      disable:
+        - fieldalignment
+        - shadow
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+        - style
+      disabled-checks:
+        # style checks that fight gofumpt or this codebase's naming, no bug class
+        - whyNoLint # nolintlint already requires an explanation
+        - unnamedResult
+        - commentedOutCode
+        - paramTypeCombine
+        - ptrToRefParam
+        - hugeParam # escape/copy cost is measured by benchmarks, not guessed per param
+        - rangeValCopy # same as hugeParam: 128-280 byte copies over short slices, never measured hot
+        - httpNoBody # a nil body is documented and idiomatic for GET/test requests; NoBody changes nothing here
+        - emptyFallthrough # `case KindUnknown: fallthrough` to default is what exhaustive requires
+
+    gocognit:
+      # 30 is the usual "needs a split" line; generated code and architecturetest's
+      # AST walkers (nesting mirrors the syntax tree) are excluded below.
+      min-complexity: 30
+
+    nestif:
+      min-complexity: 6
+
+    nakedret:
+      max-func-lines: 0 # no naked returns at all; named results stay for docs and defer
+
+    unparam:
+      check-exported: false
+
+    errchkjson:
+      report-no-exported: true
+
+    gosec:
+      # G104 (unchecked errors) is errcheck's job; everything else stays on.
+      excludes:
+        - G104
+      config:
+        global:
+          audit: false
+
+    iface:
+      # `unused` is off: ports (application/ports.go), api/ and platform interfaces
+      # (sharedtime.Clock, flags.Flags) are declared for other packages to use.
+      enable:
+        - identical
+
+    thelper:
+      tb:
+        name: false # helpers taking testing.TB name it t like the rest of the code; begin stays on
+
+    recvcheck:
+      # Decoders (UnmarshalText/JSON, sql.Scanner) must take a pointer on value types.
+      exclusions:
+        - "*.String"
+        - "*.MarshalJSON"
+        - "*.MarshalText"
+        - "*.UnmarshalJSON"
+        - "*.UnmarshalText"
+        - "*.Scan"
+
+    rowserrcheck:
+      packages:
+        - github.com/jackc/pgx/v5
+        - database/sql
+
     sloglint:
       context: all
       static-msg: true
@@ -46,7 +170,7 @@ linters:
       default-signifies-exhaustive: false
       # Module-local enums, generated protobuf enums and connect.Code map onto a wire
       # vocabulary and keep a deliberate default; sharederrors.Kind and platform enums do not.
-      ignore-enum-types: '^(github\.com/aedst/server/(gen/go|internal/modules)/|connectrpc\.com/)'
+      ignore-types: '^(github\.com/aedst/server/(gen/go|internal/modules)/|connectrpc\.com/)'
 
     nolintlint:
       require-explanation: true
@@ -68,7 +192,51 @@ linters:
           msg: "default-http: build a client with timeouts (internal/platform/resilience); the shared default has none"
 
     revive:
+      # An explicit `rules:` list replaces revive's defaults, so the defaults that
+      # matter are listed here; a rule left out is off.
       rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: errorf
+        - name: increment-decrement
+        - name: var-declaration
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: unexported-return
+        - name: indent-error-flow
+        - name: superfluous-else
+        - name: unreachable-code
+        - name: redefines-builtin-id
+        - name: empty-block
+        - name: unused-parameter
+          disabled: true # interface implementations keep their full signature; unparam covers the real case
+        - name: var-naming
+        # Senior additions: each is a bug class or a review cost, not taste.
+        - name: atomic # x = atomic.AddInt64(&x, 1) is a race
+        - name: bool-literal-in-expr
+        - name: constant-logical-expr
+        - name: datarace # a named result captured by a goroutine
+        - name: defer # defer in a loop, recover outside defer, return in defer
+        - name: early-return
+        - name: identical-branches
+        - name: modifies-value-receiver
+        - name: range-val-address # &v of a range variable stored past the iteration
+        - name: range-val-in-closure
+        - name: string-of-int # string(i) yields a rune, not digits
+        - name: struct-tag
+        - name: unconditional-recursion
+        - name: unnecessary-stmt
+        - name: unused-receiver
+          disabled: true # methods keep a receiver for interface shape
+        - name: use-any
+        - name: waitgroup-by-value
+        - name: deep-exit # os.Exit/log.Fatal outside main skips deferred cleanup
         # revive's own default rule set enables `exported` (require a doc
         # comment on every exported symbol) and `package-comments`, which
         # fight this codebase's actual convention (see the repo's own
@@ -335,6 +503,21 @@ linters:
       - path: 'gen/'
         linters:
           - all
+      # Test helpers keep a parameter for the next case (opts, attempt) even when every
+      # current caller passes the same value; test structs marshaled ad hoc are no contract.
+      - path: '_test\.go$'
+        linters:
+          - unparam
+          - musttag
+      # architecturetest walks Go ASTs; its nesting mirrors the syntax tree it inspects.
+      - path: 'architecturetest/'
+        linters:
+          - gocognit
+      # domain.Task/Patch are tag-free by design (domain-is-pure); here they are only
+      # marshaled into the idempotency fingerprint and replay cache, never a public contract.
+      - path: 'internal/modules/tasks/features/core/infrastructure/postgres/postgres\.go$'
+        linters:
+          - musttag
       # Scoped bans: forbidigo patterns are global, the path decides where each applies.
       - linters: [forbidigo]
         text: 'time-now:'

@@ -13,7 +13,7 @@ import (
 // The tenant claim becomes Claims.TenantID (ADR-0024); with TenantRequired a token
 // without it is rejected, and without a configured claim the tenant stays empty.
 func TestOIDCVerifier_TenantClaim(t *testing.T) {
-	idp := newFakeIdP(t)
+	idp := newFakeIDP(t)
 	const claim = "urn:zitadel:iam:user:resourceowner:id"
 	withTenant := func(b *jwt.Builder) { b.Claim(claim, "org-42") }
 	noTenant := func(*jwt.Builder) {}

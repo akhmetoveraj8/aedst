@@ -189,7 +189,10 @@ func TestDeliveryArgs_KindAndUniqueness(t *testing.T) {
 	if !opts.UniqueOpts.ByArgs || opts.MaxAttempts < 10 {
 		t.Errorf("insert opts = %+v, want unique by args (endpoint, event id) and a long retry tail", opts)
 	}
-	raw, _ := json.Marshal(args)
+	raw, err := json.Marshal(args)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if strings.Contains(string(raw), "whsec_") {
 		t.Error("the secret must never be in job args")
 	}

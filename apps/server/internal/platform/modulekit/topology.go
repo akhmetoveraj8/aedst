@@ -55,6 +55,35 @@ func selectUnits(all map[string]Module, enabled []string, remoteURLs map[string]
 		}
 	}
 
+	local, err := localUnits(all, enabled, remoteURLs, known)
+	if err != nil {
+		return Plan{}, err
+	}
+	remote, err := remoteUnits(all, local, remoteURLs)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	ordered, err := order(local, remote)
+	if err != nil {
+		return Plan{}, err
+	}
+	rem := make([]Module, 0, len(remote))
+	for _, name := range sortedNames(remote) {
+		rem = append(rem, remote[name])
+	}
+	var others []Module
+	for _, name := range sortedNames(all) {
+		if _, hosted := local[name]; !hosted {
+			others = append(others, all[name])
+		}
+	}
+	return Plan{Local: ordered, Remote: rem, Others: others}, nil
+}
+
+// localUnits picks the units this process hosts: every unit without a remote
+// URL when enabled is empty, else the enabled modules with their features.
+func localUnits(all map[string]Module, enabled []string, remoteURLs map[string]string, known []string) (map[string]Module, error) {
 	local := map[string]Module{}
 	if len(enabled) == 0 {
 		for name, m := range all {
@@ -73,15 +102,20 @@ func selectUnits(all map[string]Module, enabled []string, remoteURLs map[string]
 			}
 		}
 		if !matched {
-			return Plan{}, fmt.Errorf("modulekit: AEDST_MODULES names %q, which is not registered; registered: %v", want, known)
+			return nil, fmt.Errorf("modulekit: AEDST_MODULES names %q, which is not registered; registered: %v", want, known)
 		}
 	}
 	for name := range remoteURLs {
 		if _, both := local[name]; both {
-			return Plan{}, fmt.Errorf("modulekit: unit %q is hosted here and has a remote URL: pick one", name)
+			return nil, fmt.Errorf("modulekit: unit %q is hosted here and has a remote URL: pick one", name)
 		}
 	}
+	return local, nil
+}
 
+// remoteUnits resolves every requirement of the hosted units that is not
+// hosted here to a unit with a remote URL, or fails naming the missing one.
+func remoteUnits(all, local map[string]Module, remoteURLs map[string]string) (map[string]Module, error) {
 	remote := map[string]Module{}
 	for _, name := range sortedNames(local) {
 		for _, req := range local[name].Requires {
@@ -93,27 +127,12 @@ func selectUnits(all map[string]Module, enabled []string, remoteURLs map[string]
 				continue
 			}
 			if _, registered := all[req]; !registered {
-				return Plan{}, fmt.Errorf("modulekit: unit %q requires %q, which is not registered (is its module package imported in cmd/server/modules.go?)", name, req)
+				return nil, fmt.Errorf("modulekit: unit %q requires %q, which is not registered (is its module package imported in cmd/server/modules.go?)", name, req)
 			}
-			return Plan{}, fmt.Errorf("modulekit: unit %q requires %q, which is neither hosted here (add it to AEDST_MODULES) nor reachable (set AEDST_MODULE_%s_URL)", name, req, envName(req))
+			return nil, fmt.Errorf("modulekit: unit %q requires %q, which is neither hosted here (add it to AEDST_MODULES) nor reachable (set AEDST_MODULE_%s_URL)", name, req, envName(req))
 		}
 	}
-
-	ordered, err := order(local, remote)
-	if err != nil {
-		return Plan{}, err
-	}
-	rem := make([]Module, 0, len(remote))
-	for _, name := range sortedNames(remote) {
-		rem = append(rem, remote[name])
-	}
-	var others []Module
-	for _, name := range sortedNames(all) {
-		if _, hosted := local[name]; !hosted {
-			others = append(others, all[name])
-		}
-	}
-	return Plan{Local: ordered, Remote: rem, Others: others}, nil
+	return remote, nil
 }
 
 func sortedNames(m map[string]Module) []string {

@@ -14,13 +14,13 @@ import (
 // One instance is shared by all servers of the test binary, so replicas accept
 // each other's tokens. It lives until the binary exits.
 var (
-	sharedIdP     *authtest.IdP
+	sharedIdP     *authtest.IDP
 	sharedIdPOnce sync.Once
 )
 
 const testAudience = authtest.Audience
 
-func idp(t *testing.T) *authtest.IdP {
+func idp(t *testing.T) *authtest.IDP {
 	t.Helper()
 	sharedIdPOnce.Do(func() { sharedIdP = authtest.New(t) })
 	return sharedIdP

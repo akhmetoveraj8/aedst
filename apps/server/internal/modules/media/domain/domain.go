@@ -142,7 +142,7 @@ func NewUpload(id, owner ids.ID, filename, contentType string, size int64, sha25
 	if size <= 0 {
 		return Media{}, sharederrors.Validation("media.size", "size must be positive")
 	}
-	if max := limits.maxFor(kind); max > 0 && size > max {
+	if limit := limits.maxFor(kind); limit > 0 && size > limit {
 		return Media{}, sharederrors.Validation("media.size", "file is too large for its kind")
 	}
 	name, err := SanitizeFilename(filename)

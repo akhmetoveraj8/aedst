@@ -13,9 +13,9 @@ var riverVersionSources = []struct {
 	file, name string
 	pattern    *regexp.Regexp
 }{
-	{"../go.mod", "go.mod", regexp.MustCompile(`(?m)^\s*github\.com/riverqueue/river (v[0-9][^\s]*)`)},
-	{"../deployments/docker/Dockerfile.migrate", "Dockerfile.migrate", regexp.MustCompile(`riverqueue/river/cmd/river@(v[0-9][^\s]*)`)},
-	{"../Taskfile.yml", "Taskfile RIVER_VERSION", regexp.MustCompile(`(?m)^\s*RIVER_VERSION:\s*(v[0-9][^\s]*)`)},
+	{"../go.mod", "go.mod", regexp.MustCompile(`(?m)^\s*github\.com/riverqueue/river (v\d\S*)`)},
+	{"../deployments/docker/Dockerfile.migrate", "Dockerfile.migrate", regexp.MustCompile(`riverqueue/river/cmd/river@(v\d\S*)`)},
+	{"../Taskfile.yml", "Taskfile RIVER_VERSION", regexp.MustCompile(`(?m)^\s*RIVER_VERSION:\s*(v\d\S*)`)},
 }
 
 func TestRiverCLIVersionMatchesGoMod(t *testing.T) {
@@ -41,7 +41,7 @@ func TestRiverCLIVersionMatchesGoMod(t *testing.T) {
 
 func TestRiverVersionCheckRejectsDrift(t *testing.T) {
 	re := riverVersionSources[1].pattern
-	if m := re.FindStringSubmatch("go install github.com/riverqueue/river/cmd/river@v0.48.0"); m == nil || m[1] != "v0.48.0" {
+	if m := re.FindStringSubmatch("go install github.com/riverqueue/river/cmd/river@v0.48.0"); len(m) < 2 || m[1] != "v0.48.0" {
 		t.Fatalf("pattern does not extract the version: %v", m)
 	}
 }

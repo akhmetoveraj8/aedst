@@ -1,6 +1,7 @@
 package idempotency_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -78,7 +79,7 @@ func TestCheck_FirstSeen_ThenSave_ThenReplay(t *testing.T) {
 	if !replay {
 		t.Fatalf("expected replay on second call with the same key and payload")
 	}
-	if string(result) != string(computed) {
+	if !bytes.Equal(result, computed) {
 		t.Fatalf("expected cached result %s, got %s", computed, result)
 	}
 }

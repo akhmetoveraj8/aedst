@@ -59,7 +59,8 @@ func TestPatch_Normalize(t *testing.T) {
 	if err := p.Normalize(); err != nil || *p.Title != "new" {
 		t.Errorf("Normalize() = %v, title %q; want trimmed", err, *p.Title)
 	}
-	if !(domain.Patch{}).IsEmpty() || (domain.Patch{SetDueDate: true}).IsEmpty() {
+	empty, dueOnly := domain.Patch{}, domain.Patch{SetDueDate: true}
+	if !empty.IsEmpty() || dueOnly.IsEmpty() {
 		t.Error("IsEmpty misreports")
 	}
 }

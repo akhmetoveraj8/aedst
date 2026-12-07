@@ -114,7 +114,7 @@ services:
   # and pg_trgm serves simple lookups. Optional: start with `--profile search`.
   meilisearch:
     profiles: ["search"]
-    image: getmeili/meilisearch:v1.57.0
+    image: getmeili/meilisearch:v1.59.0
     environment:
       MEILI_ENV: development
       MEILI_NO_ANALYTICS: "true"
@@ -266,7 +266,7 @@ services:
   # docs.imgproxy.net (v4) but this service was NOT started where it was authored.
   imgproxy:
     profiles: ["media"]
-    image: ${AEDST_IMGPROXY_IMAGE:-darthsim/imgproxy:v4.0.24}
+    image: ${AEDST_IMGPROXY_IMAGE:-darthsim/imgproxy:v4.0.26}
     environment:
       IMGPROXY_BIND: ":8080"
       IMGPROXY_KEY: ${AEDST_IMGPROXY_KEY:-61656473742d6465762d696d6770726f78792d6b6579}
@@ -296,7 +296,7 @@ services:
   # --- optional: observability (OpenTelemetry backend in one container) ---
   otel-lgtm:
     profiles: ["observability"]
-    image: grafana/otel-lgtm:0.41.1
+    image: grafana/otel-lgtm:0.42.0
     ports:
       - "3001:3000" # Grafana (3001 to avoid clashing with apps/web on 3000)
       - "4317:4317" # OTLP gRPC
@@ -323,7 +323,7 @@ services:
   # project, roles, PKCE app and service user.
   zitadel-proxy:
     profiles: ["idp"]
-    image: traefik:v3.7.19
+    image: traefik:v3.8.0
     restart: unless-stopped
     command:
       - --providers.docker=true
@@ -346,7 +346,7 @@ services:
 
   zitadel-api:
     profiles: ["idp"]
-    image: ghcr.io/zitadel/zitadel:${AEDST_ZITADEL_VERSION:-v4.20.5}
+    image: ghcr.io/zitadel/zitadel:${AEDST_ZITADEL_VERSION:-v4.21.0}
     restart: unless-stopped
     user: "0"
     # Exactly 32 characters, immutable after first start. Dev value only.
@@ -409,7 +409,7 @@ services:
 
   zitadel-login:
     profiles: ["idp"]
-    image: ghcr.io/zitadel/zitadel-login:${AEDST_ZITADEL_VERSION:-v4.20.5}
+    image: ghcr.io/zitadel/zitadel-login:${AEDST_ZITADEL_VERSION:-v4.21.0}
     restart: unless-stopped
     user: "0"
     environment:
