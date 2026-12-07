@@ -3,6 +3,7 @@ package com.aedst.android.tv
 import android.app.Application
 import com.aedst.core.common.AppInitializer
 import com.aedst.core.common.GraphProvider
+import com.aedst.core.common.installDebugStrictMode
 import dev.zacsweers.metro.createGraphFactory
 
 /**
@@ -24,6 +25,7 @@ class AedstTvApplication :
 
     override fun onCreate() {
         super.onCreate()
+        installDebugStrictMode()
         // Same module-contributed start-up work as the phone app (telemetry first).
         tvGraph.initializers.sortedBy(AppInitializer::priority).forEach(AppInitializer::initialize)
     }

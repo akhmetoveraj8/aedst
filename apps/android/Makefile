@@ -30,8 +30,8 @@ bootstrap: generate ## One-shot setup after cloning: codegen + placeholder googl
 	@test -f app/google-services.json || cp app/google-services.json.example app/google-services.json
 
 .PHONY: check
-check: generate ## The same gates as CI (lint job + unit tests): ktlint, detekt, Android Lint, JVM tests.
-	./gradlew ktlintCheck detekt lintDebug testDebugUnitTest
+check: generate ## The same gates as CI (lint job + unit tests): ktlint, detekt, Android Lint, Konsist, JVM tests.
+	./gradlew ktlintCheck detekt lintDebug :konsist:test testDebugUnitTest
 	./scripts/check-feature-boundaries.sh
 
 .PHONY: format

@@ -4,7 +4,7 @@
 # the overlapping detekt rules below are switched off rather than configured twice. detekt-formatting (the ktlint
 # wrapper, detekt-rules-ktlint-wrapper in 2.x) is deliberately not used for the same reason.
 #
-# Targets detekt 2.0.0-alpha.6 (dev.detekt). 2.x validates the config (config.validation: true), so a key that no
+# Targets detekt 2.0.0-alpha.7 (dev.detekt). 2.x validates the config (config.validation: true), so a key that no
 # longer exists fails the run. Renames from 1.23: LongMethod.threshold -> allowedLines, LongParameterList.
 # functionThreshold/constructorThreshold -> allowedFunctionParameters/allowedConstructorParameters (2.x defaults are
 # one lower: 5/6), CyclomaticComplexMethod.threshold -> allowedComplexity, TooManyFunctions.thresholdInFiles ->
@@ -20,7 +20,14 @@ style:
   ModifierOrder:
     active: false # ktlint: modifier-order
   MagicNumber:
-    active: false
+    # On for logic (timeouts, retry counts, limits, status codes must be named constants). Off where a number is a
+    # design value: inside @Composable / preview functions (sizes are already token-gated by check-ui-tokens.sh, and
+    # alphas, weights and durations read better inline) and in the design-system theme files. Setting `excludes`
+    # replaces detekt's default list, so the default test globs are repeated here.
+    active: true
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/*.kts', '**/build/**', '**/kotlin-gen/**', '**/core/ui/**/theme/**']
+    ignoreAnnotated: ['Composable', 'Preview', 'AedstWindowSizePreviews']
+    ignoreEnums: true # enum constructor arguments (wire codes, priorities) are the named constant
   ReturnCount:
     active: true
     max: 3
@@ -111,6 +118,8 @@ complexity:
   CyclomaticComplexMethod:
     ignoreAnnotated: ['Composable']
   LongParameterList:
+    # Composables are exempt: state + one lambda per event + modifier is the Compose API shape (slot APIs grow it),
+    # and compose-rules (ModifierMissing, ParameterOrder) governs their signatures instead.
     allowedFunctionParameters: 5 # 1.23: functionThreshold 6 (report at >= 6)
     allowedConstructorParameters: 7 # 1.23: constructorThreshold 8
     ignoreDefaultParameters: true
@@ -120,8 +129,11 @@ complexity:
 
 naming:
   FunctionNaming:
-    # allow PascalCase for @Composable functions
-    functionPattern: '[a-zA-Z][a-zA-Z0-9]*'
+    # Default camelCase pattern for everything except @Composable functions, which are PascalCase UI nouns
+    # (CONVENTIONS: Composable naming). A blanket `[a-zA-Z]` pattern would also let PascalCase plain functions through.
+    # Checked 2026-12-07: every PascalCase `fun` in production sources carries @Composable or @Preview.
+    functionPattern: '[a-z][a-zA-Z0-9]*'
+    ignoreAnnotated: ['Composable']
   MatchingDeclarationName:
     active: false # ktlint: filename (CONVENTIONS.md: file name matches the single top-level class)
 
